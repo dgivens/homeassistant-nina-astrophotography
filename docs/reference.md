@@ -677,6 +677,17 @@ Things to know when reading them:
 If you check R² yourself, compare against this `r_squared` attribute, not
 values from the `fits` attribute below; they can differ slightly.
 
+`binary_sensor.<instance>_focuser_autofocus_running` is `on` from N.I.N.A.'s
+`AUTOFOCUS-STARTING` to its `AUTOFOCUS-FINISHED`, and its `started_at`
+attribute says when the run began. An autofocus takes exposures, so the
+camera's `exposing` and the rig's `imaging` are `on` through it too. A run
+interrupted by a saved frame, the sequence finishing, the mount parking or a
+device disconnecting reads `off`. So does a run N.I.N.A. rejected, and one
+whose focus points have stopped: five minutes after the last, or three of the
+run's own longest gaps between them where its exposures are long. N.I.N.A.
+sends no event for a run cancelled by hand, so that run reads `on` until its
+points have stopped.
+
 `sensor.<instance>_focuser_last_autofocus` says how the run was measured:
 
 | Attribute | Meaning |

@@ -188,6 +188,14 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         attributes=_autofocus_verdict,
     ),
     NinaBinarySensorDescription(
+        key="autofocus_running",
+        translation_key="autofocus_running",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        kind="focuser",
+        value=lambda data: data.session.autofocus.running_since is not None,
+        attributes=lambda data: {"started_at": data.session.autofocus.running_since},
+    ),
+    NinaBinarySensorDescription(
         key="flat_panel_light_frames_behind_closed_cover",
         translation_key="flat_panel_light_frames_behind_closed_cover",
         device_class=BinarySensorDeviceClass.PROBLEM,
