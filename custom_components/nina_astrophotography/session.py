@@ -339,7 +339,7 @@ def pending_guider_stop(
     """When the newest `GUIDER-STOP` was, if no `GUIDER-START` has followed it.
 
     A stop that interrupts a guide exposure can leave `GuiderInfo.State` at
-    `LostLock` until the next start (PHD2 clears its lock position after
+    `LostLock` until PHD2 next loops or guides (PHD2 clears its lock position after
     reporting looping stopped), which reads like a guider hunting for its
     star. The time identifies the stop to `polling.GuiderStopLatch`.
     """
