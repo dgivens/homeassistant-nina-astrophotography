@@ -71,6 +71,7 @@ from .sequence import current_wait, running, target_name
 from .session import (
     DEFAULT_AUTOFOCUS_TIMEOUT,
     RecentFrame,
+    autofocus_running,
     fold,
     last_cover_move,
     latest_guider_start,
@@ -349,7 +350,18 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         guider_state = snapshot.guider.state if snapshot.guider is not None else None
         self._guider_stop.observe(guider_state, guider_stop)
         self._stale_lost_lock.observe(
-            guider_state, guider_start, self.generation, polled_at
+            guider_state,
+            guider_start,
+            self.generation,
+            polled_at,
+            autofocusing=autofocus_running(
+                self.events,
+                self.generation,
+                now=polled_at,
+                timeout_seconds=(
+                    self._profile.autofocus_timeout_seconds or DEFAULT_AUTOFOCUS_TIMEOUT
+                ),
+            ),
         )
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)

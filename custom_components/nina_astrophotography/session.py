@@ -349,6 +349,22 @@ def pending_guider_stop(
     )
 
 
+def autofocus_running(
+    events: Iterable[NinaEvent],
+    generation: str | None,
+    *,
+    now: datetime,
+    timeout_seconds: float,
+) -> bool:
+    """Whether this process has an autofocus run under way: started, not
+    finished or interrupted, and inside its timeout. See `_autofocus`.
+    """
+    state = _autofocus(
+        (e for e in events if e.generation == generation), now, timeout_seconds
+    )
+    return state.running_since is not None and not state.failed
+
+
 def latest_guider_start(
     events: Iterable[NinaEvent], generation: str | None
 ) -> datetime | None:
