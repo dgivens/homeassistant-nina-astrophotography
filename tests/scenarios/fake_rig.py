@@ -66,6 +66,7 @@ class FakeRig(FakeSession):
         self._sequence = list(sequence or ())
         self.sent: list[tuple[str, dict | None]] = []
         self._reactions: dict[str, Callable[[], None]] = {}
+        self._on_reads: dict[str, Callable[[], None]] = {}
         self.state_name = ""
         self.goto(start)
         self._step = self._sequence.index(start) if start in self._sequence else -1
@@ -102,6 +103,12 @@ class FakeRig(FakeSession):
         the poll to read back.
         """
         self._reactions[command] = react
+
+    def on_read(self, path: str, react: Callable[[], None]) -> None:
+        """Run `react` once, the next time `path` is read and before it is
+        answered: something happening while a poll is between its reads.
+        """
+        self._on_reads[path] = react
 
     def advance(self) -> str:
         """Move to the next state of the ordered sequence, and name it."""
@@ -156,6 +163,8 @@ class FakeRig(FakeSession):
         self.requests.append((url, params))
         path = url.split(_PREFIX, 1)[-1] if _PREFIX in url else url
         value = self._lookup(path, params)
+        if (during := self._on_reads.pop(path, None)) is not None:
+            during()
         if _is_command(path):
             self.sent.append((path, params))
             if (react := self._reactions.pop(path, None)) is not None:
