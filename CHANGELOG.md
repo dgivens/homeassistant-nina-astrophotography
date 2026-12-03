@@ -33,16 +33,20 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   followed a minute later by `imaging resumed`. A rig that stalls after a wait
   is reported once the quiet thresholds have passed since the wait's end
   (#317).
+
 - **`switch.guider` reads off once a stop N.I.N.A. did not make has held**
-  (#314). PHD2 stopping with a star selected leaves N.I.N.A. reporting
-  `LostLock` until guiding next starts, and only a stop N.I.N.A. makes raises
-  `GUIDER-STOP`. Through looping stopped by hand, PHD2's own Stop or a guide
-  camera lost mid-guide, the switch read on, for a whole day where looping
-  was stopped by hand, and the observatory card warned "Guide star lost"
-  rather than "Guiding stopped". A `LostLock` that holds for ten minutes with no `GUIDER-START`
-  reads off. A star lost to cloud for longer reads off too, and the card then
-  says "Guiding stopped". After a Home Assistant restart the ten minutes count
-  from its first poll.
+  (#314). A stop that interrupts a guide exposure leaves N.I.N.A. reporting
+  `LostLock` until PHD2 next loops or guides, and only a stop N.I.N.A. makes
+  raises `GUIDER-STOP`. Through looping stopped by hand, PHD2's own Stop or a
+  guide camera lost mid-guide, the switch read on, for a whole day where
+  looping was stopped by hand, and the observatory card warned "Guide star
+  lost". A `LostLock` that holds for ten minutes with no `GUIDER-START` reads
+  off. The ten minutes begin again when an autofocus run ends, and after a gap
+  of more than a minute between polls or a Home Assistant restart. A star lost
+  to cloud for longer reads off too, so the card names a `LostLock` the switch
+  reads off "Guide star lost, or guiding stopped", and a tap on the switch
+  under cloud that has not cleared leaves PHD2 looping with no star.
+
 - **The observatory card keeps timing guiding stopped when the guider switch
   turns off partway through.** Only the switch turning on, a restart, starts
   the not-guiding stretch again.

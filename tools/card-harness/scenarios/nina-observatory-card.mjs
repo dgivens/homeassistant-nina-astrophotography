@@ -609,6 +609,11 @@ export const scenarios = {
   guiding_stopped: {
     hass: (dump) => guider(dump, rig(dump, UP), "Stopped", 12, true, "off").build(),
   },
+  // `LostLock` with the switch off and a light saved since: a stop's leftover
+  // and a star lost ten minutes read alike, and the chip names both.
+  guide_star_lost_or_stopped: {
+    hass: (dump) => guider(dump, rig(dump, UP), "LostLock", 12, true, "off").build(),
+  },
   // Stopped with no light saved since, as for an autofocus run, which leaves
   // `LostLock` behind with the switch off.
   guider_autofocus: {

@@ -409,8 +409,8 @@ def _not_guiding(rows: dict[str, object], minutes: float = 0) -> dict | None:
 @pytest.mark.parametrize(
     ("rows", "warning"),
     [
-        # The `LostLock` a stop leaves, with the switch off.
-        (_guider(), "Guiding stopped"),
+        # The `LostLock` a stop leaves, or a star lost ten minutes.
+        (_guider(), "Guide star lost, or guiding stopped"),
         (
             _guider("simulator_guider_looping_after_guiding"),
             "Guider looping, not guiding",
@@ -505,8 +505,8 @@ def test_a_stretch_of_unknown_age_is_never_due() -> None:
         for entity_id in IDS.values()
     }
     assert _not_guiding({"states": rows}) == {
-        "kind": "Stopped",
-        "warning": "Guiding stopped",
+        "kind": "LostOrStopped",
+        "warning": "Guide star lost, or guiding stopped",
         "left": None,
         "lit": False,
     }

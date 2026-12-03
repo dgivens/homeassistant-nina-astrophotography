@@ -73,6 +73,7 @@ const NOT_GUIDING_GRACE = 180;
 // The Guider chip's words for what guiding is doing instead.
 const GUIDER_CHIP = {
   Stopped: "guiding stopped",
+  LostOrStopped: "star lost or stopped",
   LostLock: "guide star lost",
   Looping: "looping, not guiding",
   Selected: "looping, not guiding",
@@ -959,7 +960,8 @@ class NinaObservatoryCard extends HTMLElement {
 
           ${gdrConnected ? section("guiding",
             `Guiding · ${guiding === null ? ""
-              : guiding ? `${safe(guiderStatus(state(h, gdrStatusId)))} · ` : "Stopped · "}bars full scale 4"`, `
+              : guiding ? `${safe(guiderStatus(state(h, gdrStatusId)))} · `
+              : state(h, gdrStatusId) === "LostLock" ? "Not guiding · " : "Stopped · "}bars full scale 4"`, `
               <div class="guider-meter">
                 <div style="font-size:0.72rem;color:var(--muted);">
                   Total RMS: <strong style="color:var(--text)">${guided ? `${rmsTotal.toFixed(2)}"` : "—"}</strong>
