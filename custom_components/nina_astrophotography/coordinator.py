@@ -57,6 +57,7 @@ from .polling import (
     EventLedger,
     FreezeWindows,
     GuiderStopLatch,
+    LoopingStopLatch,
     OutageGrace,
     ReseedGuard,
     RestartDetector,
@@ -72,6 +73,7 @@ from .session import (
     RecentFrame,
     fold,
     last_cover_move,
+    latest_guider_start,
     latest_stack,
     latest_target,
     meridian_flip,
@@ -182,9 +184,9 @@ class NinaData:
     """The waits that have ended, newest first, bounded. Empty after a Home
     Assistant restart."""
     guider_stopped: bool
-    """Whether a `GUIDER-STOP` is still in force: no `GUIDER-START` or running
-    guider seen since. Tells a stale `LostLock` from a guider hunting for its
-    star."""
+    """Whether the guider has stopped since it last ran: a `GUIDER-STOP` still
+    in force, or looping that stopped with no guiding seen since. Tells a
+    stale `LostLock` from a guider hunting for its star."""
     meridian_flip: MeridianFlip | None
     """The flip N.I.N.A. is in, its wait with tracking off included, or None."""
     light_behind_cover: bool
@@ -265,6 +267,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._reseed_guard = ReseedGuard()
         self._ledger = EventLedger()
         self._guider_stop = GuiderStopLatch()
+        self._looping_stop = LoopingStopLatch()
         self._cover = CoverClosedLatch()
         self._cover_fault = CoverFaultHold()
         self._weather_freeze = WeatherFreeze(
@@ -297,8 +300,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._last_snapshot: EquipmentSnapshot | None = None
 
     async def _async_update_data(self) -> NinaData:
-        # Before the fetch — see `GuiderStopLatch`.
+        # Before the fetch — see `GuiderStopLatch` and `LoopingStopLatch`.
         guider_stop = pending_guider_stop(self.events, self.generation)
+        guider_start = latest_guider_start(self.events, self.generation)
         try:
             polled = time.monotonic()
             snapshot = await self.client.get_equipment()
@@ -341,10 +345,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._note_reachable()
         self._note_socket_quiet()
         snapshot = self._latch_observed(snapshot)
-        self._guider_stop.observe(
-            snapshot.guider.state if snapshot.guider is not None else None,
-            guider_stop,
-        )
+        guider_state = snapshot.guider.state if snapshot.guider is not None else None
+        self._guider_stop.observe(guider_state, guider_stop)
+        self._looping_stop.observe(guider_state, guider_start)
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
         self._weather_freeze.observe(
@@ -761,6 +764,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             recent_waits=self._waits.ended,
             guider_stopped=self._guider_stop.stopped(
                 pending_guider_stop(self.events, self.generation)
+            )
+            or self._looping_stop.stopped(
+                latest_guider_start(self.events, self.generation)
             ),
             meridian_flip=self._meridian_flip(moment),
             light_behind_cover=self._cover.update(

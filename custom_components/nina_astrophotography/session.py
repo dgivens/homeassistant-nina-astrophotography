@@ -349,6 +349,15 @@ def pending_guider_stop(
     )
 
 
+def latest_guider_start(
+    events: Iterable[NinaEvent], generation: str | None
+) -> NinaEvent | None:
+    """The newest `GUIDER-START` this process logged, or None. N.I.N.A. raises
+    it once a start has settled. See `polling.LoopingStopLatch`.
+    """
+    return _newest(events, {_GUIDER_STARTED}, generation)
+
+
 @dataclass(frozen=True, slots=True)
 class CoverMove:
     """A cover move N.I.N.A. reported: `FLAT-COVER-CLOSED` or `-OPENED`.

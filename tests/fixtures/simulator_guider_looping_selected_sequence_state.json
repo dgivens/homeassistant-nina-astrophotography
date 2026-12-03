@@ -1,0 +1,42 @@
+{
+  "Response": [
+    {
+      "GlobalTriggers": []
+    },
+    {
+      "Iterations": 0,
+      "Status": "CREATED",
+      "Items": [],
+      "Name": "Start_Container",
+      "Conditions": [],
+      "Triggers": []
+    },
+    {
+      "Iterations": 0,
+      "Status": "CREATED",
+      "Items": [],
+      "Name": "Targets_Container",
+      "Conditions": [],
+      "Triggers": []
+    },
+    {
+      "Iterations": 0,
+      "Status": "CREATED",
+      "Items": [],
+      "Name": "End_Container",
+      "Conditions": [],
+      "Triggers": []
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-03T15:55:39+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.3",
+    "endpoint": "/sequence/state",
+    "params": {}
+  }
+}

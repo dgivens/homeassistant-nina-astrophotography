@@ -92,6 +92,42 @@ def _same_stop(stop: datetime, other: datetime | None) -> bool:
     return other is not None and abs(stop - other) <= _SAME_STOP
 
 
+class LoopingStopLatch:
+    """Whether a `LostLock` is what looping stopped with, not a lost star.
+
+    N.I.N.A.'s guider state is a cache of PHD2's events. PHD2 stopping with
+    a star selected reports looping stopped and then the lock position lost,
+    which N.I.N.A. caches as `LostLock` until the next start. No `GUIDER-STOP`
+    marks a stop made in PHD2 itself. While PHD2 loops, a star it loses reads
+    `LostLock` only until the next frame's `Looping`; only a guiding PHD2
+    holds `LostLock` while it searches.
+
+    So a `LostLock` polled twice running after a `Looping` reads as stopped,
+    unless the guider has been seen guiding since: a polled `Guiding`, or a
+    `GUIDER-START` newer than the one current at that `Looping`. A star lost
+    before a start's settle, between two polls, reads stopped until the
+    guider guides again.
+    """
+
+    def __init__(self) -> None:
+        self._looping = False
+        self._start: NinaEvent | None = None
+        self._lost_polls = 0
+
+    def observe(self, state: str | None, start: NinaEvent | None) -> None:
+        """One poll: `start` as read before its fetch, `state` as fetched."""
+        if state == "Looping":
+            self._looping = True
+            self._start = start
+        elif state in (None, "Guiding"):
+            self._looping = False
+        self._lost_polls = self._lost_polls + 1 if state == "LostLock" else 0
+
+    def stopped(self, start: NinaEvent | None) -> bool:
+        """Whether looping has stopped; `start` is the newest `GUIDER-START`."""
+        return self._looping and self._lost_polls >= 2 and start == self._start
+
+
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.
 _COVER_FAULTS = frozenset({"NeitherOpenNorClosed", "Error"})
 

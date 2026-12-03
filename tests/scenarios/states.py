@@ -486,6 +486,9 @@ def _guider_from(slug: str) -> State:
     )
 
 
+_LOOPING_SELECTED: State = _captured("simulator_guider_looping_selected")
+
+
 # Each name gets its own dict even where two are content-equal, so an in-place
 # edit in one test cannot leak into a state of another name.
 STATES: dict[str, State] = {
@@ -544,6 +547,18 @@ STATES: dict[str, State] = {
     "simulator_guider_looping": _guider_from("looping"),
     "simulator_guider_paused": _guider_from("paused"),
     "simulator_guider_looping_after_guiding": _guider_from("looping_after_guiding"),
+    # A fresh session, PHD2 told to loop and to select a star, with no guider
+    # start or stop logged; then looping stopped in PHD2 itself, which N.I.N.A.
+    # reports as `LostLock` with no socket event while PHD2 reads `Stopped`.
+    # The second is the first with the guider block of a later capture.
+    "simulator_guider_looping_selected": dict(_LOOPING_SELECTED),
+    "simulator_guider_lost_lock_after_looping": _replace_device(
+        _LOOPING_SELECTED,
+        "Guider",
+        load_envelope("simulator_guider_lost_lock_after_looping_equipment_info.json")[
+            "Response"
+        ]["Guider"],
+    ),
     # 20:49, ten seconds after SEQUENCE-STARTING: every container still CREATED
     # on a sequence that IS running. The tree lags the start, so it cannot be
     # the only running signal either.

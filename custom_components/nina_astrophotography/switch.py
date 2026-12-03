@@ -5,7 +5,7 @@ answers `Success: true` before the equipment moves, so the state changes when
 the next poll says it did.
 
 **`switch.guider` is on whenever the guider is running**: every state but
-`Stopped`, and a `LostLock` outliving a `GUIDER-STOP`. Keyed on `Guiding`, it
+`Stopped`, and a `LostLock` left behind by a stop. Keyed on `Guiding`, it
 would read off while calibrating, and a tap would restart guiding
 mid-exposure. `sensor.guider_status` tells the running states apart.
 
@@ -70,8 +70,9 @@ def _guider_running(data: NinaData) -> bool | None:
     """On for every guider state but `Stopped`.
 
     `Paused` reads on too, though N.I.N.A. ignores a stop sent during it. The
-    exception is a `LostLock` still reported after a `GUIDER-STOP`; see
-    `session.pending_guider_stop` and `polling.GuiderStopLatch`.
+    exception is a `LostLock` a stop left behind: one still reported after a
+    `GUIDER-STOP` (`polling.GuiderStopLatch`), or after looping stopped with
+    no guiding seen since (`polling.LoopingStopLatch`).
     """
     guider = data.snapshot.guider
     state = guider.state if guider is not None else None

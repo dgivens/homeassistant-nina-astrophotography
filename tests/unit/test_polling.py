@@ -24,6 +24,7 @@ from nina_astrophotography.polling import (
     EventLedger,
     FreezeWindows,
     GuiderStopLatch,
+    LoopingStopLatch,
     ReseedGuard,
     RestartDetector,
     TierSchedule,
@@ -333,6 +334,79 @@ def test_a_stop_holds_until_a_later_poll_sees_the_guider_running_past_it(
     for state, pending in polled:
         latch.observe(state, pending)
     assert latch.stopped(stop) is stopped
+
+
+# Two guide starts; only identity matters.
+START = _event("GUIDER-START", "2026-11-30T21:00:00-06:00", "g")
+LATER_START = _event("GUIDER-START", "2026-11-30T21:06:00-06:00", "g")
+
+
+@pytest.mark.parametrize(
+    ("polled", "start", "stopped"),
+    [
+        ([("Looping", START), ("LostLock", START), ("LostLock", START)], START, True),
+        ([("Looping", None), ("LostLock", None), ("LostLock", None)], None, True),
+        ([("Looping", START), ("LostLock", START)], START, False),
+        (
+            [("Looping", START), ("LostLock", START), ("Looping", START)],
+            START,
+            False,
+        ),
+        (
+            [
+                ("Looping", START),
+                ("Guiding", START),
+                ("LostLock", START),
+                ("LostLock", START),
+            ],
+            START,
+            False,
+        ),
+        (
+            [("Looping", START), ("LostLock", START), ("LostLock", START)],
+            LATER_START,
+            False,
+        ),
+        (
+            [("Looping", START), ("LostLock", LATER_START), ("LostLock", LATER_START)],
+            LATER_START,
+            False,
+        ),
+        (
+            [
+                ("Looping", START),
+                (None, START),
+                ("LostLock", START),
+                ("LostLock", START),
+            ],
+            START,
+            False,
+        ),
+        ([("Guiding", START), ("LostLock", START), ("LostLock", START)], START, False),
+        ([("LostLock", START), ("LostLock", START)], START, False),
+    ],
+    ids=[
+        "looping stopped with the star selected",
+        "no start ever logged",
+        "one lost-lock poll, which looping can show for a frame",
+        "looping again",
+        "guided since the looping",
+        "a start since, pushed after the poll",
+        "a start since, read before a poll",
+        "the guider reconnected since",
+        "lost while guiding",
+        "no looping seen, as after a Home Assistant restart",
+    ],
+)
+def test_a_lost_lock_after_looping_reads_stopped_until_the_guider_guides(
+    polled: list[tuple[str | None, NinaEvent | None]],
+    start: NinaEvent | None,
+    stopped: bool,
+) -> None:
+    latch = LoopingStopLatch()
+    for state, newest in polled:
+        latch.observe(state, newest)
+    assert latch.stopped(start) is stopped
 
 
 _DAWN = [map_frame(f, "g") for f in load("dawn_image_history_with_flats.json")]

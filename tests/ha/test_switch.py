@@ -147,6 +147,38 @@ async def test_a_guider_start_after_the_stop_reads_the_lost_lock_as_running(
     assert state_of(hass, GUIDER).state == "on"
 
 
+async def _loop_then_stop_in_phd2(hass: HomeAssistant, config_entry, rig, set_up_at):
+    await set_up_at(hass, config_entry, rig, "simulator_guider_looping_selected")
+    coordinator = config_entry.runtime_data.coordinator
+    rig.goto("simulator_guider_lost_lock_after_looping")
+    for _ in range(2):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def test_a_lost_lock_left_by_looping_stopped_in_phd2_reads_off(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """No `GUIDER-STOP` marks it, and N.I.N.A. keeps reporting `LostLock`
+    until guiding next starts, which can be the next night.
+    """
+    await _loop_then_stop_in_phd2(hass, config_entry, rig, set_up_at)
+    assert state_of(hass, GUIDER).state == "off"
+
+
+@pytest.mark.synthetic
+async def test_a_guider_start_after_looping_reads_the_lost_lock_as_running(
+    hass: HomeAssistant, config_entry, rig, push, set_up_at
+) -> None:
+    """GUIDER-START waits for the settle, so a poll can miss the `Guiding`
+    before a star is lost. Fabricates the bare `GUIDER-START` push.
+    """
+    await _loop_then_stop_in_phd2(hass, config_entry, rig, set_up_at)
+    push({"Event": "GUIDER-START"})
+    await hass.async_block_till_done()
+    assert state_of(hass, GUIDER).state == "on"
+
+
 @pytest.mark.parametrize(
     ("service", "expected"),
     [

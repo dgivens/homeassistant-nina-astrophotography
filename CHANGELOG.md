@@ -33,6 +33,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   followed a minute later by `imaging resumed`. A rig that stalls after a wait
   is reported once the quiet thresholds have passed since the wait's end
   (#317).
+- **`switch.guider` reads off once looping stops** (#314). PHD2 stopping
+  while it loops with a star selected leaves N.I.N.A. reporting `LostLock`
+  until guiding next starts, and raises no `GUIDER-STOP` when the stop is made
+  in PHD2 itself. The switch read on through that, for a day where looping
+  was stopped by hand, and the observatory card warned "Guide star lost"
+  rather than "Guiding stopped". A `LostLock` that holds for two polls after
+  `Looping`, with neither a `Guiding` nor a `GUIDER-START` seen since,
+  reads off. A star lost while a guiding start settles, between two polls,
+  reads off too until PHD2 guides again.
 
 ## [2.9.0] - 2026-11-24
 

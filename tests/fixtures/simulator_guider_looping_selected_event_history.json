@@ -1,0 +1,99 @@
+{
+  "Response": [
+    {
+      "Time": "2026-12-03T15:53:11.0783793+00:00",
+      "Event": "CAMERA-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:11.3146158+00:00",
+      "Event": "CAMERA-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:21.5414446+00:00",
+      "Event": "FILTERWHEEL-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:26.2747294+00:00",
+      "Event": "FILTERWHEEL-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:36.3412128+00:00",
+      "Event": "FOCUSER-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:36.4990216+00:00",
+      "Event": "FOCUSER-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:46.5741148+00:00",
+      "Event": "ROTATOR-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:46.7096316+00:00",
+      "Event": "ROTATOR-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:56.8452593+00:00",
+      "Event": "MOUNT-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:53:57.9859535+00:00",
+      "Event": "MOUNT-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:08.0670744+00:00",
+      "Event": "DOME-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:08.1937692+00:00",
+      "Event": "DOME-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:18.250152+00:00",
+      "Event": "FLAT-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:18.3341921+00:00",
+      "Event": "FLAT-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:28.3787696+00:00",
+      "Event": "SWITCH-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:28.5584021+00:00",
+      "Event": "SWITCH-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:38.603605+00:00",
+      "Event": "WEATHER-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:38.6758473+00:00",
+      "Event": "WEATHER-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:48.7227572+00:00",
+      "Event": "SAFETY-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:54:48.7580111+00:00",
+      "Event": "SAFETY-CONNECTED"
+    },
+    {
+      "Time": "2026-12-03T15:55:03.9547889+00:00",
+      "Event": "GUIDER-CONNECTED"
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-03T15:55:39+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.3",
+    "endpoint": "/event-history",
+    "params": {}
+  }
+}
