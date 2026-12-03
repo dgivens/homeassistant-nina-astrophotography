@@ -107,6 +107,11 @@ class FakeRig(FakeSession):
     def on_read(self, path: str, react: Callable[[], None]) -> None:
         """Run `react` once, the next time `path` is read and before it is
         answered: something happening while a poll is between its reads.
+
+        That read still answers the state it found, so a `goto` or `respond`
+        in `react` reaches only the reads after it. Matches on the path alone,
+        ignoring the query parameter: on `/image-history` it fires on whichever
+        of the bare, `?count=true` and `?all=true` reads comes first.
         """
         self._on_reads[path] = react
 

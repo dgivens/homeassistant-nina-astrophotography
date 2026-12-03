@@ -31,6 +31,8 @@ REACHABLE = "binary_sensor.n_i_n_a_reachable"
 MERIDIAN_FLIP = "binary_sensor.n_i_n_a_mount_meridian_flip"
 BEHIND_COVER = "binary_sensor.n_i_n_a_flat_panel_light_frames_behind_closed_cover"
 
+_SEQUENCE_FINISHED = {"Event": "SEQUENCE-FINISHED", "Time": "2026-09-05T01:52:10-05:00"}
+
 
 @pytest.mark.parametrize(
     "key",
@@ -258,9 +260,6 @@ async def test_a_sequence_finished_during_a_poll_ends_the_exposure_hold(
     rig.goto("imaging_guiding_exposure_ended")
     await _poll_after(hass, freezer, 11)
     assert state_of(hass, IMAGING).state == "off"
-
-
-_SEQUENCE_FINISHED = {"Event": "SEQUENCE-FINISHED", "Time": "2026-09-05T01:52:10-05:00"}
 
 
 async def _poll_after(hass: HomeAssistant, freezer, seconds: float) -> None:
