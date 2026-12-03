@@ -144,7 +144,8 @@ _ESTIMATE_OVERRUN = timedelta(hours=6)
 # unknown method's numbers are never published as pixels.
 _HFR_METHODS = frozenset({"STARHFR"})
 # `AutoFocuserName` of the plugin that checks the sweep's range on STARHFR runs
-# only; N.I.N.A.'s own autofocus checks it under every method.
+# only, and writes one report per run; N.I.N.A.'s own autofocus checks it
+# under every method, and writes one per attempt.
 _HOCUS_FOCUS = "Hocus Focus"
 
 
@@ -1157,6 +1158,7 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
     curve = _focus_curve(wire)
     measured = [point.value for point in curve if point.value is not None]
     position = _rounded(wire, "CalculatedFocusPoint", "Position")
+    hocus_focus = _text(wire, "AutoFocuserName") == _HOCUS_FOCUS
     return AutoFocusReport(
         timestamp=_timestamp(wire.get("Timestamp")),
         filter_name=_text(wire, "Filter") or None,
@@ -1177,10 +1179,9 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
         duration_seconds=_timespan_seconds(wire.get("Duration")),
         r_squared=min(computed) if computed else None,
         outside_sweep=_outside_sweep(
-            position,
-            curve,
-            checked=is_hfr or _text(wire, "AutoFocuserName") != _HOCUS_FOCUS,
+            position, curve, checked=is_hfr or not hocus_focus
         ),
+        per_attempt=not hocus_focus,
     )
 
 

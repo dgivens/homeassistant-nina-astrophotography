@@ -34,6 +34,18 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   is reported once the quiet thresholds have passed since the wait's end
   (#317).
 
+- **`autofocus_failed` judges a run by whether N.I.N.A. accepted it**, which
+  only the `AUTOFOCUS-FINISHED` event says (#221). A run that wrote a report
+  but never got that event reads `rejected`, including one rejected on a
+  check its report doesn't carry: a Hocus Focus fit judged on χ², or a final
+  HFR no better than the start. An accepted run stays `off` even with an R²
+  under your threshold, and the autofocus card marks its fit accepted rather
+  than rejected. A rejected run no longer reads `hung` later or fires
+  `autofocus_timeout`, which now means a run that wrote no report at all.
+  With N.I.N.A.'s own autofocus, a failed attempt is no longer reported
+  between it and its retry. While the event connection is down, and after
+  N.I.N.A. restarts, the report's R² and focus range still judge it.
+
 ## [2.9.0] - 2026-11-24
 
 ### Added

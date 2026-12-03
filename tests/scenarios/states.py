@@ -112,6 +112,37 @@ def _truncated_after_the_last_autofocus_start(name: str) -> dict:
     return {**envelope, "Response": events[: starts[-1] + 1]}
 
 
+def _reported_at(name: str, timestamp: str) -> dict:
+    """The captured autofocus report, written at `timestamp`."""
+    envelope = load_envelope(name)
+    return {
+        **envelope,
+        "Response": {**envelope["Response"], "Timestamp": timestamp},
+    }
+
+
+def _unanswered(name: str) -> dict:
+    """The event history less its newest `AUTOFOCUS-FINISHED`, as the run that
+    wrote the report would leave it had its autofocuser rejected it.
+    """
+    envelope = load_envelope(name)
+    events = envelope["Response"]
+    last = max(
+        i
+        for i, event in enumerate(events)
+        if event.get("Event") == "AUTOFOCUS-FINISHED"
+    )
+    return {**envelope, "Response": events[:last] + events[last + 1 :]}
+
+
+def _rejected(state: State) -> State:
+    """`state` with the run behind its report unanswered."""
+    return {
+        **state,
+        "/event-history": _unanswered("imaging_guiding_event_history.json"),
+    }
+
+
 def _newest_frame(name: str) -> dict:
     """Bare `/image-history`: the newest frame of a captured `?all=true` list.
 
@@ -240,7 +271,7 @@ def _degraded_autofocus(name: str, *, r_squared: float) -> dict:
     Built-in N.I.N.A. writes a report per ATTEMPT and Hocus Focus one per
     run, and both write a run they REJECTED, so it is on the wire looking
     exactly like a good one bar its R² (§4.4).
-    The corpus holds only successful runs — every captured `RSquares` is above
+    The live-rig corpus holds only successful runs — every captured `RSquares` is above
     the profile's 0.7 threshold — so the rejected case has to be derived, and
     only the R² values move. `Hyperbolic` stays `"NaN"`: this run fitted
     `TRENDPARABOLIC`, and an unused fitting reports no R² at all.
@@ -665,15 +696,34 @@ STATES: dict[str, State] = {
         **_IMAGING,
         "/application-start": {**ok(), "Response": None},
     },
-    # An autofocus that FINISHED and was rejected on its curve fit: the profile
-    # threshold is 0.7 and this run fitted 0.42. Invisible in the event stream
-    # — the only evidence is the report's own R².
-    "autofocus_rejected_on_r_squared": {
+    # The captured run with its AUTOFOCUS-FINISHED removed: rejected on
+    # something its report does not show, as a χ² fit or a final HFR worse
+    # than the start.
+    "autofocus_rejected": _rejected(_IMAGING_GUIDING),
+    # The captured Hocus Focus report, written at 01:54 rig time: after an
+    # AUTOFOCUS-STARTING a test pushes, which nothing in the capture answers.
+    "autofocus_reported_at_0154": {
+        **_IMAGING_GUIDING,
+        "/equipment/focuser/last-af": _reported_at(
+            "imaging_guiding_last_af.json", "2026-09-05T01:54:00-05:00"
+        ),
+    },
+    # A run that fitted 0.42 under the profile's 0.7. With its FINISHED it was
+    # accepted, as a fit judged on χ² is; without, rejected.
+    "autofocus_accepted_with_a_low_r_squared": {
         **_IMAGING_GUIDING,
         "/equipment/focuser/last-af": _degraded_autofocus(
             "imaging_guiding_last_af.json", r_squared=0.42
         ),
     },
+    "autofocus_rejected_on_r_squared": _rejected(
+        {
+            **_IMAGING_GUIDING,
+            "/equipment/focuser/last-af": _degraded_autofocus(
+                "imaging_guiding_last_af.json", r_squared=0.42
+            ),
+        }
+    ),
     # A run whose fit scored below 0 under a profile threshold of 0, which
     # turns N.I.N.A.'s R² check off. Synthetic in the R² and `RSquaredThreshold`.
     "autofocus_fitted_badly_with_the_r_squared_check_off": _with_profile(
@@ -686,21 +736,25 @@ STATES: dict[str, State] = {
         "FocuserSettings",
         RSquaredThreshold=0,
     ),
-    # Runs whose fit put focus one step past the sweep's last position, 2492.
-    # Synthetic in the focus point, and in the R² or the threshold where the
-    # name says so.
-    "autofocus_focus_outside_the_sweep": {
-        **_IMAGING_GUIDING,
-        "/equipment/focuser/last-af": _focused_at(
-            load_envelope("imaging_guiding_last_af.json"), 2527
-        ),
-    },
-    "autofocus_outside_the_sweep_with_no_r_squared": {
-        **_IMAGING_GUIDING,
-        "/equipment/focuser/last-af": _focused_at(
-            _unscored(load_envelope("imaging_guiding_last_af.json")), 2527
-        ),
-    },
+    # Rejected runs whose fit put focus one step past the sweep's last
+    # position, 2492. Synthetic in the focus point, the missing FINISHED, and
+    # the R² or the threshold where the name says so.
+    "autofocus_focus_outside_the_sweep": _rejected(
+        {
+            **_IMAGING_GUIDING,
+            "/equipment/focuser/last-af": _focused_at(
+                load_envelope("imaging_guiding_last_af.json"), 2527
+            ),
+        }
+    ),
+    "autofocus_outside_the_sweep_with_no_r_squared": _rejected(
+        {
+            **_IMAGING_GUIDING,
+            "/equipment/focuser/last-af": _focused_at(
+                _unscored(load_envelope("imaging_guiding_last_af.json")), 2527
+            ),
+        }
+    ),
     # A fit that put focus between two steps, unrounded, as Hocus Focus writes
     # a hyperbola's minimum. Synthetic in the focus point.
     "autofocus_focus_point_between_steps": {
@@ -709,19 +763,24 @@ STATES: dict[str, State] = {
             load_envelope("imaging_guiding_last_af.json"), 2341.5
         ),
     },
-    "autofocus_rejected_on_r_squared_outside_the_sweep": {
-        **_IMAGING_GUIDING,
-        "/equipment/focuser/last-af": _focused_at(
-            _degraded_autofocus("imaging_guiding_last_af.json", r_squared=0.42), 2527
-        ),
-    },
-    "autofocus_outside_the_sweep_with_the_r_squared_check_off": _with_profile(
+    "autofocus_rejected_on_r_squared_outside_the_sweep": _rejected(
         {
             **_IMAGING_GUIDING,
             "/equipment/focuser/last-af": _focused_at(
-                load_envelope("imaging_guiding_last_af.json"), 2527
+                _degraded_autofocus("imaging_guiding_last_af.json", r_squared=0.42),
+                2527,
             ),
-        },
+        }
+    ),
+    "autofocus_outside_the_sweep_with_the_r_squared_check_off": _with_profile(
+        _rejected(
+            {
+                **_IMAGING_GUIDING,
+                "/equipment/focuser/last-af": _focused_at(
+                    load_envelope("imaging_guiding_last_af.json"), 2527
+                ),
+            }
+        ),
         "FocuserSettings",
         RSquaredThreshold=0,
     ),

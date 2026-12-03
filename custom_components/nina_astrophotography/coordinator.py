@@ -100,9 +100,8 @@ _TIER_READS: dict[str, tuple[str, str]] = {
 }
 
 # Read every five minutes whatever the events say. `/flats/status` has no event
-# (the FLAT-* events are the panel, not the flat wizard), and last-af is the
-# only evidence a finished autofocus was rejected, so a missed
-# AUTOFOCUS-FINISHED must not leave it unread.
+# (the FLAT-* events are the panel, not the flat wizard), and a rejected
+# autofocus announces nothing, so its report must not go unread.
 _FLOOR_ENDPOINTS = (
     "/flats/status",
     "/livestack/status",
@@ -255,6 +254,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._rejection_logged = False
         self._unavailable_logged = False
         self._socket_down = False
+        # From the socket's drop until /event-history has been replayed.
+        self._events_missing = False
         # When the socket-only outage began: the later of the socket's drop and
         # the poll's last recovery. `None` while the poll is failing.
         self._socket_quiet_since: float | None = None
@@ -352,9 +353,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         )
         await self._run_tiers(snapshot, count, polled)
         self._last_snapshot = snapshot
-        if not self._replayed:
-            # What happened before the socket connected, folded before
-            # `_assemble` so the first publish carries it.
+        if not self._replayed or (self._events_missing and not self._socket_down):
+            # What happened before the socket connected, or while it was
+            # down, folded before `_assemble` so the publish carries it.
             await self._replay()
         return self._assemble(snapshot)
 
@@ -427,7 +428,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         elif name.startswith("PROFILE-"):
             self._schedule.add_pending("/profile/show")
         elif name == "AUTOFOCUS-FINISHED":
-            # Only /last-af says whether the run was rejected on its fit.
+            # The accepted run's report: what the autofocus sensors show.
             self._schedule.add_pending("/equipment/focuser/last-af")
         elif name == "STACK-STATUS":
             # `Status` is the transition announced, not whether the stack runs.
@@ -461,6 +462,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self._socket_warned = False
             return
         self._socket_down = True
+        self._events_missing = True
         self._socket_quiet_since = time.monotonic()
 
     def _note_socket_quiet(self) -> None:
@@ -490,15 +492,14 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
     async def async_reconnected(self) -> None:
         """Recover what the socket missed while it was down.
 
-        Poll first: N.I.N.A. may have restarted meanwhile, and a replay under
-        the old generation would be filtered straight out of the fold. The poll
-        also reseeds the frames, since `/event-history` carries no `IMAGE-SAVE`
-        statistics.
+        The poll replays `/event-history` after it has checked for a N.I.N.A.
+        restart, since a replay under the old generation would be filtered
+        straight out of the fold, and retries it each tick until it succeeds.
+        It also reseeds the frames, since `/event-history` carries no
+        `IMAGE-SAVE` statistics.
         """
         self._seeded = False
         await self.async_refresh()
-        await self._replay()
-        self._publish()
 
     async def _replay(self) -> None:
         """Fold `/event-history`. The caller publishes, once, afterwards.
@@ -511,6 +512,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             # Otherwise the setup replay would ask again every tick.
             _LOGGER.info("/event-history is not served by this N.I.N.A.; not replaying")
             self._replayed = True
+            # Nothing can recover the gap, so waiting for it would leave
+            # every later autofocus unjudged.
+            self._events_missing = False
             return
         except NinaError as exc:
             # The next poll tries again.
@@ -519,6 +523,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         for event in replayed:
             self._take(event)
         self._replayed = True
+        self._events_missing = self._socket_down
 
     def _take(self, event: NinaEvent) -> bool:
         """Accept one event into the sets; False if it was already taken.
@@ -588,6 +593,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         if schedule.due("floor"):
             endpoints.update(_FLOOR_ENDPOINTS)
             schedule.mark("floor")
+        if self.data is not None and self.data.session.autofocus.running_since:
+            # A rejected run announces nothing; its report is the only sign.
+            endpoints.add("/equipment/focuser/last-af")
         for endpoint in sorted(endpoints):
             await self._read_tier(endpoint, queued=endpoint in queued)
 
@@ -732,6 +740,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             autofocus_timeout_seconds=(
                 self._profile.autofocus_timeout_seconds or DEFAULT_AUTOFOCUS_TIMEOUT
             ),
+            autofocus_report=self._last_autofocus,
+            r_squared_threshold=self._profile.r_squared_threshold,
+            events_complete=not self._events_missing,
             now=moment,
             rollover_hour=self._rollover_hour,
         )

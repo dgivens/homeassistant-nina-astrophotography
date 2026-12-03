@@ -320,8 +320,8 @@ class NinaAutofocusCard extends HTMLElement {
     const at = inUnit(then, unit);
 
     // `reason` separates a hung run — which wrote no report, so the curve
-    // below is an earlier run's — from one rejected on its fit or for focus
-    // outside its sweep.
+    // below is an earlier run's — from one the autofocuser rejected, or
+    // rejected for focus outside its sweep.
     const verdict = this._eid("binary_sensor", "autofocus_failed", "focuser_autofocus_failed");
     const verdictSquare = this._attr(verdict, "r_squared");
     const threshold = this._attr(verdict, "r_squared_threshold");
@@ -445,6 +445,10 @@ class NinaAutofocusCard extends HTMLElement {
       && this._collapse.open("card") && this._collapse.open("curve");
   }
 
+  _underThreshold(run, square) {
+    return run.threshold !== null && Number.isFinite(square) && square < run.threshold;
+  }
+
   // Folded, the card keeps the warning but not the text describing the charts.
   _banner(run, brief = false) {
     // A hung run wrote no report, so everything below the banner describes
@@ -469,10 +473,12 @@ class NinaAutofocusCard extends HTMLElement {
               ? `Its fit chose ${shown(run.position)}, outside ${sweep}, so N.I.N.A. discarded it
                  and the focuser stayed where it was. Start the run nearer focus, or widen the
                  sweep with a larger step size or more steps.`
-              : `${run.threshold === null ? "Its fit was not good enough"
-                  : `Its fit scored ${fixed(run.verdictSquare, 3)} against the ${fixed(run.threshold, 2)}
-                     your profile requires`}. The focuser stayed where it was, so frames since are
-                 as soft as they were before it.`}</div>`}
+              : `${this._underThreshold(run, run.verdictSquare)
+                  ? `Its fit scored ${fixed(run.verdictSquare, 3)} against the ${fixed(run.threshold, 2)}
+                     your profile requires`
+                  : `It failed a check its report doesn't carry, such as a fit judged on χ²
+                     or a final HFR no better than where it started`}. The
+                 focuser stayed where it was, so frames since are as soft as they were before it.`}</div>`}
           </div>
         </div>`;
   }
@@ -514,6 +520,9 @@ class NinaAutofocusCard extends HTMLElement {
     // Either way the run finished, and the focuser never took its position.
     const discarded = rejected || outside;
     const quality = run.verdictSquare ?? run.worstSquare;
+    // An accepted run can score under the threshold: the autofocuser may have
+    // judged it on χ², or refitted it after the check.
+    const under = this._underThreshold(run, quality);
     const fold = this._collapse;
 
     return `
@@ -536,14 +545,14 @@ class NinaAutofocusCard extends HTMLElement {
             : `${fixed(run.startHfr, 2)} → ${fixed(run.hfr, 2)} · ${
                 gained > 0 ? `${fixed(gained, 2)} better` : `${fixed(-gained, 2)} worse`}`}</div>
         </div>
-        <div class="stat-box ${run.threshold !== null && quality !== null
-            && quality < run.threshold ? "rejected" : ""}">
+        <div class="stat-box ${under && rejected ? "rejected" : ""}">
           <div class="label">Fit quality</div>
           <div class="value">${fixed(quality, 3)} <span class="unit">R²</span></div>
           <div class="sub">${
             run.threshold === null || quality === null
               ? (run.worstFit || "&nbsp;")
-              : `${quality < run.threshold ? "Rejected" : "Passed"} · needs ${fixed(run.threshold, 2)}`}</div>
+              : `${!under ? "Passed" : rejected ? "Rejected" : "Accepted"} · needs ${
+                  fixed(run.threshold, 2)}`}</div>
         </div>
       </div>
 

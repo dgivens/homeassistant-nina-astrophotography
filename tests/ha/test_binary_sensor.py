@@ -423,11 +423,10 @@ async def test_a_hub_entity_is_not_on_an_equipment_device(
 async def test_a_rejected_run_raises_the_problem_and_publishes_what_it_was_judged_against(
     hass: HomeAssistant, inside_the_guiding_session, config_entry, rig, set_up_at
 ) -> None:
-    """The failure that costs a night. A rejected run FINISHES — the event
-    stream shows a normal pair, so the hung heuristic sees nothing — and
-    N.I.N.A. writes its report with no verdict on it. The R² under the
-    profile's `RSquaredThreshold` is the only evidence there is (§4.4), and
-    `on` alone cannot be acted on without it.
+    """The failure that costs a night: the run writes its report, with no
+    verdict on it, and the AUTOFOCUS-FINISHED that marks a run accepted never
+    comes. `on` alone cannot be acted on, so the R² against the profile's
+    `RSquaredThreshold` rides along.
     """
     await set_up_at(hass, config_entry, rig, "autofocus_rejected_on_r_squared")
     problem = state_of(hass, AUTOFOCUS_FAILED)
@@ -438,6 +437,60 @@ async def test_a_rejected_run_raises_the_problem_and_publishes_what_it_was_judge
         < problem.attributes["r_squared_threshold"]
         == 0.7
     )
+
+
+_AUTOFOCUS_STARTING = {
+    "Event": "AUTOFOCUS-STARTING",
+    "Time": "2026-09-05T01:50:00-05:00",
+}
+
+
+@pytest.mark.synthetic
+async def test_a_report_with_no_finished_after_its_start_reads_rejected(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    push,
+) -> None:
+    """Nothing announces a rejected run, so its report is read while a run
+    is in progress rather than waiting for the five-minute floor.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    push(_AUTOFOCUS_STARTING)
+    rig.goto("autofocus_reported_at_0154")
+    await _poll_after(hass, freezer, 11)
+    assert state_of(hass, AUTOFOCUS_FAILED).attributes["reason"] == "rejected"
+
+
+@pytest.mark.synthetic
+async def test_a_missing_finished_is_no_evidence_until_the_replay_after_a_drop(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    push,
+    socket_state,
+) -> None:
+    """The FINISHED may have been sent while the socket was down. Until
+    `/event-history` is replayed, only the report itself judges the run,
+    and this one fitted well.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    socket_state(config_entry, connected=True)
+    push(_AUTOFOCUS_STARTING)
+    socket_state(config_entry, connected=False)
+    rig.goto("autofocus_reported_at_0154")
+    await _poll_after(hass, freezer, 11)
+    before = state_of(hass, AUTOFOCUS_FAILED).state
+
+    socket_state(config_entry, connected=True)
+    await hass.async_block_till_done()
+    assert (before, state_of(hass, AUTOFOCUS_FAILED).state) == ("off", "on")
 
 
 @pytest.mark.parametrize(
@@ -472,6 +525,23 @@ async def test_a_rejected_run_raises_the_problem_and_publishes_what_it_was_judge
             "autofocus_focus_outside_the_sweep",
             "off",
             {},
+            marks=pytest.mark.synthetic,
+        ),
+        # FINISHED means accepted, whatever the R²: the autofocuser may have
+        # judged the fit on χ², or refitted it after the check.
+        pytest.param(
+            "inside_the_guiding_session",
+            "autofocus_accepted_with_a_low_r_squared",
+            "off",
+            {"reason": None, "r_squared": 0.42},
+            marks=pytest.mark.synthetic,
+        ),
+        # No FINISHED and nothing in the report to say why.
+        pytest.param(
+            "inside_the_guiding_session",
+            "autofocus_rejected",
+            "on",
+            {"reason": "rejected"},
             marks=pytest.mark.synthetic,
         ),
         # The trend line's 0.0 is not what a hyperbolic run is judged on.
@@ -528,6 +598,8 @@ async def test_a_rejected_run_raises_the_problem_and_publishes_what_it_was_judge
         "unanswered start",
         "report older than the session",
         "out-of-range report older than the session",
+        "accepted with a low R²",
+        "rejected with a good fit",
         "unused curve fitted badly",
         "R² check off",
         "focus outside the sweep",

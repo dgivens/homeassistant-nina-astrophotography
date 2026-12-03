@@ -17,6 +17,8 @@ from operator import attrgetter
 from statistics import fmean
 
 from .api.models import (
+    AutoFocusFailure,
+    AutoFocusReport,
     AutoFocusState,
     FlipReading,
     Frame,
@@ -70,6 +72,9 @@ _COVER_MOVED = frozenset({_COVER_CLOSED, "FLAT-COVER-OPENED"})
 
 # Used only until the profile's `AutoFocusTimeoutSeconds` is read.
 DEFAULT_AUTOFOCUS_TIMEOUT = 300.0
+# An autofocuser writes its report a few milliseconds before it announces the
+# run accepted; this covers that, and the event arriving after the report.
+REPORT_GRACE = timedelta(minutes=1)
 
 # Events that end a running autofocus without it reporting; also any
 # `-DISCONNECTED`, and SAFETY-CHANGED to unsafe. `MOUNT-PARKED` is from the
@@ -93,7 +98,7 @@ _NOTHING = SessionStats(
     recent_lights=(),
     by_target=(),
     by_filter=(),
-    autofocus=AutoFocusState(last_finished_at=None, running_since=None, failed=False),
+    autofocus=AutoFocusState(last_finished_at=None, running_since=None, failure=None),
 )
 
 
@@ -132,38 +137,141 @@ def _interrupts(event: NinaEvent) -> bool:
     return event.name in _INTERRUPTIONS or event.name.endswith("-DISCONNECTED")
 
 
-def _autofocus(
-    events: Iterable[NinaEvent], moment: datetime, timeout_seconds: float
-) -> AutoFocusState:
-    """A failed autofocus is a start unanswered past the timeout; there is no
-    failure event.
+def _judged(
+    report: AutoFocusReport, threshold: float | None
+) -> AutoFocusFailure | None:
+    """What the report alone says: its R² under the profile's threshold, or
+    its focus point outside its sweep. The R² check runs first.
 
-    An interruption inside the timeout aborts the run, which is no failure.
-    One after it clears `running_since`, but the verdict stands.
+    It misses what the report cannot show: a fit judged on χ², a final HFR
+    worse than the start, and an accepted run's R² refitted after the check.
+    """
+    if (
+        threshold is not None
+        and report.r_squared is not None
+        and report.r_squared < threshold
+    ):
+        return "rejected"
+    return "out_of_range" if report.outside_sweep else None
+
+
+@dataclass(frozen=True, slots=True)
+class _Run:
+    """One AUTOFOCUS-STARTING, up to the next."""
+
+    started: datetime
+    until: datetime | None
+    """The next STARTING, or None for the newest run."""
+    finished: bool
+    interrupted: datetime | None
+    """The first interruption inside the run."""
+
+    def holds(self, moment: datetime) -> bool:
+        return self.started <= moment and (self.until is None or moment < self.until)
+
+
+def _runs(events: Sequence[NinaEvent]) -> list[_Run]:
+    starts = sorted(e.time for e in events if e.name == _AUTOFOCUS_STARTING)
+    runs = []
+    for started, until in zip(starts, [*starts[1:], None], strict=False):
+        inside = [
+            e for e in events if started < e.time and (until is None or e.time < until)
+        ]
+        runs.append(
+            _Run(
+                started=started,
+                until=until,
+                finished=any(e.name == _AUTOFOCUS_FINISHED for e in inside),
+                interrupted=min(
+                    (e.time for e in inside if _interrupts(e)), default=None
+                ),
+            )
+        )
+    return runs
+
+
+def _autofocus(
+    events: Iterable[NinaEvent],
+    report: AutoFocusReport | None,
+    moment: datetime,
+    *,
+    timeout_seconds: float,
+    threshold: float | None,
+    complete: bool,
+) -> AutoFocusState:
+    """The newest run's progress, and the verdict on the last run judged.
+
+    A FINISHED is the verdict: autofocusers announce only a run they
+    accepted. A run that wrote a report and drew none was rejected once it
+    is over. Retried attempts write a report each, so a per-attempt report
+    is final only when something ends the run. A run that wrote nothing and
+    went unanswered past the timeout hung; one interrupted inside it was
+    aborted, which is no failure.
+
+    A hung newest run is the verdict; otherwise the run that wrote `report`
+    is. Where the events cannot place that run, or are not `complete`, a
+    missing FINISHED proves nothing, and only the report itself judges it.
     """
     events = list(events)
-    finished = max(
+    timeout = timedelta(seconds=timeout_seconds)
+    runs = _runs(events)
+    reported = None if report is None else report.timestamp
+    last_finished_at = max(
         (e.time for e in events if e.name == _AUTOFOCUS_FINISHED), default=None
     )
-    started = max(
-        (e.time for e in events if e.name == _AUTOFOCUS_STARTING), default=None
-    )
-    if started is None or (finished is not None and started <= finished):
-        return AutoFocusState(
-            last_finished_at=finished, running_since=None, failed=False
-        )
 
-    deadline = started + timedelta(seconds=timeout_seconds)
-    interruptions = [e.time for e in events if e.time > started and _interrupts(e)]
-    if any(t <= deadline for t in interruptions):
-        return AutoFocusState(
-            last_finished_at=finished, running_since=None, failed=False
-        )
+    def timed_out(run: _Run) -> bool:
+        return moment > run.started + timeout
+
+    def rejected(run: _Run, report: AutoFocusReport, reported: datetime) -> bool:
+        """The run wrote the report, drew no FINISHED, and has ended."""
+        if run.finished or not complete:
+            return False
+        ended = run.until is not None or run.interrupted is not None or timed_out(run)
+        settled = not report.per_attempt and moment >= reported + REPORT_GRACE
+        return ended or settled
+
+    running_since = None
+    failure: AutoFocusFailure | None = None
+    newest = runs[-1] if runs else None
+    if newest is not None and not newest.finished:
+        if report is not None and reported is not None and newest.holds(reported):
+            # Incomplete events cannot say whether it ended; the report then
+            # judges it as a finished run.
+            if complete and not rejected(newest, report, reported):
+                running_since = newest.started
+        elif newest.interrupted is None and not timed_out(newest):
+            running_since = newest.started
+        elif (
+            complete
+            and timed_out(newest)
+            and (
+                newest.interrupted is None
+                or newest.interrupted > newest.started + timeout
+            )
+        ):
+            failure = "hung"
+
+    if failure is None and report is not None and reported is not None:
+        run = next((r for r in reversed(runs) if r.holds(reported)), None)
+        if run is None or not complete:
+            failure = _judged(report, threshold)
+        elif rejected(run, report, reported):
+            failure = _judged(report, threshold) or "rejected"
+
     return AutoFocusState(
-        last_finished_at=finished,
-        running_since=None if interruptions else started,
-        failed=moment > deadline,
+        last_finished_at=last_finished_at,
+        running_since=running_since,
+        failure=failure,
     )
+
+
+def _of_session(
+    report: AutoFocusReport | None, start: datetime
+) -> AutoFocusReport | None:
+    if report is None or report.timestamp is None or report.timestamp < start:
+        return None
+    return report
 
 
 def fold(
@@ -172,14 +280,21 @@ def fold(
     generation: str | None,
     *,
     autofocus_timeout_seconds: float = DEFAULT_AUTOFOCUS_TIMEOUT,
+    autofocus_report: AutoFocusReport | None = None,
+    r_squared_threshold: float | None = None,
+    events_complete: bool = True,
     now: datetime | None = None,
     rollover_hour: int = 12,
 ) -> SessionStats:
     """Frames and events in, one session snapshot out.
 
     `now` defaults to the newest thing observed, which keeps the fold a pure
-    function of its arguments; `autofocus.failed` needs a real clock, since a
-    hung run produces nothing newer.
+    function of its arguments; `autofocus.failure` needs a real clock, since a
+    hung or rejected run produces nothing newer. `events_complete` is False
+    while events may be missing, as after the socket drops and before
+    `/event-history` is replayed: an absent event is then no evidence.
+    `autofocus_report` older than the session is a previous night's, and is
+    ignored.
 
     The generation filter runs before the dedupe, or a stale pre-restart copy
     of a frame could win and then be filtered out.
@@ -217,8 +332,11 @@ def fold(
         by_filter=_breakdown(lights, lambda f: f.filter_name),
         autofocus=_autofocus(
             (e for e in kept_events if e.time >= start),
+            _of_session(autofocus_report, start),
             moment,
-            autofocus_timeout_seconds,
+            timeout_seconds=autofocus_timeout_seconds,
+            threshold=r_squared_threshold,
+            complete=events_complete,
         ),
     )
 

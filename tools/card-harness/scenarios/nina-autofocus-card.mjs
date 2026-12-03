@@ -174,6 +174,24 @@ export const scenarios = {
         .build(),
   },
 
+  // A run the autofocuser rejected on something its report does not carry, as
+  // a χ² fit or a final HFR no better than the start: the captured 0.971
+  // passes, so the banner cannot blame the fit. Only the verdict moves; no
+  // capture holds a rejected run.
+  rejected_with_a_passing_fit: {
+    hass: (dump) =>
+      rig(dump, UP).override(VERDICT, "on", verdict(dump, { reason: "rejected" })).build(),
+  },
+
+  // A run accepted with an R² under the threshold, as one judged on χ² is. The
+  // fit box must not call it rejected. Only the verdict's R² is invented.
+  accepted_under_the_threshold: {
+    hass: (dump) =>
+      rig(dump, UP)
+        .override(VERDICT, "off", verdict(dump, { r_squared: 0.42, reason: null }))
+        .build(),
+  },
+
   // A run whose fit put focus outside the positions it measured, which fails
   // whatever its R² — so the captured 0.971 stays and passes. No capture holds
   // one: the focus point is moved a step past the sweep's 2492, and the

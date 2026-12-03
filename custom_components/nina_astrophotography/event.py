@@ -2,7 +2,8 @@
 
 **Best-effort.** The plugin scrapes `ERROR-*` events from N.I.N.A.'s log:
 `ERROR-PLATESOLVE` matches ASTAP only, and `ERROR-AF` never fires, so the
-autofocus arm is the fold's timeout verdict instead. `CAMERA-DOWNLOAD-TIMEOUT`
+autofocus arm is the fold's hung verdict instead: a run that wrote no report
+and went unanswered past the profile's timeout. `CAMERA-DOWNLOAD-TIMEOUT`
 is named from the plugin's source, unconfirmed on the wire.
 """
 
@@ -35,6 +36,10 @@ DESCRIPTION = EventEntityDescription(
 )
 
 
+def _hung(coordinator: NinaCoordinator) -> bool:
+    return coordinator.data.session.autofocus.failure == "hung"
+
+
 class NinaErrorEvent(NinaEntity, EventEntity):
     """One entity for three failures, on the hub.
 
@@ -49,7 +54,7 @@ class NinaErrorEvent(NinaEntity, EventEntity):
         super().__init__(coordinator, entry, DESCRIPTION.key)
         self._entry = entry
         # A failure from before Home Assistant started does not fire.
-        self._autofocus_failed = coordinator.data.session.autofocus.failed
+        self._autofocus_hung = _hung(coordinator)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -66,11 +71,11 @@ class NinaErrorEvent(NinaEntity, EventEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Fire on the rising edge of the fold's autofocus timeout verdict."""
-        failed = self.coordinator.data.session.autofocus.failed
-        if failed and not self._autofocus_failed:
+        """Fire on the rising edge of the fold's hung-autofocus verdict."""
+        hung = _hung(self.coordinator)
+        if hung and not self._autofocus_hung:
             self._trigger_event(AUTOFOCUS_TIMEOUT)
-        self._autofocus_failed = failed
+        self._autofocus_hung = hung
         super()._handle_coordinator_update()
 
 

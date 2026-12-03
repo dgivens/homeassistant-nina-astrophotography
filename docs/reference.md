@@ -598,23 +598,28 @@ Things to know when reading them:
   steps, and never measures HFR there. So don't treat the two as a reliable
   before-and-after.
 - **A rejected run still replaces the previous report.** The report doesn't
-  say whether N.I.N.A. accepted it. Use
-  `binary_sensor.<instance>_focuser_autofocus_failed`, which compares R² with
-  your profile's `RSquaredThreshold` and checks the focus position against
-  the sweep, for a report from the current session.
+  say whether N.I.N.A. accepted it; only the `AUTOFOCUS-FINISHED` event that
+  N.I.N.A. sends for an accepted run does. Use
+  `binary_sensor.<instance>_focuser_autofocus_failed`, which turns `on` for a
+  run that wrote a report but never got that event.
+- **An accepted run can report an R² under your threshold.** Hocus Focus can
+  judge a hyperbolic fit on reduced χ² instead of R², and refits an accepted
+  run before it writes the report. `autofocus_failed` stays `off` for it, and
+  the autofocus card marks the fit accepted under the threshold.
 - **A run whose focus position falls outside the positions it measured is
   rejected whatever its R².** A position on the sweep's first or last step is
   inside it. N.I.N.A. checks this under every autofocus method; Hocus Focus
-  checks it on `STARHFR` runs only. `autofocus_failed` reports it as
-  `out_of_range`.
+  checks it on `STARHFR` runs only. `autofocus_failed` gives a rejected run
+  like this the reason `out_of_range`.
 - **An `RSquaredThreshold` of 0 or below turns the R² check off**, in N.I.N.A.
-  and in Hocus Focus alike, so `autofocus_failed` rejects no run on its R².
-  It still catches a focus position outside the sweep. N.I.N.A.'s own
-  autofocus then measures HFR at the new position instead, and rejects a run
-  more than 15% worse than where it started. That measurement is not in the
-  report, so `autofocus_failed` cannot see that rejection.
+  and in Hocus Focus alike. N.I.N.A.'s own autofocus then measures HFR at the
+  new position instead, and rejects a run more than 15% worse than where it
+  started. That measurement is not in the report, so a run rejected on it
+  reads `rejected` with no R² to explain it.
 - **A run that hangs writes no report**, so the sensors keep showing the
-  previous run. The failed sensor catches this too.
+  previous run. The failed sensor catches this too, once the run has gone
+  past your profile's `AutoFocusTimeoutSeconds`. So does a run that stopped
+  on an error, such as a camera that failed to download.
 - **The report survives restarts**, so the autofocus sensors can show a run
   days old. `autofocus_failed` ignores a report older than the session start,
   so a previous night's failure doesn't leave it `on`. For the others, check
@@ -622,8 +627,10 @@ Things to know when reading them:
 - **A report charts one attempt's sweep.** A failed attempt is retried, and
   the curve, R² and focus position in the report are the last attempt's.
   N.I.N.A. writes a report for every attempt, so with its own autofocus
-  `autofocus_failed` can turn `on` for a failed attempt and back `off` when
-  the retry succeeds. Hocus Focus writes one for the whole run, and Hocus
+  `autofocus_failed` waits for the run to end — the next frame saved, or the
+  timeout — before calling a run without `AUTOFOCUS-FINISHED` rejected.
+  Hocus Focus writes one for the whole run, so a minute after its report is
+  enough. Hocus
   Focus 4 retries once more, centred on the computed position, after an
   attempt whose focus falls outside its sweep or whose final HFR fails its
   HFR improvement threshold. `autofocus_duration` counts
@@ -631,15 +638,20 @@ Things to know when reading them:
   `autofocus_starting_position` is where the focuser stood before the first.
 - On a `CONTRASTDETECTION` run the HFR sensors read `unknown`, because that
   method measures contrast rather than star size. So does `autofocus_r2`: N.I.N.A.
-  applies no R² threshold to a contrast run, so `autofocus_failed` never rejects
-  one on its R². Positions and duration still work.
+  applies no R² threshold to a contrast run, so a rejected one never reads
+  under the threshold. Positions and duration still work.
+- **After N.I.N.A. restarts, or while the event connection is down,**
+  `autofocus_failed` cannot see whether `AUTOFOCUS-FINISHED` came. Until the
+  missed events are recovered it judges the report alone, by its R² and its
+  focus position against the sweep, and can miss a rejection the report
+  doesn't show.
 
 `autofocus_failed` has these attributes:
 
 | Attribute | Meaning |
 |---|---|
-| `reason` | `hung`, `rejected`, `out_of_range`, or `null` when the last run failed none of those ways. A hung run usually means a sequence problem. A rejected one failed the R² check, and means the focus range or star detection needs adjusting. An out-of-range one put focus outside the positions it measured: start the run nearer focus, or widen the sweep with a larger step size or more steps. A run failing both the R² and the range check reads `rejected`, the check N.I.N.A. runs first. Only for `hung` do the other autofocus sensors show a different run from the one that failed. |
-| `r_squared` | the R² used for the decision: the worst among the judged curves |
+| `reason` | `hung`, `rejected`, `out_of_range`, or `null` when the last run failed none of those ways. A hung run usually means a sequence problem. A rejected one wasn't accepted by the autofocuser: with `r_squared` under `r_squared_threshold` it failed the R² check, and the focus range or star detection needs adjusting; otherwise it failed a check the report doesn't carry, such as a final HFR no better than the start. An out-of-range one put focus outside the positions it measured: start the run nearer focus, or widen the sweep with a larger step size or more steps. A run failing both the R² and the range check reads `rejected`, the check N.I.N.A. runs first. Only for `hung` do the other autofocus sensors show a different run from the one that failed. |
+| `r_squared` | the report's R²: the worst among the judged curves |
 | `r_squared_threshold` | your profile's `RSquaredThreshold`, or `null` when it is 0 or below and the check is off, or before the profile has been read |
 | `refocus_temperature_delta` | the °C of focuser drift past which your sequence's "AF After Temperature Change" trigger refocuses, or `null` with no such trigger. With several, the smallest: which one is in scope cannot be told. The autofocus card flags drift against it. |
 

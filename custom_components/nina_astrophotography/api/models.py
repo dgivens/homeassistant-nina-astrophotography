@@ -337,20 +337,29 @@ class TargetBreakdown:
     """None when no light in this group reported an HFR."""
 
 
+AutoFocusFailure = Literal["hung", "rejected", "out_of_range"]
+"""`hung`: a run that wrote no report and was unanswered past the profile's
+timeout. `rejected` and `out_of_range`: a run that wrote a report the
+autofocuser did not accept, `out_of_range` when its focus point fell outside
+its sweep.
+"""
+
+
 @dataclass(frozen=True, slots=True)
 class AutoFocusState:
-    """Autofocus as the events show it.
+    """Autofocus as the events and the newest report show it.
 
-    STARTING and FINISHED do not pair up, and there is no failure event. A
-    run unanswered past the profile's timeout failed; one interrupted inside
-    it was aborted.
+    N.I.N.A. sends FINISHED only for a run its autofocuser accepted, and
+    there is no failure event. A run that wrote a report but drew no FINISHED
+    was rejected; one with neither, unanswered past the profile's timeout,
+    hung; one interrupted inside it was aborted, which is no failure.
     """
 
     last_finished_at: datetime | None
-    """The newest FINISHED, which a rejected run also sends."""
+    """The newest FINISHED: the newest run accepted."""
     running_since: datetime | None
-    """The newest STARTING with nothing answering it yet."""
-    failed: bool
+    """The newest STARTING while its run is still going."""
+    failure: AutoFocusFailure | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -473,11 +482,11 @@ class CurveFit:
 class AutoFocusReport:
     """The newest `/equipment/focuser/last-af`.
 
-    Built-in N.I.N.A. writes a report per attempt, Hocus Focus one per run,
-    rejected runs included. It carries no failure flag, so a rejected run
-    overwrites the last good one; only `r_squared` against the profile's
-    `RSquaredThreshold`, and `outside_sweep`, judge it. It survives a
-    restart, so date it against the session before use.
+    Rejected runs write one too. It carries no failure flag, so a rejected
+    run overwrites the last good one; only the missing AUTOFOCUS-FINISHED
+    says it was rejected. `r_squared` against the profile's
+    `RSquaredThreshold`, and `outside_sweep`, say why where they can. It
+    survives a restart, so date it against the session before use.
     """
 
     timestamp: datetime | None
@@ -541,6 +550,12 @@ class AutoFocusReport:
     autofocuser rejects whatever the R² threshold. The sweep's ends are
     inside it. N.I.N.A. checks every method, but Hocus Focus checks only
     STARHFR, so its contrast-detection runs are never flagged.
+    """
+    per_attempt: bool
+    """The autofocuser writes a report per attempt rather than per run, so a
+    failed attempt's report can precede a retry. True for N.I.N.A.'s own
+    autofocus and any autofocuser not known otherwise; Hocus Focus writes
+    one per run, just before it announces the run accepted.
     """
 
 

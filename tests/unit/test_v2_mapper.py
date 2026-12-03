@@ -1067,6 +1067,18 @@ def test_a_focus_point_outside_the_sweep_is_flagged(
     assert _autofocus(wire).outside_sweep is outside
 
 
+@pytest.mark.parametrize(
+    ("autofocuser", "per_attempt"),
+    [("Hocus Focus", False), ("NINA", True), (None, True)],
+)
+def test_only_hocus_focus_writes_one_report_per_run(
+    autofocuser: str | None, per_attempt: bool
+) -> None:
+    """An unknown autofocuser may retry, so its report waits for the run to end."""
+    wire = {**load("imaging_guiding_last_af.json"), "AutoFocuserName": autofocuser}
+    assert _autofocus(wire).per_attempt is per_attempt
+
+
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
     "wire",

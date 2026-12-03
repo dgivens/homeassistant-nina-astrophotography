@@ -190,4 +190,4 @@ async def test_the_rigs_own_autofocus_timeout_bounds_a_running_run(
     push({"Event": "AUTOFOCUS-STARTING", "Time": "2026-09-05T02:22:00-05:00"})
     await hass.async_block_till_done()
     autofocus = config_entry.runtime_data.coordinator.data.session.autofocus
-    assert autofocus.failed is False
+    assert autofocus.failure is None
