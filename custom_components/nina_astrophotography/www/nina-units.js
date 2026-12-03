@@ -284,12 +284,13 @@ const NOT_GUIDING = {
  *
  * Not guiding is timed from when RMS turned `unknown`, which it reads from the
  * first status that is not guiding until PHD2 guides again, so a lock lost,
- * looping and lost again is one stretch; or from the switch changing, if
- * later, so a restart starts it again. With no RMS row, the status's own
- * change starts it. `left` is the seconds until it has lasted `grace`, and
- * `lit` whether the newest light began its exposure after it began, so was
- * unguided throughout: autofocus and plate solving expose without saving a
- * light. The exposure's start, not its save, since N.I.N.A. stops guiding
+ * looping and lost again is one stretch; or from the switch turning on, if
+ * later, so a restart starts it again; its turning off partway through a
+ * stretch, as a long `LostLock` does, leaves it. With no RMS row, the
+ * status's own change starts it. `left` is the seconds until it has lasted
+ * `grace`, and `lit` whether the newest light began its exposure after it
+ * began, so was unguided throughout: autofocus and plate solving expose
+ * without saving a light. The exposure's start, not its save, since N.I.N.A. stops guiding
  * seconds after saving a light, and the rig's clock need not agree with Home
  * Assistant's. Both are `null` and false for a stretch whose start is
  * unknown.
@@ -303,7 +304,7 @@ export function notGuiding(hass, { status, rms, guider, lights }, grace, now = D
   const warning = NOT_GUIDING[kind] ?? "Guiding stopped";
   const changed = (id) => Date.parse(hass.states[id]?.last_changed ?? "");
   const starts = hass.states[rms]?.state === "unknown"
-    ? [changed(rms), changed(guider)] : [changed(status)];
+    ? [changed(rms), running === "on" ? changed(guider) : NaN] : [changed(status)];
   const known = starts.filter(Number.isFinite);
   if (!known.length) return { kind, warning, left: null, lit: false };
   const since = Math.max(...known);

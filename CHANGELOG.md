@@ -43,6 +43,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   reads off. A star lost to cloud for longer reads off too, and the card then
   says "Guiding stopped". After a Home Assistant restart the ten minutes count
   from its first poll.
+- **The observatory card keeps timing guiding stopped when the guider switch
+  turns off partway through.** Only the switch turning on, a restart, starts
+  the not-guiding stretch again.
 
 ## [2.9.0] - 2026-11-24
 

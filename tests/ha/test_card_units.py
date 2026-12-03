@@ -464,8 +464,15 @@ def test_a_guider_not_guiding_is_named(
         ({GUIDER_STATUS: -1, GUIDER_RMS: -1, GUIDER: -60}, {}, 120),
         # Lost, then looping, then lost again: RMS unknown throughout.
         ({GUIDER_STATUS: -1, GUIDER_RMS: -4, GUIDER: -60}, {}, 0),
+        # The switch turned off partway through, as a long `LostLock` does.
+        ({GUIDER_STATUS: -60, GUIDER_RMS: -60, GUIDER: -2}, {}, 0),
         # A stop's leftover, then guiding restarted.
-        ({GUIDER_STATUS: -60, GUIDER_RMS: -60, GUIDER: -2}, {}, 60),
+        pytest.param(
+            {GUIDER_STATUS: -60, GUIDER_RMS: -60, GUIDER: -2},
+            {"guider": "on"},
+            60,
+            marks=pytest.mark.synthetic,
+        ),
         # No RMS row, or one still reading, to say when guiding stopped.
         ({GUIDER_STATUS: -1, GUIDER_RMS: None, GUIDER: -60}, {}, 120),
         pytest.param(
@@ -478,7 +485,8 @@ def test_a_guider_not_guiding_is_named(
     ids=[
         "one status",
         "a run of statuses",
-        "the switch since",
+        "the switch off since",
+        "the switch on since",
         "no RMS row",
         "RMS still reading",
     ],
