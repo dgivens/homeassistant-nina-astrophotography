@@ -19,14 +19,15 @@ from nina_astrophotography.api.models import (
 from nina_astrophotography.api.v2.mapper import map_equipment_info, map_frame
 from nina_astrophotography.polling import (
     DRIFTING_CHANNELS,
+    STALE_LOST_LOCK,
     CoverClosedLatch,
     CoverFaultHold,
     EventLedger,
     FreezeWindows,
     GuiderStopLatch,
-    LoopingStopLatch,
     ReseedGuard,
     RestartDetector,
+    StaleLostLockLatch,
     TierSchedule,
     WaitLedger,
     WeatherFreeze,
@@ -336,76 +337,71 @@ def test_a_stop_holds_until_a_later_poll_sees_the_guider_running_past_it(
     assert latch.stopped(stop) is stopped
 
 
-# Two guide starts; only identity matters.
-START = _event("GUIDER-START", "2026-11-30T21:00:00-06:00", "g")
-LATER_START = _event("GUIDER-START", "2026-11-30T21:06:00-06:00", "g")
+# The first poll to read a `LostLock`, and starts relative to it.
+LOST = datetime.fromisoformat("2026-11-30T21:05:45-06:00")
+HOLD = STALE_LOST_LOCK.total_seconds()
+EARLIER_START = LOST - timedelta(hours=1)
+RECENT_START = LOST - timedelta(seconds=20)
+# Polls as (state, seconds after the first `LostLock`), optionally a generation.
+HELD = [("Guiding", -10), ("LostLock", 0), ("LostLock", HOLD)]
 
 
 @pytest.mark.parametrize(
-    ("polled", "start", "stopped"),
+    ("polls", "seen", "start", "stopped"),
     [
-        ([("Looping", START), ("LostLock", START), ("LostLock", START)], START, True),
-        ([("Looping", None), ("LostLock", None), ("LostLock", None)], None, True),
-        ([("Looping", START), ("LostLock", START)], START, False),
+        (HELD, EARLIER_START, EARLIER_START, True),
+        (HELD, None, None, True),
         (
-            [("Looping", START), ("LostLock", START), ("Looping", START)],
-            START,
+            [("LostLock", 0), ("LostLock", HOLD - 1)],
+            EARLIER_START,
+            EARLIER_START,
             False,
         ),
         (
             [
-                ("Looping", START),
-                ("Guiding", START),
-                ("LostLock", START),
-                ("LostLock", START),
+                ("LostLock", 0),
+                ("Looping", 10),
+                ("LostLock", 20),
+                ("LostLock", HOLD),
             ],
-            START,
+            EARLIER_START,
+            EARLIER_START,
             False,
         ),
+        (HELD, EARLIER_START, LOST + timedelta(seconds=5), False),
+        (HELD, RECENT_START, LOST + timedelta(seconds=10), True),
+        (HELD, None, EARLIER_START, True),
         (
-            [("Looping", START), ("LostLock", START), ("LostLock", START)],
-            LATER_START,
+            [("LostLock", 0, "g0"), ("LostLock", 10, "g1"), ("LostLock", HOLD)],
+            None,
+            None,
             False,
         ),
-        (
-            [("Looping", START), ("LostLock", LATER_START), ("LostLock", LATER_START)],
-            LATER_START,
-            False,
-        ),
-        (
-            [
-                ("Looping", START),
-                (None, START),
-                ("LostLock", START),
-                ("LostLock", START),
-            ],
-            START,
-            False,
-        ),
-        ([("Guiding", START), ("LostLock", START), ("LostLock", START)], START, False),
-        ([("LostLock", START), ("LostLock", START)], START, False),
+        ([("LostLock", 0), ("LostLock", HOLD)], EARLIER_START, EARLIER_START, True),
     ],
     ids=[
-        "looping stopped with the star selected",
+        "a stop's leftover, or cloud as long: the accepted trade",
         "no start ever logged",
-        "one lost-lock poll, which looping can show for a frame",
-        "looping again",
-        "guided since the looping",
-        "a start since, pushed after the poll",
-        "a start since, read before a poll",
-        "the guider reconnected since",
-        "lost while guiding",
-        "no looping seen, as after a Home Assistant restart",
+        "held shorter than the hold",
+        "another state restarts the hold",
+        "a start inside the window",
+        "a replayed copy of the start newest at the first poll",
+        "an earlier start replayed after setup's first poll",
+        "N.I.N.A. restarted since",
+        "Home Assistant restarted during a stale lost lock",
     ],
 )
-def test_a_lost_lock_after_looping_reads_stopped_until_the_guider_guides(
-    polled: list[tuple[str | None, NinaEvent | None]],
-    start: NinaEvent | None,
+def test_a_lost_lock_held_with_no_start_reads_stopped(
+    polls: list[tuple],
+    seen: datetime | None,
+    start: datetime | None,
     stopped: bool,
 ) -> None:
-    latch = LoopingStopLatch()
-    for state, newest in polled:
-        latch.observe(state, newest)
+    """`seen` is the newest start as each poll reads it; `start` as it is now."""
+    latch = StaleLostLockLatch()
+    for state, seconds, *generation in polls:
+        at = LOST + timedelta(seconds=seconds)
+        latch.observe(state, seen, generation[0] if generation else "g", at)
     assert latch.stopped(start) is stopped
 
 

@@ -351,11 +351,12 @@ def pending_guider_stop(
 
 def latest_guider_start(
     events: Iterable[NinaEvent], generation: str | None
-) -> NinaEvent | None:
-    """The newest `GUIDER-START` this process logged, or None. N.I.N.A. raises
-    it once a start has settled. See `polling.LoopingStopLatch`.
+) -> datetime | None:
+    """When the newest `GUIDER-START` this process logged was, or None.
+    N.I.N.A. raises it once a start has settled. See `polling.StaleLostLockLatch`.
     """
-    return _newest(events, {_GUIDER_STARTED}, generation)
+    newest = _newest(events, {_GUIDER_STARTED}, generation)
+    return newest.time if newest is not None else None
 
 
 @dataclass(frozen=True, slots=True)

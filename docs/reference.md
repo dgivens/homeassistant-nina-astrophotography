@@ -307,10 +307,12 @@ Limitations:
 
 `guider_not_guiding_alert.yaml` notifies when lights are saved while the
 guider is not guiding: `sensor.<instance>_guider_status` reads `LostLock`,
-`Looping`, `Selected`, `Paused`, `Calibrating` or `Stopped`. `Stopped` covers
-a guide camera that drops out mid-night, which stops PHD2 while unguided
-lights keep arriving. The guiding alert cannot see any of this, since guide RMS
-reads `unknown` whenever PHD2 is not guiding.
+`Looping`, `Selected`, `Paused`, `Calibrating` or `Stopped`. A guide camera
+that drops out mid-night stops PHD2 while unguided lights keep arriving, and
+leaves the status at `LostLock`, as a lost star does, so it alerts too; the
+guider switch reads off once that `LostLock` has held ten minutes. The
+guiding alert cannot see any of this, since guide RMS reads `unknown` whenever
+PHD2 is not guiding.
 
 It alerts once the guider has not guided for three minutes, by default, and a
 light begun since it stopped has been saved, while

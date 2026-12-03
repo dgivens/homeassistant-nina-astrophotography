@@ -54,8 +54,9 @@ class EventLedger:
 # guider is running again.
 _GUIDER_RUNNING = frozenset({"Looping", "Calibrating", "Guiding"})
 
-# A pushed and a replayed copy of one stop differ by the clocks' skew.
-_SAME_STOP = timedelta(minutes=1)
+# A pushed and a replayed copy of one event differ by the clocks' skew: the
+# socket's is stamped on arrival, the replayed one with the rig's `Time`.
+_SAME_EVENT = timedelta(minutes=1)
 
 
 class GuiderStopLatch:
@@ -79,53 +80,91 @@ class GuiderStopLatch:
         """One poll: `stop` as read before its fetch, `state` as fetched."""
         if stop is None:
             self._passed = None
-        elif state in _GUIDER_RUNNING and _same_stop(stop, self._pending):
+        elif state in _GUIDER_RUNNING and _same_event(stop, self._pending):
             self._passed = stop
         self._pending = stop
 
     def stopped(self, stop: datetime | None) -> bool:
         """Whether `stop` is still in force: logged, and not run past since."""
-        return stop is not None and not _same_stop(stop, self._passed)
+        return stop is not None and not _same_event(stop, self._passed)
 
 
-def _same_stop(stop: datetime, other: datetime | None) -> bool:
-    return other is not None and abs(stop - other) <= _SAME_STOP
+def _same_event(time: datetime, other: datetime | None) -> bool:
+    return other is not None and abs(time - other) <= _SAME_EVENT
 
 
-class LoopingStopLatch:
-    """Whether a `LostLock` is what looping stopped with, not a lost star.
+# How long a `LostLock` must hold, with no start since, to read as stopped.
+# Longer than an autofocus run may take (the live rig's profile allows
+# 600 s), through which a guider N.I.N.A. did not stop hunts for a star the
+# run has defocused in an off-axis guider; and far longer than PHD2 took to
+# find any star it lost mid-session on the live rig (35 s). A stop N.I.N.A.
+# did not make holds `LostLock` until guiding next starts: hours.
+STALE_LOST_LOCK = timedelta(minutes=10)
 
-    N.I.N.A.'s guider state is a cache of PHD2's events. PHD2 stopping with
-    a star selected reports looping stopped and then the lock position lost,
-    which N.I.N.A. caches as `LostLock` until the next start. No `GUIDER-STOP`
-    marks a stop made in PHD2 itself. While PHD2 loops, a star it loses reads
-    `LostLock` only until the next frame's `Looping`; only a guiding PHD2
-    holds `LostLock` while it searches.
 
-    So a `LostLock` polled twice running after a `Looping` reads as stopped,
-    unless the guider has been seen guiding since: a polled `Guiding`, or a
-    `GUIDER-START` newer than the one current at that `Looping`. A star lost
-    before a start's settle, between two polls, reads stopped until the
-    guider guides again.
+class StaleLostLockLatch:
+    """Whether a `LostLock` has held long enough to be a stop's leftover.
+
+    N.I.N.A.'s guider state is a cache of PHD2's events. PHD2 stopping with a
+    star selected reports looping stopped and then the lock position lost,
+    which N.I.N.A. caches as `LostLock` until the next start. That happens
+    whoever stops it: PHD2's own Stop, a guide camera error, or looping
+    stopped by hand, and only a stop N.I.N.A. makes raises `GUIDER-STOP`. The
+    cached state cannot tell it from a guiding PHD2 hunting for its star, so
+    time does: a `LostLock` read on every poll for `STALE_LOST_LOCK`, with no
+    `GUIDER-START` since its first poll, reads as stopped. A star lost to
+    cloud for as long reads stopped too.
+
+    A start counts when it is newer than that first poll and is not a copy of
+    the start that was newest at it. A pushed start is stamped with Home
+    Assistant's clock, as polls are, so it compares exactly; a replayed one
+    carries the rig's. Its copy of the start newest at the first poll is
+    recognised within `_SAME_EVENT`. A start older still, replayed only after
+    that poll, as at setup, counts only if the rig's clock leads by more than
+    its age, and then the guider reads running.
     """
 
     def __init__(self) -> None:
-        self._looping = False
-        self._start: NinaEvent | None = None
-        self._lost_polls = 0
+        self._generation: str | None = None
+        self._lost_since: datetime | None = None
+        self._start: datetime | None = None
+        self._polled_at: datetime | None = None
 
-    def observe(self, state: str | None, start: NinaEvent | None) -> None:
-        """One poll: `start` as read before its fetch, `state` as fetched."""
-        if state == "Looping":
-            self._looping = True
-            self._start = start
-        elif state in (None, "Guiding"):
-            self._looping = False
-        self._lost_polls = self._lost_polls + 1 if state == "LostLock" else 0
+    def observe(
+        self,
+        state: str | None,
+        start: datetime | None,
+        generation: str | None,
+        at: datetime,
+    ) -> None:
+        """One poll: `start` and `at` as read before its fetch, `state` as
+        fetched. A new `generation` is a restarted N.I.N.A., whose `LostLock`
+        is timed afresh.
+        """
+        if generation != self._generation:
+            self._generation = generation
+            self._lost_since = None
+        if state != "LostLock":
+            self._lost_since = None
+        elif self._lost_since is None:
+            self._lost_since, self._start = at, start
+        self._polled_at = at
 
-    def stopped(self, start: NinaEvent | None) -> bool:
-        """Whether looping has stopped; `start` is the newest `GUIDER-START`."""
-        return self._looping and self._lost_polls >= 2 and start == self._start
+    def stopped(self, start: datetime | None) -> bool:
+        """Whether the `LostLock` is a stop's; `start` is the newest
+        `GUIDER-START` now.
+        """
+        if (
+            self._lost_since is None
+            or self._polled_at is None
+            or self._polled_at - self._lost_since < STALE_LOST_LOCK
+        ):
+            return False
+        return not (
+            start is not None
+            and start > self._lost_since
+            and not _same_event(start, self._start)
+        )
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.

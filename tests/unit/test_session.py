@@ -451,8 +451,7 @@ def test_the_latest_guider_start_is_the_newest_logged(
     capture: str, expected: str | None
 ) -> None:
     events = [map_event(e, "g1") for e in load_fixture(f"{capture}_event_history.json")]
-    start = latest_guider_start(events, "g1")
-    assert (start.time if start else None) == (
+    assert latest_guider_start(events, "g1") == (
         datetime.fromisoformat(expected) if expected else None
     )
 

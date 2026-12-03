@@ -9,6 +9,8 @@ and the flat panel has; `imaging_guiding` is the mirror image. Which state a
 test starts from is therefore load-bearing, not incidental.
 """
 
+from datetime import timedelta
+
 from homeassistant.components.switch.const import DOMAIN as SWITCH_DOMAIN
 from homeassistant.const import (
     ATTR_ENTITY_ID,
@@ -23,6 +25,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.nina_astrophotography.api.errors import NinaCommandError
 from custom_components.nina_astrophotography.api.v2.client import NinaClientV2
+from custom_components.nina_astrophotography.polling import STALE_LOST_LOCK
 from ha.registry import registered
 from helpers import state_of
 
@@ -89,14 +92,28 @@ async def test_a_lost_lock_left_over_from_a_stop_reads_off(
     assert state_of(hass, GUIDER).state == "off"
 
 
+@pytest.mark.parametrize(
+    ("held_for", "expected"),
+    [(timedelta(0), "on"), (STALE_LOST_LOCK, "off")],
+    ids=["briefly", "past the hold"],
+)
 @pytest.mark.synthetic
-async def test_a_lock_lost_while_guiding_restarts_reads_on(
-    hass: HomeAssistant, config_entry, rig, set_up_at
+async def test_a_lock_lost_as_guiding_restarts_reads_on_until_the_hold(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    held_for: timedelta,
+    expected: str,
 ) -> None:
     """GUIDER-START waits for the settle, so a star lost during it is a
-    `LostLock` with the stop still newest. The guider polled running since the
-    stop is what keeps the switch on — off would invite a tap that interrupts
-    the start in progress.
+    `LostLock` with the stop still newest; the guider polled running since
+    the stop keeps the switch on, since off would invite a tap that interrupts
+    the start in progress. Held past the hold with no GUIDER-START, it reads
+    as a stop N.I.N.A. did not make. That is deliberate: PHD2 finds a lost
+    star again in seconds, and a stop's leftover lasts until the next start,
+    so do not extend the first case to the second.
     """
     await set_up_at(hass, config_entry, rig, "scheduler_waiting_lost_lock")
     coordinator = config_entry.runtime_data.coordinator
@@ -107,8 +124,10 @@ async def test_a_lock_lost_while_guiding_restarts_reads_on(
     ):
         rig.goto(state)
         await coordinator.async_refresh()
+    freezer.tick(held_for)
+    await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert state_of(hass, GUIDER).state == "on"
+    assert state_of(hass, GUIDER).state == expected
 
 
 @pytest.mark.synthetic
@@ -147,35 +166,61 @@ async def test_a_guider_start_after_the_stop_reads_the_lost_lock_as_running(
     assert state_of(hass, GUIDER).state == "on"
 
 
-async def _loop_then_stop_in_phd2(hass: HomeAssistant, config_entry, rig, set_up_at):
-    await set_up_at(hass, config_entry, rig, "simulator_guider_looping_selected")
+async def _held(hass: HomeAssistant, config_entry, rig, freezer, then: str) -> None:
+    """Poll `then` twice, `STALE_LOST_LOCK` apart."""
     coordinator = config_entry.runtime_data.coordinator
-    rig.goto("simulator_guider_lost_lock_after_looping")
-    for _ in range(2):
-        await coordinator.async_refresh()
+    rig.goto(then)
+    await coordinator.async_refresh()
+    freezer.tick(STALE_LOST_LOCK)
+    await coordinator.async_refresh()
     await hass.async_block_till_done()
 
 
-async def test_a_lost_lock_left_by_looping_stopped_in_phd2_reads_off(
-    hass: HomeAssistant, config_entry, rig, set_up_at
+@pytest.mark.parametrize(
+    ("setup", "then"),
+    [
+        (
+            "simulator_guider_looping_selected",
+            "simulator_guider_lost_lock_after_looping",
+        ),
+        (
+            "simulator_guider_lost_lock_after_looping",
+            "simulator_guider_lost_lock_after_looping",
+        ),
+        pytest.param(
+            "imaging_guiding", "guider_lost_lock", marks=pytest.mark.synthetic
+        ),
+    ],
+    ids=[
+        "looping stopped in PHD2",
+        "Home Assistant restarted during it",
+        "guiding stopped outside N.I.N.A., or cloud as long",
+    ],
+)
+async def test_a_lost_lock_held_with_no_start_reads_off(
+    hass: HomeAssistant, config_entry, rig, set_up_at, freezer, setup, then
 ) -> None:
-    """No `GUIDER-STOP` marks it, and N.I.N.A. keeps reporting `LostLock`
-    until guiding next starts, which can be the next night.
+    """N.I.N.A. raises no `GUIDER-STOP` for a stop it did not make, and reports
+    `LostLock` until guiding next starts, which can be the next night.
     """
-    await _loop_then_stop_in_phd2(hass, config_entry, rig, set_up_at)
+    await set_up_at(hass, config_entry, rig, setup)
+    await _held(hass, config_entry, rig, freezer, then)
     assert state_of(hass, GUIDER).state == "off"
 
 
 @pytest.mark.synthetic
-async def test_a_guider_start_after_looping_reads_the_lost_lock_as_running(
-    hass: HomeAssistant, config_entry, rig, push, set_up_at
+async def test_a_guider_start_inside_the_hold_keeps_the_lost_lock_running(
+    hass: HomeAssistant, config_entry, rig, push, set_up_at, freezer
 ) -> None:
-    """GUIDER-START waits for the settle, so a poll can miss the `Guiding`
-    before a star is lost. Fabricates the bare `GUIDER-START` push.
-    """
-    await _loop_then_stop_in_phd2(hass, config_entry, rig, set_up_at)
+    """Fabricates the bare `GUIDER-START` push."""
+    await set_up_at(hass, config_entry, rig, "simulator_guider_looping_selected")
+    rig.goto("simulator_guider_lost_lock_after_looping")
+    await config_entry.runtime_data.coordinator.async_refresh()
+    freezer.tick(timedelta(seconds=1))
     push({"Event": "GUIDER-START"})
-    await hass.async_block_till_done()
+    await _held(
+        hass, config_entry, rig, freezer, "simulator_guider_lost_lock_after_looping"
+    )
     assert state_of(hass, GUIDER).state == "on"
 
 

@@ -5,9 +5,10 @@ answers `Success: true` before the equipment moves, so the state changes when
 the next poll says it did.
 
 **`switch.guider` is on whenever the guider is running**: every state but
-`Stopped`, and a `LostLock` left behind by a stop. Keyed on `Guiding`, it
-would read off while calibrating, and a tap would restart guiding
-mid-exposure. `sensor.guider_status` tells the running states apart.
+`Stopped`, and a `LostLock` left by a `GUIDER-STOP` or held ten minutes with
+no start. Keyed on `Guiding`, it would read off while calibrating, and a tap
+would restart guiding mid-exposure. `sensor.guider_status` tells the running
+states apart.
 
 **The cooler is two endpoints, not a toggle.** `/equipment/camera/cool` needs a
 setpoint, so on cools to the one the camera reports; a camera reporting none is
@@ -70,9 +71,12 @@ def _guider_running(data: NinaData) -> bool | None:
     """On for every guider state but `Stopped`.
 
     `Paused` reads on too, though N.I.N.A. ignores a stop sent during it. The
-    exception is a `LostLock` a stop left behind: one still reported after a
-    `GUIDER-STOP` (`polling.GuiderStopLatch`), or after looping stopped with
-    no guiding seen since (`polling.LoopingStopLatch`).
+    exceptions are a `LostLock` still reported after a `GUIDER-STOP`
+    (`polling.GuiderStopLatch`), and one held for `STALE_LOST_LOCK` with no
+    `GUIDER-START` since (`polling.StaleLostLockLatch`): a stop N.I.N.A. did
+    not make leaves `LostLock` with no `GUIDER-STOP`. A star lost to cloud for
+    as long reads off too, and a tap then restarts guiding: N.I.N.A. stops a
+    PHD2 it finds in `LostLock` before it starts it.
     """
     guider = data.snapshot.guider
     state = guider.state if guider is not None else None
