@@ -206,6 +206,45 @@ async def test_imaging_follows_activity_and_not_node_status(
     assert state_of(hass, IMAGING).state == expected
 
 
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [(15, "on"), (130, "off")],
+    ids=["downloading and saving", "no frame saved two minutes on"],
+)
+async def test_imaging_holds_from_the_end_of_an_exposure_until_its_save(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    seconds: int,
+    expected: str,
+) -> None:
+    """`IsExposing` is false from the end of the exposure until the save, and
+    on a sub longer than five minutes the previous save is older than that.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    rig.goto("imaging_guiding_exposure_ended")
+    freezer.tick(seconds)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert state_of(hass, IMAGING).state == expected
+
+
+@pytest.mark.synthetic
+async def test_imaging_ends_with_the_sequence_whatever_was_exposing(
+    hass: HomeAssistant, config_entry, rig, set_up_at, freezer, push
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    rig.goto("imaging_guiding_exposure_ended")
+    push({"Event": "SEQUENCE-FINISHED", "Time": "2026-09-05T01:52:10-05:00"})
+    freezer.tick(15)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert state_of(hass, IMAGING).state == "off"
+
+
 @pytest.mark.parametrize(
     ("state", "now", "expected"),
     [

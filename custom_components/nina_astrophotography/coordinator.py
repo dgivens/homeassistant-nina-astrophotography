@@ -135,6 +135,13 @@ _NO_PROFILE = ProfileSettings(
 )
 
 
+def _seconds_since(moment: float | None) -> float:
+    """Seconds since a `time.monotonic()` mark; infinite when there is none."""
+    if moment is None:
+        return float("inf")
+    return time.monotonic() - moment
+
+
 @dataclass(frozen=True, slots=True)
 class NinaData:
     """One published snapshot. Frozen, and assembled without awaiting."""
@@ -281,6 +288,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._not_served: set[str] = set()
         self._tier_warned: set[str] = set()
         self._last_image_save: float | None = None
+        self._last_exposing: float | None = None
         self._last_count: int | None = None
         self._imaging = False
         # The last successful poll's snapshot, which a push publishes against:
@@ -403,9 +411,11 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         if name == "IMAGE-SAVE":
             self._last_image_save = time.monotonic()
         elif name == "SEQUENCE-FINISHED":
-            # Clears the recency that would hold the tier at 30 s for five
-            # minutes; live activity still overrides it on the next tick.
+            # Clears the recencies that would hold `imaging`, and the tier at
+            # 30 s, for minutes more; live activity still overrides them on
+            # the next tick.
             self._last_image_save = None
+            self._last_exposing = None
             self._schedule.sequence_finished()
             self._schedule.add_pending("/sequence/json")
         elif name == "SEQUENCE-STARTING":
@@ -540,8 +550,15 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         # The first read has no baseline, so it is not a rise.
         baseline = count if self._last_count is None else self._last_count
         self._last_count = count
+        camera = snapshot.camera
+        if camera is not None and camera.is_exposing:
+            self._last_exposing = time.monotonic()
         self._imaging = imaging(
-            snapshot, count, baseline, self._since_last_image_save()
+            snapshot,
+            count,
+            baseline,
+            _seconds_since(self._last_image_save),
+            _seconds_since(self._last_exposing),
         )
         schedule.set_imaging(self._imaging)
         queued = schedule.take_pending()
@@ -624,12 +641,6 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
                 _LOGGER.info("%s reconnected on %s", label, self._host)
             else:
                 _LOGGER.info("%s disconnected on %s", label, self._host)
-
-    def _since_last_image_save(self) -> float:
-        """Seconds since the last IMAGE-SAVE; infinite before the first."""
-        if self._last_image_save is None:
-            return float("inf")
-        return time.monotonic() - self._last_image_save
 
     def _set_generation(self, generation: str | None) -> None:
         """Set the process tag the fold filters on.

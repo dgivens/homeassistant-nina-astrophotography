@@ -758,6 +758,12 @@ STATES: dict[str, State] = {
     # `State` at all.
     "guider_lost_lock": _with_readings(_IMAGING_GUIDING, "Guider", State="LostLock"),
     "guider_stopped": _with_readings(_IMAGING_GUIDING, "Guider", State="Stopped"),
+    # `imaging_guiding` once its exposure has ended and before the frame is
+    # saved: the count has not moved. Synthetic in the camera's `IsExposing`
+    # and `CameraState` alone, set to what the same rig reads idle.
+    "imaging_guiding_exposure_ended": _with_readings(
+        _IMAGING_GUIDING, "Camera", IsExposing=False, CameraState="Idle"
+    ),
     # A camera with no cooling, which reports the setpoint as "NaN" and so
     # gives the cooler nothing to send.
     "camera_without_a_cooling_setpoint": _with_readings(

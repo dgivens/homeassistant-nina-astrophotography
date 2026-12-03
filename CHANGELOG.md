@@ -8,6 +8,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **`imaging` stays on between subs longer than five minutes**, holding for
+  two minutes after the camera was last seen exposing. It turned off for about
+  15 seconds at the end of every such sub, between the end of the exposure and
+  the frame's save, so the observatory card's banner flickered to
+  `Running, not imaging`, its not-guiding warnings dropped out, and an
+  automation on `imaging` turning off saw one false edge per sub (#315).
+
 - **The stall alert's quiet clock starts when a wait ends**, as it does when
   the sun sets or conditions turn safe. The first sub after a long Target
   Scheduler or Wait for Time wait can still be exposing when the 15-minute

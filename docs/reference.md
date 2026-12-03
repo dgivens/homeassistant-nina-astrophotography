@@ -148,8 +148,10 @@ disagree for hours:
   It stays `on` while the sequence waits for darkness, for a target to rise,
   for the moon to move away, or for unsafe conditions to clear.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`
-  when the image count is rising, the camera is exposing, or a frame was saved
-  in the last five minutes.
+  when the image count is rising, the camera is exposing or was in the last
+  two minutes, or a frame was saved in the last five minutes. The two minutes
+  carry it from the end of an exposure through the download and save, however
+  long the sub.
 
 Use *sequencer running* to tell a working night from a stopped one, and
 *imaging* to see whether it is taking pictures right now.

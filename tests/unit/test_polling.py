@@ -210,30 +210,34 @@ def test_set_imaging_cannot_undo_sequence_finished_until_activity_returns() -> N
 
 
 @pytest.mark.parametrize(
-    ("count", "last_count", "exposing", "since_save", "expected"),
+    ("count", "last_count", "exposing", "since_save", "since_exposing", "expected"),
     [
-        (28, 27, False, 9999.0, True),
-        (27, 27, True, 9999.0, True),
-        (27, 27, False, 299.0, True),
-        (27, 27, False, 300.0, False),
-        (27, 27, None, 9999.0, False),
+        (28, 27, False, 9999.0, 9999.0, True),
+        (27, 27, True, 9999.0, 9999.0, True),
+        (27, 27, False, 299.0, 9999.0, True),
+        (27, 27, False, 300.0, 9999.0, False),
+        (27, 27, False, 9999.0, 119.0, True),
+        (27, 27, False, 9999.0, 120.0, False),
+        (27, 27, None, 9999.0, 9999.0, False),
     ],
     ids=[
         "count rose",
         "camera exposing",
         "a recent IMAGE-SAVE",
         "the last save aged out",
+        "a long sub downloading, its last save aged out",
+        "the last exposure aged out",
         "nothing happening",
     ],
 )
 def test_imaging_is_inferred_from_activity(
-    count, last_count, exposing, since_save, expected
+    count, last_count, exposing, since_save, since_exposing, expected
 ) -> None:
     """Never from /sequence/json node status: three nodes read RUNNING on the
     idle rig with zero frames captured, which would pin the tier at 30 s.
     """
     snapshot = _snapshot_with_camera(is_exposing=exposing)
-    assert imaging(snapshot, count, last_count, since_save) is expected
+    assert imaging(snapshot, count, last_count, since_save, since_exposing) is expected
 
 
 def test_imaging_survives_a_camera_that_has_never_been_observed() -> None:
@@ -241,8 +245,8 @@ def test_imaging_survives_a_camera_that_has_never_been_observed() -> None:
     heuristic runs on the first tick.
     """
     snapshot = EquipmentSnapshot(*[None] * len(fields(EquipmentSnapshot)))
-    assert imaging(snapshot, 28, 27, 9999.0) is True
-    assert imaging(snapshot, 27, 27, 9999.0) is False
+    assert imaging(snapshot, 28, 27, 9999.0, 9999.0) is True
+    assert imaging(snapshot, 27, 27, 9999.0, 9999.0) is False
 
 
 def _snapshot_with_camera(*, is_exposing: bool | None) -> EquipmentSnapshot:

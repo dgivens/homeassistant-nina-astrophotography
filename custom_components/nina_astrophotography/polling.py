@@ -484,9 +484,15 @@ class OutageGrace:
         return moment - self._failing_since < self._period
 
 
-# An IMAGE-SAVE older than this is not activity. A longer sub is covered by
-# `is_exposing`.
+# An IMAGE-SAVE older than this is not activity.
 _RECENT_SAVE = 300.0
+
+# How long a frame stays activity after a poll last saw it exposing. `IsExposing`
+# is false through the download, the image analysis and the save, and on a sub
+# longer than `_RECENT_SAVE` the previous save has aged out by then. Covers one
+# poll interval plus that work with room to spare, and is short so that a lone
+# exposure on an idle rig, a plate solve say, does not read as minutes of imaging.
+_RECENT_EXPOSURE = 120.0
 
 
 def imaging(
@@ -494,16 +500,24 @@ def imaging(
     count: int,
     last_count: int,
     seconds_since_last_image_save: float,
+    seconds_since_last_exposing: float,
 ) -> bool:
     """Infer imaging from activity, never from `/sequence/json` node status,
     which persists from the loaded file and earlier runs on an idle rig.
+
+    Not from `CameraState` either: its `Download` lasts only as long as the
+    download, seconds against a 10 s poll, and the camera is back to `Idle`
+    for the analysis and the save that follow.
     """
     if count > last_count:
         return True
     camera = snapshot.camera
     if camera is not None and camera.is_exposing:
         return True
-    return seconds_since_last_image_save < _RECENT_SAVE
+    return (
+        seconds_since_last_exposing < _RECENT_EXPOSURE
+        or seconds_since_last_image_save < _RECENT_SAVE
+    )
 
 
 WaitKind = Literal["scheduler"] | SequenceWaitKind
