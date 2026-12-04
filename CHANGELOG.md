@@ -21,7 +21,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   The observatory card's header reads `Autofocus` and its session banner
   `Running autofocus`, where it would read `Imaging`. The image panel reads
   `Autofocus…` in place of the countdown it would show for each of the run's
-  exposures, a few seconds each.
+  exposures, a few seconds each (#324).
 
 ### Fixed
 
