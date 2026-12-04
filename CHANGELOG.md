@@ -14,11 +14,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   session box reads the filter's average and best HFR, light count and hours.
   The exposure box names the light's target, and the time it was taken when
   it is not the newest light; a filter with no light among the recent lights
-  shows its session totals and dashes. Pressing the chip again goes back to the newest light. The pick
-  is not remembered, so a reload shows the newest light.
+  shows its session totals and dashes. Pressing the chip again goes back to
+  the newest light. The pick is not remembered, so a reload shows the newest
+  light (#361).
 - **Each row of `by_filter` and `by_target` on
   `sensor.<instance>_session_avg_hfr` carries `hfr_best`**, the lowest HFR
-  among that group's lights.
+  among that group's lights (#361).
 
 ## [2.10.0] - 2026-12-04
 
