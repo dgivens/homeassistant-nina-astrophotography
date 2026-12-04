@@ -186,6 +186,11 @@ def _with_readings(state: State, device: str, **readings: Any) -> State:
     return _replace_device(state, device, {**block, **readings})
 
 
+def _with_nina_version(state: State, version: str) -> State:
+    """A copy of `state` whose `/version/nina` reports another build."""
+    return {**state, "/version/nina": ok(version)}
+
+
 def _with_site(state: State, **settings: float) -> State:
     """A copy of `state` whose profile reports an observing site.
 
@@ -577,6 +582,16 @@ STATES: dict[str, State] = {
     # the three changes raised a socket event.
     "simulator_guider_looping": _guider_from("looping"),
     "simulator_guider_paused": _guider_from("paused"),
+    # The looping guider under another driver's name, whose stop N.I.N.A.
+    # passes on in any state. Synthetic in `Name`, `DisplayName` and
+    # `Description` alone.
+    "guider_looping_not_phd2": _with_readings(
+        _guider_from("looping"),
+        "Guider",
+        Name="MetaGuide",
+        DisplayName="MetaGuide",
+        Description="MetaGuide Guider",
+    ),
     "simulator_guider_looping_after_guiding": _guider_from("looping_after_guiding"),
     # A fresh session, PHD2 told to loop and to select a star, with no guider
     # start or stop logged; then looping stopped in PHD2 itself, which N.I.N.A.
@@ -589,6 +604,11 @@ STATES: dict[str, State] = {
         load_envelope("simulator_guider_lost_lock_after_looping_equipment_info.json")[
             "Response"
         ]["Guider"],
+    ),
+    # The fresh session on the 3.2.1 hotfix, whose guider stop reaches a
+    # looping PHD2. Synthetic in `/version/nina` alone.
+    "simulator_guider_looping_selected_on_3_2_1": _with_nina_version(
+        _LOOPING_SELECTED, "3.2.1.3002"
     ),
     # 20:49, ten seconds after SEQUENCE-STARTING: every container still CREATED
     # on a sequence that IS running. The tree lags the start, so it cannot be
@@ -651,6 +671,16 @@ STATES: dict[str, State] = {
     # Four of eleven devices connected, mid-reconnect.
     "partial_equipment_connection": dict(_RESTARTED),
     "nina_restarted": dict(_RESTARTED),
+    # The restart onto the 3.2.1 hotfix. Synthetic in `/version/nina` alone.
+    "nina_restarted_on_3_2_1": _with_nina_version(_RESTARTED, "3.2.1.3002"),
+    # The restart, with `/version` answering EmbedIO's 404 as a build without
+    # the route would.
+    "nina_restarted_without_version": {
+        **_RESTARTED,
+        "/version": FakeResponse(
+            "<html>404</html>", status=404, content_type="text/html"
+        ),
+    },
     # The same rig reporting weather from OpenMeteo on device-12: CloudCover 14
     # with SkyBrightness "NaN". The two sources' fields are disjoint.
     "weather_openmeteo": {

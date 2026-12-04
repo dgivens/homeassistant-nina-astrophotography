@@ -1,6 +1,6 @@
-"""The model contract's own logic — the switch channel's binary rule."""
+"""The model contract's own logic."""
 
-from nina_astrophotography.api.models import SwitchChannelModel
+from nina_astrophotography.api.models import SwitchChannelModel, VersionInfo
 import pytest
 
 
@@ -30,3 +30,26 @@ def test_a_switch_channel_is_binary_when_its_range_is_one_step(
         writable=True,
     )
     assert channel.binary is binary
+
+
+@pytest.mark.parametrize(
+    ("nina_version", "stops"),
+    [
+        ("3.2.0.9001", False),
+        ("3.1.2.9001", False),
+        # The 3.2.1 hotfix carries the fix from its first release candidate.
+        ("3.2.1.3000", True),
+        ("3.2.1.3002", True),
+        # The 3.3 nightlies gained it between 1004 and 1005.
+        ("3.3.0.1004", False),
+        ("3.3.0.1005-nightly", True),
+        ("3.4.0.1000", True),
+        (None, False),
+        ("", False),
+    ],
+)
+def test_the_builds_whose_guider_stop_reaches_a_looping_phd2(
+    nina_version: str | None, stops: bool
+) -> None:
+    version = VersionInfo(api_version=None, nina_version=nina_version)
+    assert version.stops_phd2_from_every_state is stops

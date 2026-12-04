@@ -61,6 +61,15 @@ async def test_the_hub_carries_the_nina_version(
     assert get_device(hass, loaded_entry).sw_version == "3.2.0.9001"
 
 
+@pytest.mark.synthetic
+async def test_the_hub_version_follows_a_nina_update(
+    hass: HomeAssistant, loaded_entry, advance
+) -> None:
+    """An update restarts N.I.N.A., and Home Assistant does not reload for it."""
+    await advance("nina_restarted_on_3_2_1")
+    assert get_device(hass, loaded_entry).sw_version == "3.2.1.3002"
+
+
 async def test_the_hub_links_to_the_advanced_api(
     hass: HomeAssistant, loaded_entry
 ) -> None:

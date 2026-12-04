@@ -281,6 +281,54 @@ async def test_the_guider_switch_never_forces_a_calibration(
     assert rig.sent == [expected]
 
 
+@pytest.mark.parametrize(
+    "state",
+    [
+        "simulator_guider_looping",
+        "simulator_guider_paused",
+        "simulator_guider_looping_selected",
+    ],
+)
+async def test_turning_the_guider_off_is_refused_where_nina_would_not_send_it(
+    hass: HomeAssistant, config_entry, rig, set_up_at, state: str
+) -> None:
+    """N.I.N.A. 3.2.0 answers this stop `Success: true` and sends PHD2 nothing,
+    so the switch would stay on with no error.
+    """
+    await set_up_at(hass, config_entry, rig, state)
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, SERVICE_TURN_OFF, GUIDER)
+    assert rig.sent == []
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["simulator_guider_looping_selected_on_3_2_1", "guider_looping_not_phd2"],
+    ids=["a build that passes it on", "a guider other than PHD2"],
+)
+@pytest.mark.synthetic
+async def test_turning_a_looping_guider_off_is_sent_where_nina_passes_it_on(
+    hass: HomeAssistant, config_entry, rig, set_up_at, state: str
+) -> None:
+    await set_up_at(hass, config_entry, rig, state)
+    await _call(hass, SERVICE_TURN_OFF, GUIDER)
+    assert rig.sent == [("/equipment/guider/stop", None)]
+
+
+@pytest.mark.synthetic
+async def test_the_version_is_read_again_when_nina_restarts(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """Updating N.I.N.A. restarts it, and the stop it then sends must not stay
+    refused until Home Assistant reloads the entry.
+    """
+    await set_up_at(hass, config_entry, rig, "simulator_guider_looping")
+    rig.goto("simulator_guider_looping_selected_on_3_2_1")
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await _call(hass, SERVICE_TURN_OFF, GUIDER)
+    assert rig.sent == [("/equipment/guider/stop", None)]
+
+
 async def test_the_livestack_switch_reads_the_status_endpoint(
     hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:

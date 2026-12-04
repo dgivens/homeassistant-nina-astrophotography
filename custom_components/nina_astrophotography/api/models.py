@@ -14,6 +14,7 @@ Add a field only when something consumes it.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+import re
 from typing import Any, Literal
 
 ShutterState = Literal["open", "closed", "opening", "closing", "error"]
@@ -136,7 +137,9 @@ class GuiderModel:
     connected: bool
     meta: DeviceMeta
     state: str | None
-    """Looping | Paused | LostLock | Guiding | Stopped | Calibrating.
+    """Looping | Selected | Paused | LostLock | Guiding | Stopped | Calibrating.
+
+    N.I.N.A. reports PHD2 holding a selected star as `Looping`.
 
     `Paused` comes from PHD2's `Paused` event and ends on the next `GuideStep`
     (`Guiding`) or `LoopingExposuresStopped` (`Stopped`).
@@ -679,10 +682,28 @@ class LivestackStatus:
     """The status string as sent; its case differs from the spec's enum."""
 
 
+_NINA_BUILD = re.compile(r"(\d+)\.(\d+)\.(\d+)\.(\d+)")
+
+
 @dataclass(frozen=True, slots=True)
 class VersionInfo:
     api_version: str | None
     nina_version: str | None
+
+    @property
+    def stops_phd2_from_every_state(self) -> bool:
+        """Whether N.I.N.A.'s guider stop reaches PHD2 in every state but `Stopped`.
+
+        Earlier builds skip the stop unless PHD2 is guiding, calibrating or has
+        lost its star, and answer it `Success: true` all the same. The 3.2.1
+        hotfix and the 3.3 nightlies from 3.3.0.1005 send it. A version that
+        does not parse is assumed not to.
+        """
+        match = _NINA_BUILD.match(self.nina_version or "")
+        if match is None:
+            return False
+        build = tuple(int(part) for part in match.groups())
+        return build >= (3, 3, 0, 1005) or (3, 2, 1, 0) <= build < (3, 3, 0, 0)
 
 
 @dataclass(frozen=True, slots=True)

@@ -399,6 +399,13 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self._not_served.clear()
             self._tier_warned.clear()
             self._replayed = False
+            # An update restarts N.I.N.A., and its version gates a guider stop.
+            # A build refusing the read keeps the last version, rather than
+            # holding the reseed back with every poll it fails.
+            try:
+                self._version = await self.client.get_versions()
+            except (NinaRequestError, NinaEndpointError) as exc:
+                _LOGGER.warning("N.I.N.A.'s version could not be read: %s", exc)
         # Only a restart moves the generation. One unreadable
         # /application-start is not a new process, and adopting its `None`
         # would filter the whole session away for a tick.

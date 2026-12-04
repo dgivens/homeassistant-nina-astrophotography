@@ -172,6 +172,44 @@ def raise_closing_while_running(data: NinaData, force: bool) -> None:
         )
 
 
+_PHD2_STOP_IGNORED = frozenset({"Looping", "Selected", "Paused"})
+
+
+def guider_stop_ignored(data: NinaData) -> dict[str, str] | None:
+    """The PHD2 state and N.I.N.A. version when N.I.N.A. would accept a guider
+    stop and not send it; `None` when the stop would reach the guider.
+
+    Before `VersionInfo.stops_phd2_from_every_state`, N.I.N.A. sends PHD2 no
+    stop while it loops, holds a selected star or is paused, yet answers
+    `Success: true` and raises no `GUIDER-STOP`. Only N.I.N.A.'s PHD2 driver
+    skips the stop; other guiders' states pass.
+    """
+    guider = data.snapshot.guider
+    if (
+        guider is None
+        or guider.state not in _PHD2_STOP_IGNORED
+        or "phd2" not in f"{guider.meta.name} {guider.meta.description}".lower()
+        or data.version.stops_phd2_from_every_state
+    ):
+        return None
+    return {
+        "state": guider.state,
+        "version": data.version.nina_version or "of unknown version",
+    }
+
+
+def raise_unless_guider_stoppable(data: NinaData) -> None:
+    """Refuse a guider stop `guider_stop_ignored` says N.I.N.A. would drop:
+    PHD2 keeps running, so the switch would stay on with no error.
+    """
+    if (ignored := guider_stop_ignored(data)) is not None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="guider_stop_ignored",
+            translation_placeholders=ignored,
+        )
+
+
 def channels_of(data: NinaData) -> tuple[SwitchChannelModel, ...]:
     """Every channel the N.I.N.A. switch device reports; empty while absent."""
     device = data.snapshot.switch_device

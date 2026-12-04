@@ -588,7 +588,7 @@
     },
     "guider_stop": {
       "name": "Stop Guiding",
-      "description": "Stop the autoguider."
+      "description": "Stop the autoguider. On N.I.N.A. 3.2.0 and earlier a stop while PHD2 loops or is paused is skipped with a warning, since N.I.N.A. would not pass it on."
     },
     "rotator_move": {
       "name": "Move Rotator",
@@ -686,6 +686,9 @@
     },
     "gain_not_settable": {
       "message": "The API cannot set a gain of {value}: it applies only a gain of 1 or more, and leaves the camera at its default gain otherwise. The capture was not sent."
+    },
+    "guider_stop_ignored": {
+      "message": "The guider was not stopped: N.I.N.A. {version} does not pass a stop to PHD2 while PHD2 is {state}, though it reports success. PHD2 is not guiding. Press Stop in PHD2, or run N.I.N.A. 3.2.1 (a release candidate) or a 3.3 nightly from 3.3.0.1005."
     },
     "no_cooling_setpoint": {
       "message": "The cooler cannot be started: the camera reports no target temperature."

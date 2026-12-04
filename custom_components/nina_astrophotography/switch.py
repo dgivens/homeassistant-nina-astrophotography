@@ -9,7 +9,9 @@ the next poll says it did.
 no start. Keyed on `Guiding`, it would read off while calibrating or hunting
 for a lost star. A tap during a calibration waits for it, but one during a
 `LostLock` stops PHD2 and starts it again, discarding the star it was hunting
-for. `sensor.guider_status` tells the running states apart.
+for. `sensor.guider_status` tells the running states apart. Turning it off
+while PHD2 loops or is paused is refused on N.I.N.A. builds that would accept
+the stop and not pass it on (`raise_unless_guider_stoppable`).
 
 **The cooler is two endpoints, not a toggle.** `/equipment/camera/cool` needs a
 setpoint, so on cools to the one the camera reports; a camera reporting none is
@@ -41,7 +43,14 @@ from .api.models import SwitchChannelModel
 from .api.v2.client import NinaClientV2
 from .const import DOMAIN
 from .coordinator import NinaConfigEntry, NinaCoordinator, NinaData
-from .device import channel_key, channels_for, raise_while_lit, read_field, supports
+from .device import (
+    channel_key,
+    channels_for,
+    raise_unless_guider_stoppable,
+    raise_while_lit,
+    read_field,
+    supports,
+)
 from .entity import (
     NinaChannelEntity,
     NinaDescribedEntity,
@@ -71,11 +80,12 @@ class NinaSwitchDescription(NinaEntityDescription, SwitchEntityDescription):
 def _guider_running(data: NinaData) -> bool | None:
     """On for every guider state but `Stopped`.
 
-    `Paused` reads on too, though N.I.N.A. ignores a stop sent during it. The
-    exceptions are a `LostLock` still reported after a `GUIDER-STOP`
-    (`polling.GuiderStopLatch`), and one held for `STALE_LOST_LOCK` with no
-    `GUIDER-START` since (`polling.StaleLostLockLatch`): a stop N.I.N.A. did
-    not make leaves `LostLock` with no `GUIDER-STOP`. A star lost to cloud for
+    `Looping` and `Paused` read on too, though N.I.N.A. 3.2.0 ignores a stop
+    sent during either. The exceptions are a `LostLock` still reported after a
+    `GUIDER-STOP` (`polling.GuiderStopLatch`), and one held for
+    `STALE_LOST_LOCK` with no `GUIDER-START` since
+    (`polling.StaleLostLockLatch`): a stop N.I.N.A. did not make leaves
+    `LostLock` with no `GUIDER-STOP`. A star lost to cloud for
     as long reads off too. A tap then stops PHD2, which discards its lock
     position, and has it select a star; under cloud that has not cleared, the
     start gives up and leaves PHD2 looping with no star, not guiding.
@@ -120,8 +130,9 @@ async def _set_guiding(client: NinaClientV2, data: NinaData, on: bool) -> None:
     """Start guiding on the existing calibration, or stop."""
     if on:
         await client.start_guiding(force_calibration=False)
-    else:
-        await client.stop_guiding()
+        return
+    raise_unless_guider_stoppable(data)
+    await client.stop_guiding()
 
 
 async def _set_cover(client: NinaClientV2, data: NinaData, on: bool) -> None:
