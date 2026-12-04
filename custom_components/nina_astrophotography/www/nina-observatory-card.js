@@ -646,7 +646,7 @@ class NinaObservatoryCard extends HTMLElement {
     // saw it at rest; null for a cover first seen moving.
     const coverOpening = seen.press?.open
       ?? { Closed: true, Open: false }[seen.rest] ?? null;
-    const cover        = travelling ? "Moving" : COVER[coverState] ?? safe(coverState);
+    const cover        = travelling ? "Moving" : COVER[coverState] ?? coverState;
     // The switch exists only on a panel that can move its cover, and reads
     // `unknown` for one part-way, which is when it needs a button most.
     const canCover     = flatConnected && !!h.states[coverId]
@@ -1096,10 +1096,11 @@ function chip(label, connected, fault = "") {
   </div>`;
 }
 
+// `value` is escaped here, since a filter name or cover state is rig text.
 function metric(label, value, unit) {
   return `<div class="metric">
     <div class="label">${label}</div>
-    <div class="value">${value}<span class="unit">${value === "—" ? "" : unit}</span></div>
+    <div class="value">${safe(value)}<span class="unit">${value === "—" ? "" : unit}</span></div>
   </div>`;
 }
 

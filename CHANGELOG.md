@@ -4,6 +4,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The observatory card's filter and the weather card's station name print
+  exactly as the rig reports them** (#326). A filter named in the profile, or
+  a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
+  and markup in either shows as text rather than running in the dashboard.
+
 ## [2.11.0] - 2026-12-04
 
 ### Added
