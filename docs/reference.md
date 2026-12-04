@@ -898,7 +898,9 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
 - `sensor.<instance>_last_image_hfr` has `recent_lights`: the session's
   newest 60 lights, oldest first, each with its target, filter, exposure, gain,
   offset, HFR, star count, and mean and max ADU. The frame statistics card
-  draws its charts from these. N.I.N.A. does not report a frame's binning, so
+  draws its charts from these. With a filter's chip pressed, its boxes read
+  that filter's newest light among them, and its session box the filter's
+  `by_filter` row. N.I.N.A. does not report a frame's binning, so
   it is not among them, and the card cannot tell a change of binning within
   one filter from a change in focus: HFR is in pixels, and 2×2 roughly halves
   it.

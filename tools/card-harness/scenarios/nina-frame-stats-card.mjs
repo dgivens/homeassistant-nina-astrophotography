@@ -20,6 +20,14 @@
  * run read across interleaved filters; every captured light shares one gain,
  * so a run split by gain relabels some.
  *
+ * A pressed chip pins its filter: the boxes read that filter's newest light
+ * and its row of the breakdown, and its run, from its own newest light, scales
+ * the charts. The `pinned_` scenarios press chips, each followed by the frame
+ * the render queued. Pinning L reaches an earlier run read across interleaved
+ * filters, and pinning O a run of one. A filter with a row but no light in the
+ * series is the night with its oldest light, the only O, taken out of the
+ * series, as a night longer than the series leaves its first filters.
+ *
  * No captured light lacks a reading or repeats one across a run, so those two
  * scenarios edit the lights. Not reached: a trend that reads Improving or
  * Degrading, since the newest ten S frames hold steady.
@@ -60,6 +68,7 @@ function asOf(dump, n) {
       return [name, {
         count: own.length,
         hfr_mean: Number(mean(own.map((light) => light.hfr)).toFixed(3)),
+        hfr_best: Number(Math.min(...own.map((light) => light.hfr)).toFixed(3)),
         integration_hours: Number(hours(own).toFixed(2)),
       }];
     }));
@@ -111,6 +120,18 @@ function withLights(dump, edit) {
   const row = dump[NIGHT].states[HFR];
   return rig(dump, NIGHT).override(HFR, row.state,
     { ...row.attributes, recent_lights: edit(row.attributes.recent_lights) });
+}
+
+// A step pressing the chip for `name`, which the card numbers by its place in
+// the bar.
+function press(name) {
+  return (card) => {
+    const chips = card.shadowRoot.innerHTML.matchAll(
+      /id="filter-chip-(\d+)"[\s\S]*?<span>([^<]*): \d+<\/span>/g);
+    const index = [...chips].find(([, , label]) => label === name)?.[1];
+    if (index === undefined) throw new Error(`no chip for ${name}`);
+    card.shadowRoot.getElementById(`filter-chip-${index}`).click();
+  };
 }
 
 // No `draw` hook: the three sparklines are painted from the frame the render
@@ -269,4 +290,58 @@ export const scenarios = {
   // level and the star chart prints its high alone.
   level_run: { hass: (dump) => withLights(dump, (lights) => lights.map(
     (light) => (light.filter === "S" ? { ...light, stars: lights.at(-1).stars } : light))).build() },
+
+  // L pinned: the fourteen L lights on the Dark Shark, read across the B
+  // lights between them, scale every chart, and the newest L is marked; the
+  // R and S lights after it are faded. The boxes read that L light, the trend
+  // its run, and the session box L's row.
+  pinned_earlier: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ frame }) => ({ "L pressed": press("L"), drawn: frame }),
+  },
+
+  // O pinned: its one light, the night's first, is a run of one, so the night
+  // is scaled whole and joined, with the O light marked and its value printed.
+  pinned_run_of_one: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ frame }) => ({ "O pressed": press("O"), drawn: frame }),
+  },
+
+  // S, the newest light's filter, pinned: the ops after `drawn` match
+  // `session`'s.
+  pinned_newest: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ frame }) => ({ "S pressed": press("S"), drawn: frame }),
+  },
+
+  // Pinned and let go: the ops after `drawn again` match `session`'s.
+  pinned_and_released: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ frame }) => ({
+      "L pressed": press("L"), drawn: frame, "L pressed again": press("L"), "drawn again": frame,
+    }),
+  },
+
+  // O pinned on the night with O's one light gone from the series: its row
+  // stays, so the session box holds O's totals, while the other boxes and the
+  // trend read a dash and the night is drawn faded, with nothing joined,
+  // marked or printed.
+  pinned_absent: {
+    hass: (dump) => withLights(dump, (lights) => lights.slice(1)).build(),
+    act: ({ frame }) => ({ "O pressed": press("O"), drawn: frame }),
+  },
+
+  // L pinned, then a day with no session, then the night again: the pin went
+  // with the breakdown's L row and does not come back with it, so the ops
+  // after `drawn again` match `session`'s.
+  pinned_then_new_night: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ dump, hand, frame }) => ({
+      "L pressed": press("L"),
+      drawn: frame,
+      "no session": () => hand(rig(dump, "site_configured").build()),
+      "night back": () => hand(rig(dump, NIGHT).build()),
+      "drawn again": frame,
+    }),
+  },
 };

@@ -151,7 +151,7 @@ for (const next of scenario.after?.(dump) ?? []) {
 // What a viewer does once the states are in: each step is a function of the
 // card, logged by its name, so the lines after it are what it set off. A step
 // can start a load that queues another, so each gets a few ticks to settle.
-for (const [step, act] of Object.entries(scenario.act?.({ load, log, dump, hand }) ?? {})) {
+for (const [step, act] of Object.entries(scenario.act?.({ load, log, dump, hand, frame }) ?? {})) {
   log.push(`act ${step}`);
   act(instance);
   for (let tick = 0; tick < 5; tick++) await new Promise((resolve) => setTimeout(resolve));

@@ -162,14 +162,21 @@ export class Collapse {
     }
   }
 
-  /** Runs `render`, and gives focus back to the heading that had it. */
+  /**
+   * Runs `render`, and gives focus back to the heading that had it, or to the
+   * element whose `data-focus` matches the one that had it: a key a card puts
+   * on any other control its render replaces.
+   */
   keepFocus(render) {
-    const focused = this._root.activeElement?.dataset?.fold;
+    const { fold, focus } = this._root.activeElement?.dataset ?? {};
     render();
-    if (focused && !this._root.activeElement) {
-      // A heading keeps focus after a tap, so scrolling here would pull the
+    if ((fold || focus !== undefined) && !this._root.activeElement) {
+      const again = fold
+        ? this._root.querySelector(`[data-fold="${fold}"]`)
+        : [...this._root.querySelectorAll("[data-focus]")].find((el) => el.dataset.focus === focus);
+      // An element keeps focus after a tap, so scrolling here would pull the
       // page back to the card on every update.
-      this._root.querySelector(`[data-fold="${focused}"]`)?.focus({ preventScroll: true });
+      again?.focus({ preventScroll: true });
     }
   }
 

@@ -140,7 +140,9 @@ flight until a step calls `load()`, so a scenario can act while one is
 loading. `log` lets a step record what is on
 screen at that point, which the final markup cannot show, and `hand(hass)`
 gives the card a later state built from `dump`, as `after` does, between two
-steps. `render.html` runs no steps.
+steps. Neither a step nor `hand` fires the animation frame a render queues;
+`frame()` does, so a step that changes what a canvas shows is followed by one.
+`render.html` runs no steps.
 
 Node has no `localStorage`, so a card's stored choices are neither read nor
 written unless the scenario has `storage`: the keys the browser holds before
