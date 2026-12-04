@@ -513,15 +513,19 @@ def autofocus_running(
     generation: str | None,
     *,
     now: datetime,
-    timeout_seconds: float,
 ) -> bool:
     """Whether this process has an autofocus run under way: started, not
-    finished or interrupted, and inside its timeout. See `_autofocus`.
+    finished or interrupted, and its focus points still coming. See
+    `_autofocus`.
     """
     state = _autofocus(
-        (e for e in events if e.generation == generation), now, timeout_seconds
+        (e for e in events if e.generation == generation),
+        None,
+        now,
+        threshold=None,
+        missing_since=None,
     )
-    return state.running_since is not None and not state.failed
+    return state.running_since is not None
 
 
 def latest_guider_start(

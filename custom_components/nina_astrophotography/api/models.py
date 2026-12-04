@@ -351,8 +351,8 @@ class AutoFocusState:
 
     N.I.N.A. sends FINISHED only for a run its autofocuser accepted, and
     there is no failure event. A run that wrote a report but drew no FINISHED
-    was rejected; one with neither, unanswered past the profile's timeout,
-    hung; one interrupted inside it was aborted, which is no failure.
+    was rejected; one with neither, whose focus points stopped coming, hung;
+    one interrupted while they came was aborted, which is no failure.
     """
 
     last_finished_at: datetime | None

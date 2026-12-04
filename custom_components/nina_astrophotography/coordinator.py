@@ -363,14 +363,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             guider_start,
             self.generation,
             polled_at,
-            autofocusing=autofocus_running(
-                self.events,
-                self.generation,
-                now=polled_at,
-                timeout_seconds=(
-                    self._profile.autofocus_timeout_seconds or DEFAULT_AUTOFOCUS_TIMEOUT
-                ),
-            ),
+            autofocusing=autofocus_running(self.events, self.generation, now=polled_at),
         )
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
