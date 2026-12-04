@@ -808,10 +808,7 @@ def test_the_profile_allowlist_maps_from_its_nested_sections() -> None:
         {
             "TelescopeSettings": {"FocalLength": 500},
             "CameraSettings": {"PixelSize": 3.76},
-            "FocuserSettings": {
-                "AutoFocusTimeoutSeconds": 600,
-                "RSquaredThreshold": 0.9,
-            },
+            "FocuserSettings": {"RSquaredThreshold": 0.9},
             "MeridianFlipSettings": {
                 "MinutesAfterMeridian": 5,
                 "MaxMinutesAfterMeridian": 15,
@@ -831,7 +828,6 @@ def test_the_profile_allowlist_maps_from_its_nested_sections() -> None:
     assert profile == type(profile)(
         focal_length=500.0,
         pixel_size=3.76,
-        autofocus_timeout_seconds=600.0,
         r_squared_threshold=0.9,
         min_minutes_after_meridian=5.0,
         max_minutes_after_meridian=15.0,
@@ -1071,6 +1067,7 @@ def test_a_focus_point_outside_the_sweep_is_flagged(
     ("autofocuser", "per_attempt"),
     [("Hocus Focus", False), ("NINA", True), (None, True)],
 )
+@pytest.mark.synthetic
 def test_only_hocus_focus_writes_one_report_per_run(
     autofocuser: str | None, per_attempt: bool
 ) -> None:

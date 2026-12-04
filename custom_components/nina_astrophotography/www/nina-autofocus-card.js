@@ -476,8 +476,8 @@ class NinaAutofocusCard extends HTMLElement {
               : `${this._underThreshold(run, run.verdictSquare)
                   ? `Its fit scored ${fixed(run.verdictSquare, 3)} against the ${fixed(run.threshold, 2)}
                      your profile requires`
-                  : `It failed a check its report doesn't carry, such as a fit judged on χ²
-                     or a final HFR no better than where it started`}. The
+                  : `It failed a check its report doesn't carry, such as a fit judged on χ²,
+                     too few stars, or a final HFR worse than where it started`}. The
                  focuser stayed where it was, so frames since are as soft as they were before it.`}</div>`}
           </div>
         </div>`;

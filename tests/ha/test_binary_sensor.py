@@ -441,7 +441,7 @@ async def test_a_rejected_run_raises_the_problem_and_publishes_what_it_was_judge
 
 _AUTOFOCUS_STARTING = {
     "Event": "AUTOFOCUS-STARTING",
-    "Time": "2026-09-05T01:50:00-05:00",
+    "Time": "2026-09-05T01:57:00-05:00",
 }
 
 
@@ -454,15 +454,73 @@ async def test_a_report_with_no_finished_after_its_start_reads_rejected(
     set_up_at,
     freezer,
     push,
+    socket_state,
 ) -> None:
     """Nothing announces a rejected run, so its report is read while a run
     is in progress rather than waiting for the five-minute floor.
     """
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    socket_state(config_entry, connected=True)
     push(_AUTOFOCUS_STARTING)
-    rig.goto("autofocus_reported_at_0154")
+    rig.goto("autofocus_reported_at_0159")
     await _poll_after(hass, freezer, 11)
     assert state_of(hass, AUTOFOCUS_FAILED).attributes["reason"] == "rejected"
+
+
+@pytest.mark.synthetic
+async def test_an_autofocus_still_adding_points_is_not_failed(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    push,
+    socket_state,
+) -> None:
+    """Twelve minutes in, with long focus exposures. N.I.N.A.'s own
+    autofocus has no run timeout, so only the run going quiet ends it.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    socket_state(config_entry, connected=True)
+    push({**_AUTOFOCUS_STARTING, "Time": "2026-09-05T01:48:00-05:00"})
+    for minute in range(50, 60, 2):
+        push(
+            {
+                "Event": "AUTOFOCUS-POINT-ADDED",
+                "Time": f"2026-09-05T01:{minute}:00-05:00",
+                "Position": 2472,
+                "HFR": 4.19,
+            }
+        )
+    await _poll_after(hass, freezer, 11)
+    assert state_of(hass, AUTOFOCUS_FAILED).state == "off"
+
+
+@pytest.mark.synthetic
+async def test_a_missing_finished_is_no_evidence_until_the_socket_first_connects(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    freezer,
+    push,
+    socket_state,
+) -> None:
+    """Setup replays `/event-history` before the socket connects, so events
+    between the two are recovered only by the replay after it does. Until
+    then the report alone judges the run, and this one fitted well.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    push({**_AUTOFOCUS_STARTING, "Time": "2026-09-05T02:00:30-05:00"})
+    rig.goto("autofocus_reported_at_0201")
+    await _poll_after(hass, freezer, 150)
+    before = state_of(hass, AUTOFOCUS_FAILED).state
+
+    socket_state(config_entry, connected=True)
+    await _poll_after(hass, freezer, 11)
+    assert (before, state_of(hass, AUTOFOCUS_FAILED).state) == ("off", "on")
 
 
 @pytest.mark.synthetic

@@ -12,6 +12,7 @@ tag, never by clearing.
 from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import pairwise
 from math import fsum
 from operator import attrgetter
 from statistics import fmean
@@ -70,8 +71,13 @@ _GUIDER_STARTED_OR_STOPPED = frozenset({_GUIDER_STARTED, _GUIDER_STOPPED})
 _COVER_CLOSED = "FLAT-COVER-CLOSED"
 _COVER_MOVED = frozenset({_COVER_CLOSED, "FLAT-COVER-OPENED"})
 
-# Used only until the profile's `AutoFocusTimeoutSeconds` is read.
-DEFAULT_AUTOFOCUS_TIMEOUT = 300.0
+_AUTOFOCUS_POINT = "AUTOFOCUS-POINT-ADDED"
+# A run quiet this long, with no point and no report, is over: it ended or it
+# hung. Longer where the run's own points come further apart, as with long
+# focus exposures. N.I.N.A.'s own autofocus has no run timeout, and a
+# plugin's is not exposed, so the run's activity is the only bound.
+_QUIET = timedelta(minutes=5)
+_QUIET_GAPS = 3
 # An autofocuser writes its report a few milliseconds before it announces the
 # run accepted; this covers that, and the event arriving after the report.
 REPORT_GRACE = timedelta(minutes=1)
@@ -163,15 +169,12 @@ class _Run:
     until: datetime | None
     """The next STARTING, or None for the newest run."""
     finished: bool
+    points: tuple[datetime, ...]
     interruptions: tuple[datetime, ...]
     """Inside the run, in order."""
 
     def holds(self, moment: datetime) -> bool:
         return self.started <= moment and (self.until is None or moment < self.until)
-
-    @property
-    def interrupted(self) -> datetime | None:
-        return self.interruptions[0] if self.interruptions else None
 
 
 def _runs(events: Sequence[NinaEvent]) -> list[_Run]:
@@ -186,7 +189,19 @@ def _runs(events: Sequence[NinaEvent]) -> list[_Run]:
                 started=started,
                 until=until,
                 finished=any(e.name == _AUTOFOCUS_FINISHED for e in inside),
-                interruptions=tuple(sorted(e.time for e in inside if _interrupts(e))),
+                points=tuple(
+                    sorted(e.time for e in inside if e.name == _AUTOFOCUS_POINT)
+                ),
+                interruptions=tuple(
+                    sorted(
+                        e.time
+                        for e in inside
+                        # The exposure before the run is often saved after
+                        # it starts.
+                        if _interrupts(e)
+                        and not (e.frame is not None and e.frame.date < started)
+                    )
+                ),
             )
         )
     return runs
@@ -197,7 +212,6 @@ def _autofocus(
     report: AutoFocusReport | None,
     moment: datetime,
     *,
-    timeout_seconds: float,
     threshold: float | None,
     missing_since: datetime | None,
 ) -> AutoFocusState:
@@ -206,9 +220,9 @@ def _autofocus(
     A FINISHED is the verdict: autofocusers announce only a run they
     accepted. A run that wrote a report and drew none was rejected once it
     is over. Retried attempts write a report each, so a per-attempt report
-    is final only when something ends the run. A run that wrote nothing and
-    went unanswered past the timeout hung; one interrupted inside it was
-    aborted, which is no failure.
+    is final only when the run ends: the next start, an interruption after
+    its last point, or the run going quiet. A run that went quiet without a
+    report hung; one interrupted first was aborted, which is no failure.
 
     A hung newest run is the verdict; otherwise the run that wrote `report`
     is. A missing FINISHED proves nothing where events may be missing from
@@ -216,55 +230,66 @@ def _autofocus(
     report itself then judges the run.
     """
     events = list(events)
-    timeout = timedelta(seconds=timeout_seconds)
     runs = _runs(events)
     reported = None if report is None else report.timestamp
     last_finished_at = max(
         (e.time for e in events if e.name == _AUTOFOCUS_FINISHED), default=None
     )
 
-    def timed_out(run: _Run) -> bool:
-        return moment > run.started + timeout
-
     def witnessed(until: datetime) -> bool:
         """Every event up to `until` is on hand."""
         return missing_since is None or until <= missing_since
 
+    def activity(run: _Run) -> list[datetime]:
+        marks = [run.started, *run.points]
+        if reported is not None and run.holds(reported):
+            marks.append(reported)
+        return sorted(marks)
+
+    def quiet_from(run: _Run) -> datetime:
+        """When the run, still silent, is over."""
+        marks = activity(run)
+        gaps = [later - earlier for earlier, later in pairwise(marks)]
+        return marks[-1] + max(_QUIET, _QUIET_GAPS * max(gaps, default=timedelta(0)))
+
+    def stopped(run: _Run) -> datetime | None:
+        """The first interruption after the run's last activity."""
+        last = activity(run)[-1]
+        return next((t for t in run.interruptions if t > last), None)
+
+    def quiet(run: _Run) -> bool:
+        return moment > quiet_from(run) and witnessed(quiet_from(run))
+
     def rejected(run: _Run, report: AutoFocusReport, reported: datetime) -> bool:
         """The run wrote the report, drew no FINISHED, and has ended. The
-        FINISHED would have followed the report at once.
+        FINISHED would have followed the report within the grace.
         """
-        if run.finished or not witnessed(reported + REPORT_GRACE):
+        if run.finished or moment < reported + REPORT_GRACE:
             return False
-        ended = (
-            run.until is not None
-            or any(t > reported for t in run.interruptions)
-            or timed_out(run)
-        )
-        settled = not report.per_attempt and moment >= reported + REPORT_GRACE
-        return ended or settled
+        ended = run.until is not None or stopped(run) is not None or quiet(run)
+        return ended or not report.per_attempt
 
     running_since = None
     failure: AutoFocusFailure | None = None
     newest = runs[-1] if runs else None
     if newest is not None and not newest.finished:
+        stop = stopped(newest)
+        overdue = moment > quiet_from(newest)
         if report is not None and reported is not None and newest.holds(reported):
             # Where its FINISHED may be among the missing events, the report
             # judges it as a run that has ended.
-            if witnessed(reported + REPORT_GRACE) and not rejected(
-                newest, report, reported
+            if (
+                witnessed(reported + REPORT_GRACE)
+                and stop is None
+                and not overdue
+                and not rejected(newest, report, reported)
             ):
                 running_since = newest.started
-        elif newest.interrupted is None and not timed_out(newest):
+        elif stop is None and not overdue:
             running_since = newest.started
-        elif (
-            timed_out(newest)
-            and witnessed(newest.started + timeout)
-            and (
-                newest.interrupted is None
-                or newest.interrupted > newest.started + timeout
-            )
-        ):
+        # An interruption after it went quiet shows the sequence carried on
+        # past a hung run: it clears the run without excusing it.
+        elif quiet(newest) and (stop is None or stop > quiet_from(newest)):
             failure = "hung"
 
     if failure is None and report is not None and reported is not None:
@@ -296,7 +321,6 @@ def fold(
     events: Iterable[NinaEvent],
     generation: str | None,
     *,
-    autofocus_timeout_seconds: float = DEFAULT_AUTOFOCUS_TIMEOUT,
     autofocus_report: AutoFocusReport | None = None,
     r_squared_threshold: float | None = None,
     events_missing_since: datetime | None = None,
@@ -352,7 +376,6 @@ def fold(
             (e for e in kept_events if e.time >= start),
             _of_session(autofocus_report, start),
             moment,
-            timeout_seconds=autofocus_timeout_seconds,
             threshold=r_squared_threshold,
             missing_since=events_missing_since,
         ),

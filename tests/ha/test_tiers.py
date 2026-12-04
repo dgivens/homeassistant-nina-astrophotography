@@ -99,6 +99,15 @@ async def test_the_sequence_tier_waits_out_its_cadence_on_an_idle_rig(
     assert rig.reads("/sequence/json") == 1
 
 
+async def test_the_autofocus_report_waits_for_the_floor_while_no_run_is_going(
+    hass, tiers, freezer
+) -> None:
+    rig = await tiers("imaging_guiding")
+    for _ in range(3):
+        await tick(hass, freezer, _TICK)
+    assert rig.reads("/equipment/focuser/last-af") == 0
+
+
 async def test_the_floor_backstops_the_flat_wizard(hass, tiers, freezer) -> None:
     """/flats/status has no event at all — the FLAT-* events are panel
     hardware, not the wizard — so only the floor ever reads it.

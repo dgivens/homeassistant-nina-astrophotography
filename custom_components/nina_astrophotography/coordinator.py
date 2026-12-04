@@ -68,7 +68,6 @@ from .polling import (
 )
 from .sequence import current_wait, running, target_name
 from .session import (
-    DEFAULT_AUTOFOCUS_TIMEOUT,
     RecentFrame,
     fold,
     last_cover_move,
@@ -121,7 +120,6 @@ _NO_LIVESTACK = LivestackStatus(running=False, raw_state="")
 _NO_PROFILE = ProfileSettings(
     focal_length=None,
     pixel_size=None,
-    autofocus_timeout_seconds=None,
     r_squared_threshold=None,
     min_minutes_after_meridian=None,
     max_minutes_after_meridian=None,
@@ -760,9 +758,6 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self.frames.values(),
             self.events,
             self.generation,
-            autofocus_timeout_seconds=(
-                self._profile.autofocus_timeout_seconds or DEFAULT_AUTOFOCUS_TIMEOUT
-            ),
             autofocus_report=self._last_autofocus,
             r_squared_threshold=self._profile.r_squared_threshold,
             events_missing_since=self._events_missing_since,

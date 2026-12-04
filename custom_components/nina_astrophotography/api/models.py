@@ -705,8 +705,6 @@ class ProfileSettings:
     """Millimetres."""
     pixel_size: float | None
     """Microns."""
-    autofocus_timeout_seconds: float | None
-    """How long an autofocus may run before it counts as failed."""
     r_squared_threshold: float | None
     """The R² an autofocus fit must reach. `None` where the profile sets 0 or
     below, which turns the check off.

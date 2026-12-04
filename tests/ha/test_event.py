@@ -100,15 +100,17 @@ async def test_a_rejected_autofocus_is_not_a_timeout(
     set_up_at,
     freezer,
     push,
+    socket_state,
 ) -> None:
-    """The start, ten minutes before the poll, is past the profile's 600 s
-    timeout with no FINISHED; the report written after it is what makes the
-    run rejected rather than hung.
+    """The run goes quiet after its report with no FINISHED; the report is
+    what makes it rejected rather than hung.
     """
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
-    push({"Event": "AUTOFOCUS-STARTING", "Time": "2026-09-05T01:50:00-05:00"})
-    rig.goto("autofocus_reported_at_0154")
-    freezer.tick(11)
-    async_fire_time_changed(hass, dt_util.utcnow())
-    await hass.async_block_till_done()
+    socket_state(config_entry, connected=True)
+    push({"Event": "AUTOFOCUS-STARTING", "Time": "2026-09-05T01:57:00-05:00"})
+    rig.goto("autofocus_reported_at_0159")
+    for seconds in (11, 20 * 60):
+        freezer.tick(seconds)
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
     assert state_of(hass, ERROR).state == "unknown"

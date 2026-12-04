@@ -700,7 +700,7 @@ STATES: dict[str, State] = {
     # something its report does not show, as a χ² fit or a final HFR worse
     # than the start.
     "autofocus_rejected": _rejected(_IMAGING_GUIDING),
-    # The captured Hocus Focus report, written at 01:54 or 01:59 rig time:
+    # The captured Hocus Focus report, written at 01:54, 01:59 or 02:01 rig time:
     # after an AUTOFOCUS-STARTING a test pushes, which nothing in the capture
     # answers.
     "autofocus_reported_at_0154": {
@@ -713,6 +713,12 @@ STATES: dict[str, State] = {
         **_IMAGING_GUIDING,
         "/equipment/focuser/last-af": _reported_at(
             "imaging_guiding_last_af.json", "2026-09-05T01:59:00-05:00"
+        ),
+    },
+    "autofocus_reported_at_0201": {
+        **_IMAGING_GUIDING,
+        "/equipment/focuser/last-af": _reported_at(
+            "imaging_guiding_last_af.json", "2026-09-05T02:01:00-05:00"
         ),
     },
     # A run that fitted 0.42 under the profile's 0.7. With its FINISHED it was

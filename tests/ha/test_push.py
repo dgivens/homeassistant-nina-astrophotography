@@ -8,9 +8,15 @@ from datetime import datetime
 
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
-from custom_components.nina_astrophotography.api.errors import NinaEndpointError
+from custom_components.nina_astrophotography.api.errors import (
+    NinaConnectionError,
+    NinaEndpointError,
+)
 from custom_components.nina_astrophotography.api.v2.client import NinaClientV2
 from helpers import load_fixture, state_of
 from scenarios.fake_rig import FakeRig
@@ -113,13 +119,20 @@ async def test_a_replayed_event_pushed_live_is_not_folded_again(
     assert coordinator.data is published  # the replayed one never reached it
 
 
+async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
+    freezer.tick(seconds)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
 async def test_only_a_socket_reconnect_reseeds_and_replays(
     hass: HomeAssistant, loaded_entry, rig: FakeRig, socket_state
 ) -> None:
     """A reconnect needs both halves: `/event-history` carries `{Event, Time}`
     only, so the statistics a missed `IMAGE-SAVE` push held come back from
-    `?all=true` and nowhere else. The FIRST connection needs neither — setup
-    has just done both.
+    `?all=true` and nowhere else. The FIRST connection does neither at once:
+    setup has just done both, and only the next poll replays, for the moments
+    before it connected.
     """
     rig.requests.clear()
 
@@ -169,25 +182,76 @@ async def test_an_event_history_this_build_does_not_serve_is_replayed_once(
     assert asked == 1
 
 
-async def test_the_rigs_own_autofocus_timeout_bounds_a_running_run(
+async def test_a_failed_replay_after_a_reconnect_is_retried_a_minute_later(
+    hass: HomeAssistant,
+    loaded_entry,
+    rig: FakeRig,
+    socket_state,
+    freezer,
+    monkeypatch,
+) -> None:
+    """`/event-history` sends everything the process has kept, to a rig that
+    may be imaging, so a failure is not retried on every tick.
+    """
+    replay = NinaClientV2.get_events
+    failures = 1
+
+    async def flaky(self, generation=None):
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise NinaConnectionError("timed out")
+        return await replay(self, generation)
+
+    socket_state(loaded_entry, connected=True)
+    await _tick(hass, freezer, 11)
+    monkeypatch.setattr(NinaClientV2, "get_events", flaky)
+    socket_state(loaded_entry, connected=False)
+    socket_state(loaded_entry, connected=True)
+    await hass.async_block_till_done()
+    rig.requests.clear()
+
+    await _tick(hass, freezer, 11)
+    soon = rig.reads("/event-history")
+    await _tick(hass, freezer, 61)
+    assert (soon, rig.reads("/event-history")) == (0, 1)
+
+
+async def test_a_build_without_event_history_is_asked_once_per_drop(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     rig: FakeRig,
-    push,
+    socket_state,
     freezer,
-    set_up_at,
+    monkeypatch,
 ) -> None:
-    """`FocuserSettings.AutoFocusTimeoutSeconds` is polled from /profile/show
-    and reads 600 on this rig, so folding against the 300 s fallback would
-    report a run eight minutes in as failed.
+    asked = 0
 
-    `imaging_guiding` is the one state that serves the profile, and its clock
-    is its own: 02:30 rig-local, eight minutes after the pushed start.
-    """
-    freezer.move_to("2026-09-05T07:30:00+00:00")
-    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    async def not_served(self, generation=None):
+        nonlocal asked
+        asked += 1
+        raise NinaEndpointError("no /event-history")
 
-    push({"Event": "AUTOFOCUS-STARTING", "Time": "2026-09-05T02:22:00-05:00"})
+    monkeypatch.setattr(NinaClientV2, "get_events", not_served)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-    autofocus = config_entry.runtime_data.coordinator.data.session.autofocus
-    assert autofocus.failure is None
+    socket_state(config_entry, connected=True)
+    socket_state(config_entry, connected=False)
+    socket_state(config_entry, connected=True)
+    await hass.async_block_till_done()
+    for _ in range(3):
+        await _tick(hass, freezer, 11)
+    assert asked == 2
+
+
+async def test_events_are_not_replayed_while_the_socket_is_down(
+    hass: HomeAssistant, loaded_entry, rig: FakeRig, socket_state, freezer
+) -> None:
+    socket_state(loaded_entry, connected=True)
+    await _tick(hass, freezer, 11)
+    socket_state(loaded_entry, connected=False)
+    rig.requests.clear()
+    for _ in range(2):
+        await _tick(hass, freezer, 11)
+    assert rig.reads("/event-history") == 0

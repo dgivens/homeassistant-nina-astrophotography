@@ -1220,9 +1220,6 @@ def map_profile(wire: dict) -> ProfileSettings:
     return ProfileSettings(
         focal_length=_number(wire, "TelescopeSettings", "FocalLength"),
         pixel_size=_number(wire, "CameraSettings", "PixelSize"),
-        autofocus_timeout_seconds=_number(
-            wire, "FocuserSettings", "AutoFocusTimeoutSeconds"
-        ),
         r_squared_threshold=r_squared_threshold,
         min_minutes_after_meridian=_number(
             wire, "MeridianFlipSettings", "MinutesAfterMeridian"

@@ -37,14 +37,21 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **`autofocus_failed` judges a run by whether N.I.N.A. accepted it**, which
   only the `AUTOFOCUS-FINISHED` event says (#221). A run that wrote a report
   but never got that event reads `rejected`, including one rejected on a
-  check its report doesn't carry: a Hocus Focus fit judged on χ², or a final
-  HFR no better than the start. An accepted run stays `off` whatever its R²,
-  and the autofocus card marks its fit accepted. A rejected run stays
-  `rejected` past the timeout rather than turning `hung`, and
-  `autofocus_timeout` fires only for a run that wrote no report. With
-  N.I.N.A.'s own autofocus, a failed attempt that is then retried is not
-  reported. While the event connection is down, and after N.I.N.A. restarts,
-  the report's R² and focus range judge the run alone.
+  check its report doesn't carry: a Hocus Focus fit judged on χ², too few
+  stars, or a final HFR worse than where it started. An accepted run stays
+  `off` whatever its R², and the autofocus card marks its fit accepted. A
+  rejected run stays `rejected` rather than turning `hung`, and
+  `autofocus_timeout` fires only for a run that wrote no report.
+- **A run is over once its focus points stop**: five minutes after the last,
+  or three of the run's own longest gaps between them where its exposures are
+  long. A slow run, or one N.I.N.A. retries, is still running past ten
+  minutes, and a failed attempt that is then retried is not reported.
+  `AutoFocusTimeoutSeconds` is not read: N.I.N.A. never applies it, and its
+  own autofocus has no run timeout.
+- **While the event connection is down, and after N.I.N.A. restarts,** the
+  report's R² and focus range judge a run reported in that time alone. A
+  verdict reached before the connection dropped stands, and a failed replay
+  of the missed events is retried once a minute rather than on every poll.
 
 ## [2.9.0] - 2026-11-24
 
