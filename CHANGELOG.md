@@ -8,7 +8,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Added
 
-- **A Flat Panel Lit With Cover Open blueprint** notifies when the flat panel
+- **A Flat Panel Lit With Cover Open blueprint** (#360) notifies when the flat panel
   reads lit with its cover open or part-way for 20 seconds, which you can
   change, shining into the observatory. Home Assistant already refuses to
   light an uncovered panel; this catches N.I.N.A., the driver, or someone at
