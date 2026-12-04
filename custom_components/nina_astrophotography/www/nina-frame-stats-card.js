@@ -245,6 +245,7 @@ const STYLE = `
   .stat-box.trend-stable    { border-color: rgba(91,207,207,0.3); }
   .stat-box.scoped { min-width: 0; }
   .stat-box.scoped .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-box .sub .when { white-space: nowrap; }
 
   /* ── Chart section ── */
   .chart-section { display: flex; flex-direction: column; gap: 4px; }
@@ -266,6 +267,7 @@ const STYLE = `
   .filter-bar.pinned .filter-chip[aria-pressed="false"] { opacity: 0.45; }
   .filter-bar.pinned .filter-chip[aria-pressed="false"]:hover { opacity: 0.8; }
   .filter-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  /* A filter's name keeps its own case in an uppercase label. */
   .stat-box .label .name { text-transform: none; }
 
   /* ── No data ── */
@@ -329,8 +331,12 @@ class NinaFrameStatsCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._rig.refresh(hass);
-    // A breakdown without the pinned filter is another night, or none.
-    if (this._selected !== null && !Object.hasOwn(this._byFilter(), this._selected)) {
+    // A breakdown without the pinned filter is another night, or none. An
+    // unavailable sensor carries no breakdown at all, so one failed poll or a
+    // lost link keeps the pin, as `_updateData` keeps the series.
+    const session = this._hass.states[this._eid("sensor", "session_avg_hfr")];
+    if (this._selected !== null && session?.state !== "unavailable"
+        && !Object.hasOwn(this._byFilter(), this._selected)) {
       this._selected = null;
     }
     this._updateData();
@@ -408,7 +414,7 @@ class NinaFrameStatsCard extends HTMLElement {
     let start = this._anchor;
     while (start > 0 && lights[start - 1].target === anchor.target) start--;
     this._run = lights.flatMap((light, i) =>
-      i >= start && i <= this._anchor && light.filter === anchor.filter
+      i >= start && light.filter === anchor.filter
         && light.exposure === anchor.exposure
         && light.gain === anchor.gain
         && light.offset === anchor.offset ? [i] : []);
@@ -424,6 +430,17 @@ class NinaFrameStatsCard extends HTMLElement {
     this._selected = this._selected === name ? null : name;
     this._findRun();
     this._render();
+  }
+
+  // When a light was taken, as a clock time in Home Assistant's time zone. An
+  // age would run on the viewer's clock, and the morning after a night reads
+  // every one of its lights as hours old alike. Null for no date.
+  _taken(iso) {
+    const at = Date.parse(iso);
+    if (!Number.isFinite(at)) return null;
+    return new Date(at).toLocaleTimeString([], {
+      hour: "2-digit", minute: "2-digit", timeZone: this._hass.config?.time_zone,
+    });
   }
 
   _mean(values) {
@@ -445,15 +462,16 @@ class NinaFrameStatsCard extends HTMLElement {
     const byFilter = this._byFilter();
 
     // A pinned filter's boxes read its newest light in the series and its row
-    // of the breakdown; the header keeps the session's totals.
+    // of the breakdown; the header keeps the session's totals and newest filter.
     const pinned = this._selected;
     const pinnedName = pinned === null ? "" : safe(pinned);
     const anchor = pinned === null ? null : this._lights[this._anchor] ?? null;
     const noLight = pinned !== null && anchor === null;
     const absent = `No recent ${pinnedName} light`;
-    let lastHfr, lastStars, lastExposure, starsSub, exposureSub;
+    let hfrLabel, lastHfr, lastStars, lastExposure, starsSub, exposureSub;
     let sessionLabel, sessionAvgHfr, sessionBestHfr, sessionSub;
     if (pinned === null) {
+      hfrLabel = "Last HFR";
       lastHfr = this._state(this._eid("sensor", "last_image_hfr"), "—");
       lastStars = shown(this._state(this._eid("sensor", "last_image_star_count")));
       const exposure = quantityIn(this._hass, this._eid("sensor", "last_image_exposure"), "s");
@@ -465,11 +483,17 @@ class NinaFrameStatsCard extends HTMLElement {
       sessionBestHfr = this._state(this._eid("sensor", "session_best_hfr"), "—");
       sessionSub = `${lightCount} lights`;
     } else {
+      hfrLabel = `<span class="name">${pinnedName}</span> HFR`;
       lastHfr = anchor?.hfr ?? "—";
       lastStars = shown(anchor?.stars);
       lastExposure = anchor?.exposure ? anchor.exposure.toFixed(0) : "—";
       starsSub = noLight ? absent : `Last ${pinnedName} frame`;
-      exposureSub = starsSub;
+      // A light older than the newest says when it was taken, so its readings
+      // do not pass for the sky as it is now.
+      const taken = this._anchor === this._lights.length - 1 ? null : this._taken(anchor?.date);
+      exposureSub = noLight ? absent : [
+        anchor.target && safe(anchor.target), taken && `<span class="when">${taken}</span>`,
+      ].filter(Boolean).join(" · ");
       const row = byFilter[pinned] ?? {};
       sessionLabel = `<span class="name">${pinnedName}</span> avg / best`;
       sessionAvgHfr = row.hfr_mean ?? "—";
@@ -561,7 +585,7 @@ class NinaFrameStatsCard extends HTMLElement {
           ` : `
             <div class="stat-row">
               <div class="stat-box trend-${trend}">
-                <div class="label">Last HFR</div>
+                <div class="label">${hfrLabel}</div>
                 <div class="value">${parseFloat(lastHfr) ? parseFloat(lastHfr).toFixed(2) : "—"} <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">px</span></div>
                 <div class="sub">${noLight ? absent : `Rolling avg: ${parseFloat(rollingHfr) ? parseFloat(rollingHfr).toFixed(2) : "—"} px`}</div>
               </div>
@@ -661,7 +685,8 @@ class NinaFrameStatsCard extends HTMLElement {
     const run = known(this._run).length >= 2 ? this._run : null;
     const path = anchor < 0 ? [] : run ?? all;
     const inRun = new Set(path);
-    // The joined line, which the scale fits and the numbers describe.
+    // The joined line, which the numbers describe; the scale fits it only when
+    // there is an anchor.
     const line = known(path);
     const scaled = (anchor < 0 ? known(all) : line).map((i) => data[i]);
     const lo = Math.min(...scaled);
@@ -688,7 +713,8 @@ class NinaFrameStatsCard extends HTMLElement {
       ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
     }
 
-    // Target or exposure changes, midway between the two frames either side.
+    // Target, exposure, gain or offset changes, midway between the two frames
+    // either side.
     ctx.strokeStyle = theme.ink(0.35);
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 3]);
@@ -753,8 +779,8 @@ class NinaFrameStatsCard extends HTMLElement {
     }
 
     // Over what the chart is scaled to, from the run's first light: a whole
-    // night's mean can sit between two binnings, far from both, and the
-    // session's own average is in the box above.
+    // night's mean can sit between two binnings, far from both, and the box
+    // above holds the session's average, or the pinned filter's.
     if (showAvgLine) {
       const avg = this._mean(scaled);
       const yAvg = yOf(avg);
@@ -825,8 +851,9 @@ class NinaFrameStatsCard extends HTMLElement {
       ctx.fillText(fmt(lo), pad.l - 5, yLow);
     }
 
-    // The anchor's value beside its point. One that measured nothing has no
-    // point, and reads a dash level with the last before it that did.
+    // The anchor's value in the right margin, level with its point. A light
+    // that measured nothing reads a dash level with the last light before it
+    // that did.
     const measured = data[anchor] !== null && data[anchor] !== undefined;
     const level = line.filter((i) => i <= anchor).at(-1) ?? line[line.length - 1];
     ctx.font = "bold 10px sans-serif";

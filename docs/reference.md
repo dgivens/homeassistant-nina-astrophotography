@@ -855,6 +855,8 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   attributes, keyed by target or filter name. Each row has `count`,
   `integration_hours`, `hfr_mean` and `hfr_best`, the lowest HFR among that
   group's lights; both HFRs are `null` when none of its lights reported one.
+  A target's `hfr_mean` and `hfr_best` span its filters and binnings, so they
+  are not comparable across filters.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`
@@ -896,14 +898,18 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   tracks doing it as an option.
 
 - `sensor.<instance>_last_image_hfr` has `recent_lights`: the session's
-  newest 60 lights, oldest first, each with its target, filter, exposure, gain,
-  offset, HFR, star count, and mean and max ADU. The frame statistics card
-  draws its charts from these. With a filter's chip pressed, its boxes read
-  that filter's newest light among them, and its session box the filter's
-  `by_filter` row. N.I.N.A. does not report a frame's binning, so
-  it is not among them, and the card cannot tell a change of binning within
-  one filter from a change in focus: HFR is in pixels, and 2×2 roughly halves
-  it.
+  newest 60 lights, oldest first, each with when it was taken, its target,
+  filter, exposure, gain, offset, HFR, star count, and mean and max ADU.
+  N.I.N.A. does not report a frame's binning, so it is not among them. The
+  frame statistics card draws its charts from these, so it cannot tell a
+  change of binning within one filter from a change in focus: HFR is in
+  pixels, and 2×2 roughly halves it.
+
+  With a filter's chip pressed, the card's Last HFR, Stars and Exposure boxes
+  read that filter's newest light among these, its trend and chart scale
+  follow that light's run, and its session box reads the filter's `by_filter`
+  row. Where that light is not the newest, the Exposure box gives its target
+  and the time it was taken, in Home Assistant's time zone.
 
   Both cards read the camera's full scale from their frames' max: a camera
   that does not scale its data to 16 bits saturates at or below 4095 or 16383.

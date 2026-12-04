@@ -163,9 +163,9 @@ export class Collapse {
   }
 
   /**
-   * Runs `render`, and gives focus back to the heading that had it, or to the
-   * element whose `data-focus` matches the one that had it: a key a card puts
-   * on any other control its render replaces.
+   * Runs `render`, then gives focus back to the element that had it, found
+   * again by its `data-fold`, or by the `data-focus` key a card puts on any
+   * other control its render replaces.
    */
   keepFocus(render) {
     const { fold, focus } = this._root.activeElement?.dataset ?? {};

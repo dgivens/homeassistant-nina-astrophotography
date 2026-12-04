@@ -14,6 +14,8 @@
 
 /** Home Assistant's own location in the test instance, for the fallback path. */
 export const HOME_LATITUDE = 32.87336;
+/** The test instance's time zone, which a card prints a clock time in. */
+export const HOME_TIME_ZONE = "US/Pacific";
 
 const LAST_HFR = "sensor.n_i_n_a_last_image_hfr";
 const LAST_MEAN_ADU = "sensor.n_i_n_a_last_image_mean_adu";
@@ -32,7 +34,7 @@ export class Rig {
    * @param {object} dump   one rig state out of `card_states.json`
    * @param {object} [config]  `hass.config`
    */
-  constructor(dump, config = { latitude: HOME_LATITUDE }) {
+  constructor(dump, config = { latitude: HOME_LATITUDE, time_zone: HOME_TIME_ZONE }) {
     this._states = { ...dump.states };
     this._entities = { ...dump.entities };
     this._devices = dump.devices;
@@ -64,7 +66,8 @@ export class Rig {
 
   /** Home Assistant's own latitude, or none at all. */
   home(latitude) {
-    this._config = latitude === undefined ? {} : { latitude };
+    const { time_zone } = this._config;
+    this._config = latitude === undefined ? { time_zone } : { latitude, time_zone };
     return this;
   }
 
