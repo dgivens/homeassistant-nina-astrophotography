@@ -2583,26 +2583,31 @@
      "by_filter": {
       "B": {
        "count": 7,
+       "hfr_best": 1.46,
        "hfr_mean": 1.527,
        "integration_hours": 0.58
       },
       "L": {
        "count": 14,
+       "hfr_best": 1.482,
        "hfr_mean": 1.52,
        "integration_hours": 0.7
       },
       "O": {
        "count": 1,
+       "hfr_best": 1.429,
        "hfr_mean": 1.429,
        "integration_hours": 0.17
       },
       "R": {
        "count": 9,
+       "hfr_best": 1.469,
        "hfr_mean": 1.595,
        "integration_hours": 0.75
       },
       "S": {
        "count": 24,
+       "hfr_best": 1.435,
        "hfr_mean": 1.478,
        "integration_hours": 4.0
       }
@@ -2610,21 +2615,25 @@
      "by_target": {
       "Dark Shark Nebula": {
        "count": 25,
+       "hfr_best": 1.46,
        "hfr_mean": 1.52,
        "integration_hours": 1.62
       },
       "Lobster & Bubble": {
        "count": 1,
+       "hfr_best": 1.429,
        "hfr_mean": 1.429,
        "integration_hours": 0.17
       },
       "NGC 281": {
        "count": 24,
+       "hfr_best": 1.435,
        "hfr_mean": 1.478,
        "integration_hours": 4.0
       },
       "Wizard Nebula": {
        "count": 5,
+       "hfr_best": 1.48,
        "hfr_mean": 1.667,
        "integration_hours": 0.42
       }
@@ -25583,6 +25592,7 @@
      "by_filter": {
       "R": {
        "count": 8,
+       "hfr_best": 1.429,
        "hfr_mean": 1.47,
        "integration_hours": 0.67
       }
@@ -25590,6 +25600,7 @@
      "by_target": {
       "Rotten Fish": {
        "count": 8,
+       "hfr_best": 1.429,
        "hfr_mean": 1.47,
        "integration_hours": 0.67
       }
