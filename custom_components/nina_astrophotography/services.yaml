@@ -293,7 +293,7 @@ guider_start:
 
 guider_stop:
   name: Stop Guiding
-  description: Stop the autoguider. On N.I.N.A. 3.2.0 and earlier a stop while PHD2 loops or is paused is skipped with a warning, since N.I.N.A. would not pass it on.
+  description: Stop the autoguider. N.I.N.A. 3.2.0 and some 3.3 nightlies do not pass a stop on to PHD2 while it loops or is paused; the stop is sent and a warning logged.
   target:
     entity:
       integration: nina_astrophotography

@@ -691,19 +691,21 @@ def _register_services(hass: HomeAssistant) -> None:
         register_command(service, command)
 
     async def handle_guider_stop(call: ServiceCall) -> None:
-        """Skip, with a warning, a stop N.I.N.A. would drop, where the switch
-        refuses it: raising would end the calling automation, and a shutdown
-        parks the mount and closes the roof after stopping the guider.
+        """Send the stop, warning when N.I.N.A. is expected to drop it.
+
+        The switch refuses that stop, but raising here would end the calling
+        automation, and a shutdown parks the mount and closes the roof after
+        stopping the guider. Sending it anyway costs nothing, and covers a
+        guider that started guiding since the last poll.
         """
         coordinator = await _coordinator_for(hass, call)
         if (ignored := guider_stop_ignored(coordinator.data)) is not None:
             _LOGGER.warning(
-                "Guider stop not sent: N.I.N.A. %s does not pass a stop to PHD2 "
+                "Guider stop sent, but N.I.N.A. %s does not pass it on to PHD2 "
                 "while PHD2 is %s. Press Stop in PHD2",
                 ignored["version"],
                 ignored["state"],
             )
-            return
         await coordinator.client.stop_guiding()
 
     register(SERVICE_GUIDER_STOP, handle_guider_stop)

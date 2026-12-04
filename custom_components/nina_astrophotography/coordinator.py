@@ -256,6 +256,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self.events: list[NinaEvent] = []
         self.generation: str | None = None
         self._version = version
+        self._version_stale = False
         self._rollover_hour = rollover_hour
         self._observed: set[str] = set()
         self._rejection_logged = False
@@ -400,12 +401,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self._tier_warned.clear()
             self._replayed = False
             # An update restarts N.I.N.A., and its version gates a guider stop.
-            # A build refusing the read keeps the last version, rather than
-            # holding the reseed back with every poll it fails.
-            try:
-                self._version = await self.client.get_versions()
-            except (NinaRequestError, NinaEndpointError) as exc:
-                _LOGGER.warning("N.I.N.A.'s version could not be read: %s", exc)
+            self._version_stale = True
+        if self._version_stale:
+            await self._reread_version()
         # Only a restart moves the generation. One unreadable
         # /application-start is not a new process, and adopting its `None`
         # would filter the whole session away for a tick.
@@ -421,6 +419,19 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         ):
             await self._reseed(count)
         self._restart.update(application_start, count)
+
+    async def _reread_version(self) -> None:
+        """Read the version again, keeping the last one until a read succeeds.
+
+        A failed read is retried every poll rather than failing it, which
+        would hold the restart's reseed back.
+        """
+        try:
+            self._version = await self.client.get_versions()
+        except NinaError as exc:
+            _LOGGER.debug("N.I.N.A.'s version could not be read: %s", exc)
+            return
+        self._version_stale = False
 
     def handle_event(self, event: NinaEvent) -> None:
         """Fold one pushed event into the sets and publish it without a poll.

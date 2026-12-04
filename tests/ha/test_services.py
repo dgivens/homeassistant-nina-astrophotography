@@ -731,15 +731,27 @@ async def test_a_flat_panel_command_it_cannot_carry_out_safely_is_refused(
     assert rig.sent == []
 
 
-async def test_a_guider_stop_nina_would_not_send_is_skipped_without_raising(
+async def test_a_guider_stop_nina_would_drop_is_sent_without_raising(
     hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:
     """Raising would end a shutdown automation before it parks and closes the
-    roof; PHD2 looping sends no guide pulses, so going on is safe.
+    roof. The state is a poll old, so the guider may be guiding by now.
     """
     await set_up_at(hass, config_entry, rig, "simulator_guider_looping")
     await _call(hass, "guider_stop")
-    assert rig.sent == []
+    assert rig.sent == [("/equipment/guider/stop", None)]
+
+
+async def test_a_guider_stop_nina_would_drop_is_logged(
+    hass: HomeAssistant, config_entry, rig, set_up_at, caplog
+) -> None:
+    """The warning is the only sign an automation's stop left PHD2 looping."""
+    await set_up_at(hass, config_entry, rig, "simulator_guider_looping")
+    await _call(hass, "guider_stop")
+    assert any(
+        record.levelname == "WARNING" and "while PHD2 is Looping" in record.getMessage()
+        for record in caplog.records
+    )
 
 
 @pytest.mark.parametrize(

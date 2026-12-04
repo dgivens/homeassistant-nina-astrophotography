@@ -69,9 +69,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   selected star or is paused on N.I.N.A. 3.2.0 or earlier** (#319). Those
   builds send PHD2 no stop in those states but answer that they did, so the
   switch stayed on with no error. The error says to press Stop in PHD2. The
-  `guider_stop` action sends nothing then and logs a warning, without
-  raising, so a shutdown automation still goes on to park and close. N.I.N.A. 3.2.1, a release candidate, and the 3.3
-  nightlies from 3.3.0.1005 pass the stop on, and are not refused; nor is a
+  `guider_stop` action sends the stop and logs a warning, without raising,
+  so a shutdown automation still goes on to park and close. N.I.N.A. 3.2.1 and the 3.3 nightlies from
+  3.3.0.1005 pass the stop on, and are not refused; nor is a
   guider other than PHD2. N.I.N.A.'s version is read again when it
   restarts, so an update takes effect without reloading the integration, and
   the hub device's version follows it.

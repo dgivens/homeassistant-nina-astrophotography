@@ -70,6 +70,18 @@ async def test_the_hub_version_follows_a_nina_update(
     assert get_device(hass, loaded_entry).sw_version == "3.2.1.3002"
 
 
+@pytest.mark.synthetic
+async def test_a_version_unread_at_the_restart_is_read_on_a_later_poll(
+    hass: HomeAssistant, loaded_entry, advance
+) -> None:
+    """Otherwise the switch refuses the stop an update fixed until the next
+    restart.
+    """
+    await advance("nina_restarted_without_version")
+    await advance("nina_restarted_on_3_2_1")
+    assert get_device(hass, loaded_entry).sw_version == "3.2.1.3002"
+
+
 async def test_the_hub_links_to_the_advanced_api(
     hass: HomeAssistant, loaded_entry
 ) -> None:

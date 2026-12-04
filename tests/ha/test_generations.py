@@ -42,8 +42,8 @@ async def test_a_restart_empties_the_session_without_clearing_the_set(
 async def test_a_restart_whose_version_is_refused_still_moves_the_generation(
     loaded_entry: MockConfigEntry, advance
 ) -> None:
-    """The restart re-reads the version. A refusal is rejected for good, so
-    failing the poll on it would hold the old generation every tick after.
+    """The restart re-reads the version, and failing the poll on a refused
+    read would hold the old generation for as long as it is refused.
     """
     await advance("nina_restarted_without_version")
     assert loaded_entry.runtime_data.coordinator.data.generation == RESTART_GENERATION

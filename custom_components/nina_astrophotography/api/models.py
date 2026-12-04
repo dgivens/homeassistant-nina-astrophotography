@@ -137,9 +137,10 @@ class GuiderModel:
     connected: bool
     meta: DeviceMeta
     state: str | None
-    """Looping | Selected | Paused | LostLock | Guiding | Stopped | Calibrating.
+    """Looping | Paused | LostLock | Guiding | Stopped | Calibrating.
 
-    N.I.N.A. reports PHD2 holding a selected star as `Looping`.
+    PHD2's own `Selected` would pass through too, but N.I.N.A. reports PHD2
+    holding a selected star as `Looping`.
 
     `Paused` comes from PHD2's `Paused` event and ends on the next `GuideStep`
     (`Guiding`) or `LoopingExposuresStopped` (`Stopped`).
