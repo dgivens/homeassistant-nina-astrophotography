@@ -272,38 +272,48 @@ const NOT_GUIDING = {
   Calibrating: "Guider calibrating, not guiding",
 };
 
+// The guider statuses the switch reads off. `LostLock` reads off after a stop,
+// and after a star lost for ten minutes, which the card cannot tell apart.
+const STOPPED = {
+  Stopped: "Guiding stopped",
+  LostOrStopped: "Guide star lost, or guiding stopped",
+};
+
 /**
  * The guider not guiding, or `null`. `ids` names the rows of the guider
  * `status`, the total `rms`, the `guider` switch, and the `lights` sensor
  * whose `recent_lights` say when each light was saved.
  *
- * `kind` is `Stopped` for a guider stopped, which the switch reads off
- * whatever the status: a stop leaves `LostLock` behind. Otherwise it is the
- * status, for a guider the switch reads running; with no switch to read, only
- * `Stopped` is told apart from that leftover.
+ * `kind` is `Stopped` for a guider stopped, which the switch reads off.
+ * `LostOrStopped` is a `LostLock` the switch reads off: a stop's leftover, or
+ * a star lost for ten minutes. Otherwise it is the status, for a guider the
+ * switch reads running; with no switch to read, only `Stopped` is told apart
+ * from that leftover.
  *
  * Not guiding is timed from when RMS turned `unknown`, which it reads from the
  * first status that is not guiding until PHD2 guides again, so a lock lost,
- * looping and lost again is one stretch; or from the switch changing, if
- * later, so a restart starts it again. With no RMS row, the status's own
- * change starts it. `left` is the seconds until it has lasted `grace`, and
- * `lit` whether the newest light began its exposure after it began, so was
- * unguided throughout: autofocus and plate solving expose without saving a
- * light. The exposure's start, not its save, since N.I.N.A. stops guiding
- * seconds after saving a light, and the rig's clock need not agree with Home
- * Assistant's. Both are `null` and false for a stretch whose start is
- * unknown.
+ * looping and lost again is one stretch; or from the switch turning on, if
+ * later, so a restart starts it again. The switch turning off partway through
+ * a stretch, as a long `LostLock` does, leaves it. With no RMS row, the
+ * status's own change starts it. `left` is the seconds until it has lasted
+ * `grace`, and `lit` whether the newest light began its exposure after it
+ * began, so was unguided throughout: autofocus and plate solving expose
+ * without saving a light. The exposure's start, not its save, since N.I.N.A.
+ * stops guiding seconds after saving a light, and the rig's clock need not
+ * agree with Home Assistant's. Both are `null` and false for a stretch whose
+ * start is unknown.
  */
 export function notGuiding(hass, { status, rms, guider, lights }, grace, now = Date.now()) {
   const read = hass.states[status]?.state;
   const running = hass.states[guider]?.state;
-  const kind = read === "Stopped" || (running === "off" && read in NOT_GUIDING) ? "Stopped"
+  const kind = running === "off" && read === "LostLock" ? "LostOrStopped"
+    : read === "Stopped" || (running === "off" && read in NOT_GUIDING) ? "Stopped"
     : running === "on" && read in NOT_GUIDING ? read : null;
   if (!kind) return null;
-  const warning = NOT_GUIDING[kind] ?? "Guiding stopped";
+  const warning = NOT_GUIDING[kind] ?? STOPPED[kind];
   const changed = (id) => Date.parse(hass.states[id]?.last_changed ?? "");
   const starts = hass.states[rms]?.state === "unknown"
-    ? [changed(rms), changed(guider)] : [changed(status)];
+    ? [changed(rms), running === "on" ? changed(guider) : NaN] : [changed(status)];
   const known = starts.filter(Number.isFinite);
   if (!known.length) return { kind, warning, left: null, lit: false };
   const since = Math.max(...known);

@@ -18,6 +18,7 @@ from nina_astrophotography.session import (
     CoverMove,
     fold,
     last_cover_move,
+    latest_guider_start,
     latest_stack,
     latest_target,
     meridian_flip,
@@ -661,6 +662,23 @@ def test_a_stop_is_pending_when_it_is_the_newest_start_or_stop(
     """The newest start or stop decides; a history with neither is not a stop."""
     events = [map_event(e, "g1") for e in load_fixture(f"{capture}_event_history.json")]
     assert (pending_guider_stop(events, "g1") is not None) is expected
+
+
+@pytest.mark.parametrize(
+    ("capture", "expected"),
+    [
+        ("simulator_guider_calibrating", "2026-10-23T15:10:02.1294269+00:00"),
+        ("scheduler_waiting", None),
+    ],
+    ids=["the newest of three starts", "only a GUIDER-CONNECTED logged"],
+)
+def test_the_latest_guider_start_is_the_newest_logged(
+    capture: str, expected: str | None
+) -> None:
+    events = [map_event(e, "g1") for e in load_fixture(f"{capture}_event_history.json")]
+    assert latest_guider_start(events, "g1") == (
+        datetime.fromisoformat(expected) if expected else None
+    )
 
 
 @pytest.mark.parametrize(

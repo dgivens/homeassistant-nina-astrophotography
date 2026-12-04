@@ -60,6 +60,7 @@ from .polling import (
     OutageGrace,
     ReseedGuard,
     RestartDetector,
+    StaleLostLockLatch,
     TierSchedule,
     Wait,
     WaitLedger,
@@ -69,8 +70,10 @@ from .polling import (
 from .sequence import current_wait, running, target_name
 from .session import (
     RecentFrame,
+    autofocus_running,
     fold,
     last_cover_move,
+    latest_guider_start,
     latest_stack,
     latest_target,
     meridian_flip,
@@ -185,9 +188,9 @@ class NinaData:
     """The waits that have ended, newest first, bounded. Empty after a Home
     Assistant restart."""
     guider_stopped: bool
-    """Whether a `GUIDER-STOP` is still in force: no `GUIDER-START` or running
-    guider seen since. Tells a stale `LostLock` from a guider hunting for its
-    star."""
+    """Whether a `LostLock` is a stop's leftover rather than a guider hunting
+    for its star: a `GUIDER-STOP` still in force, or a `LostLock` held too
+    long with no `GUIDER-START` since."""
     meridian_flip: MeridianFlip | None
     """The flip N.I.N.A. is in, its wait with tracking off included, or None."""
     light_behind_cover: bool
@@ -274,6 +277,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._reseed_guard = ReseedGuard()
         self._ledger = EventLedger()
         self._guider_stop = GuiderStopLatch()
+        self._stale_lost_lock = StaleLostLockLatch()
         self._cover = CoverClosedLatch()
         self._cover_fault = CoverFaultHold()
         self._weather_freeze = WeatherFreeze(
@@ -306,8 +310,10 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._last_snapshot: EquipmentSnapshot | None = None
 
     async def _async_update_data(self) -> NinaData:
-        # Before the fetch — see `GuiderStopLatch`.
+        # Before the fetch — see `GuiderStopLatch` and `StaleLostLockLatch`.
         guider_stop = pending_guider_stop(self.events, self.generation)
+        guider_start = latest_guider_start(self.events, self.generation)
+        polled_at = self._now()
         try:
             polled = time.monotonic()
             snapshot = await self.client.get_equipment()
@@ -350,9 +356,21 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._note_reachable()
         self._note_socket_quiet()
         snapshot = self._latch_observed(snapshot)
-        self._guider_stop.observe(
-            snapshot.guider.state if snapshot.guider is not None else None,
-            guider_stop,
+        guider_state = snapshot.guider.state if snapshot.guider is not None else None
+        self._guider_stop.observe(guider_state, guider_stop)
+        self._stale_lost_lock.observe(
+            guider_state,
+            guider_start,
+            self.generation,
+            polled_at,
+            autofocusing=autofocus_running(
+                self.events,
+                self.generation,
+                now=polled_at,
+                timeout_seconds=(
+                    self._profile.autofocus_timeout_seconds or DEFAULT_AUTOFOCUS_TIMEOUT
+                ),
+            ),
         )
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
@@ -790,6 +808,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             recent_waits=self._waits.ended,
             guider_stopped=self._guider_stop.stopped(
                 pending_guider_stop(self.events, self.generation)
+            )
+            or self._stale_lost_lock.stopped(
+                latest_guider_start(self.events, self.generation)
             ),
             meridian_flip=self._meridian_flip(moment),
             light_behind_cover=self._cover.update(

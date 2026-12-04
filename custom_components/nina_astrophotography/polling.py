@@ -54,8 +54,9 @@ class EventLedger:
 # guider is running again.
 _GUIDER_RUNNING = frozenset({"Looping", "Calibrating", "Guiding"})
 
-# A pushed and a replayed copy of one stop differ by the clocks' skew.
-_SAME_STOP = timedelta(minutes=1)
+# A pushed and a replayed copy of one event differ by the clocks' skew: the
+# socket's is stamped on arrival, the replayed one with the rig's `Time`.
+_SAME_EVENT = timedelta(minutes=1)
 
 
 class GuiderStopLatch:
@@ -79,17 +80,104 @@ class GuiderStopLatch:
         """One poll: `stop` as read before its fetch, `state` as fetched."""
         if stop is None:
             self._passed = None
-        elif state in _GUIDER_RUNNING and _same_stop(stop, self._pending):
+        elif state in _GUIDER_RUNNING and _same_event(stop, self._pending):
             self._passed = stop
         self._pending = stop
 
     def stopped(self, stop: datetime | None) -> bool:
         """Whether `stop` is still in force: logged, and not run past since."""
-        return stop is not None and not _same_stop(stop, self._passed)
+        return stop is not None and not _same_event(stop, self._passed)
 
 
-def _same_stop(stop: datetime, other: datetime | None) -> bool:
-    return other is not None and abs(stop - other) <= _SAME_STOP
+def _same_event(time: datetime, other: datetime | None) -> bool:
+    return other is not None and abs(time - other) <= _SAME_EVENT
+
+
+# How long a `LostLock` must hold, with no start since, to read as stopped.
+# PHD2 finds a star it lost mid-session again within seconds; a stop N.I.N.A.
+# did not make holds `LostLock` until PHD2 next loops or guides: hours. An
+# autofocus run, which can keep an off-axis guider's star defocused throughout
+# and can outlast the hold, holds it back, and it begins again when one ends.
+STALE_LOST_LOCK = timedelta(minutes=10)
+
+# Polls come every 10 s; a longer silence is an outage, which restarts the
+# hold, since nothing says what the guider did through it.
+_POLL_GAP = timedelta(minutes=1)
+
+
+class StaleLostLockLatch:
+    """Whether a `LostLock` has held long enough to be a stop's leftover.
+
+    N.I.N.A.'s guider state is a cache of PHD2's events. A stop that
+    interrupts a guide exposure, from `Guiding` or while searching for a lost
+    star, ends with PHD2 reporting looping stopped and then the lock position
+    lost, which N.I.N.A. caches as `LostLock` until PHD2 next loops or guides.
+    Only a stop N.I.N.A. makes raises `GUIDER-STOP`: PHD2's own Stop and a
+    guide camera error leave none. The cached state cannot tell that from a
+    guiding PHD2 hunting for its star, so time does: a `LostLock` read on
+    every poll for `STALE_LOST_LOCK`, with no autofocus running and no
+    `GUIDER-START` since, reads as stopped. A star lost to cloud for as long
+    reads stopped too, and so does a calibration that loses its star for as
+    long.
+
+    A start counts when it is newer than the poll the hold began at and is
+    not a copy of the start that was newest then, and the hold begins again
+    from it. A pushed start is stamped with Home Assistant's clock, as polls
+    are, so it compares exactly; a replayed one carries the rig's. Its copy of
+    the newest start is recognised within `_SAME_EVENT`. A start older still,
+    replayed only after the hold began, as at setup, counts only if the rig's
+    clock leads by more than its age, and then the guider reads running.
+    """
+
+    def __init__(self) -> None:
+        self._generation: str | None = None
+        self._lost_since: datetime | None = None
+        self._start: datetime | None = None
+        self._polled_at: datetime | None = None
+
+    def observe(
+        self,
+        state: str | None,
+        start: datetime | None,
+        generation: str | None,
+        at: datetime,
+        *,
+        autofocusing: bool = False,
+    ) -> None:
+        """One poll: `start` and `at` as read before its fetch, `state` as
+        fetched. A new `generation` is a restarted N.I.N.A., and a gap past
+        `_POLL_GAP` an outage; both begin the hold again.
+        """
+        if generation != self._generation or (
+            self._polled_at is not None and at - self._polled_at > _POLL_GAP
+        ):
+            self._generation = generation
+            self._lost_since = None
+        if state != "LostLock" or autofocusing:
+            self._lost_since = None
+        elif self._lost_since is None or self._started_since(start):
+            self._lost_since, self._start = at, start
+        self._polled_at = at
+
+    def stopped(self, start: datetime | None) -> bool:
+        """Whether the `LostLock` is a stop's; `start` is the newest
+        `GUIDER-START` now.
+        """
+        if (
+            self._lost_since is None
+            or self._polled_at is None
+            or self._polled_at - self._lost_since < STALE_LOST_LOCK
+        ):
+            return False
+        return not self._started_since(start)
+
+    def _started_since(self, start: datetime | None) -> bool:
+        return (
+            start is not None
+            and self._lost_since is not None
+            and start > self._lost_since
+            and not _same_event(start, self._start)
+        )
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.

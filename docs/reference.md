@@ -307,10 +307,13 @@ Limitations:
 
 `guider_not_guiding_alert.yaml` notifies when lights are saved while the
 guider is not guiding: `sensor.<instance>_guider_status` reads `LostLock`,
-`Looping`, `Selected`, `Paused`, `Calibrating` or `Stopped`. `Stopped` covers
-a guide camera that drops out mid-night, which stops PHD2 while unguided
-lights keep arriving. The guiding alert cannot see any of this, since guide RMS
-reads `unknown` whenever PHD2 is not guiding.
+`Looping`, `Selected`, `Paused`, `Calibrating` or `Stopped`. A guide camera
+that drops out mid-night stops PHD2 while unguided lights keep arriving, so it
+alerts too. It leaves the status at `LostLock`, as a lost star does, if PHD2
+was guiding, and the guider switch reads off once that `LostLock` has held ten
+minutes; if PHD2 was calibrating, or looping with no star, it leaves
+`Stopped`. The guiding alert cannot see any of this, since guide RMS reads
+`unknown` whenever PHD2 is not guiding.
 
 It alerts once the guider has not guided for three minutes, by default, and a
 light begun since it stopped has been saved, while
@@ -357,12 +360,15 @@ looped for 10 to 20 seconds while guiding restarted, and twice for a minute.
 The observatory card warns of the same, by the same light gate, while a
 sequence runs, but its three minutes are fixed and it has no cooldown: it warns for as long as it holds. Its
 Guider chip turns orange, a collapsed card says "Guiding stopped", "Guide star
-lost", "Guider looping, not guiding", "Guider paused, not guiding" or "Guider
-calibrating, not guiding", and a collapsed Guiding heading shows a warning dot.
-The Guiding heading names the status, `Lost lock` or `Looping`, from the moment
-it changes. The card also needs the guider switch to tell a guider stopped from
-one that has lost its star, since a stop can leave `LostLock` behind; without
-the switch it warns only of `Stopped`.
+lost", "Guide star lost, or guiding stopped", "Guider looping, not guiding",
+"Guider paused, not guiding" or "Guider calibrating, not guiding", and a
+collapsed Guiding heading shows a warning dot. The Guiding heading names the
+status, `Lost lock` or `Looping`, from the moment it changes. The card also
+needs the guider switch to tell a guider stopped from one that has lost its
+star, since a stop can leave `LostLock` behind; without the switch it warns
+only of `Stopped`. A `LostLock` the switch reads off is either a stop's
+leftover or a star lost for ten minutes, so the card names both, and its
+Guiding heading reads `Not guiding`.
 
 ## Weather
 

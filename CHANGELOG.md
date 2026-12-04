@@ -24,7 +24,6 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   the frame's save, so the observatory card's banner flickered to
   `Running, not imaging` and an automation on `imaging` turning off saw one
   false edge per sub (#315).
-
 - **The stall alert's quiet clock starts when a wait ends**, as it does when
   the sun sets or conditions turn safe. The first sub after a long Target
   Scheduler or Wait for Time wait can still be exposing when the 15-minute
@@ -33,7 +32,6 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   followed a minute later by `imaging resumed`. A rig that stalls after a wait
   is reported once the quiet thresholds have passed since the wait's end
   (#317).
-
 - **`autofocus_failed` judges a run by whether N.I.N.A. accepted it**, which
   only the `AUTOFOCUS-FINISHED` event says (#221). A run that wrote a report
   but never got that event reads `rejected`, including one rejected on a
@@ -52,6 +50,21 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   report's R² and focus range judge a run reported in that time alone. A
   verdict reached before the connection dropped stands, and a failed replay
   of the missed events is retried once a minute rather than on every poll.
+- **`switch.guider` reads off once a stop N.I.N.A. did not make has held**
+  (#314). A stop that interrupts a guide exposure leaves N.I.N.A. reporting
+  `LostLock` until PHD2 next loops or guides, and only a stop N.I.N.A. makes
+  raises `GUIDER-STOP`. Through looping stopped by hand, PHD2's own Stop or a
+  guide camera lost mid-guide, the switch read on, for a whole day where
+  looping was stopped by hand, and the observatory card warned "Guide star
+  lost". A `LostLock` that holds for ten minutes with no `GUIDER-START` reads
+  off. The ten minutes begin again when an autofocus run ends, and after a gap
+  of more than a minute between polls or a Home Assistant restart. A star lost
+  to cloud for longer reads off too, so the card names a `LostLock` the switch
+  reads off "Guide star lost, or guiding stopped", and a tap on the switch
+  under cloud that has not cleared leaves PHD2 looping with no star.
+- **The observatory card keeps timing guiding stopped when the guider switch
+  turns off partway through.** Only the switch turning on, a restart, starts
+  the not-guiding stretch again.
 
 ## [2.9.0] - 2026-11-24
 

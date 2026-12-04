@@ -498,7 +498,7 @@ def pending_guider_stop(
     """When the newest `GUIDER-STOP` was, if no `GUIDER-START` has followed it.
 
     A stop that interrupts a guide exposure can leave `GuiderInfo.State` at
-    `LostLock` until the next start (PHD2 clears its lock position after
+    `LostLock` until PHD2 next loops or guides (PHD2 clears its lock position after
     reporting looping stopped), which reads like a guider hunting for its
     star. The time identifies the stop to `polling.GuiderStopLatch`.
     """
@@ -506,6 +506,32 @@ def pending_guider_stop(
     return (
         newest.time if newest is not None and newest.name == _GUIDER_STOPPED else None
     )
+
+
+def autofocus_running(
+    events: Iterable[NinaEvent],
+    generation: str | None,
+    *,
+    now: datetime,
+    timeout_seconds: float,
+) -> bool:
+    """Whether this process has an autofocus run under way: started, not
+    finished or interrupted, and inside its timeout. See `_autofocus`.
+    """
+    state = _autofocus(
+        (e for e in events if e.generation == generation), now, timeout_seconds
+    )
+    return state.running_since is not None and not state.failed
+
+
+def latest_guider_start(
+    events: Iterable[NinaEvent], generation: str | None
+) -> datetime | None:
+    """When the newest `GUIDER-START` this process logged was, or None.
+    N.I.N.A. raises it once a start has settled. See `polling.StaleLostLockLatch`.
+    """
+    newest = _newest(events, {_GUIDER_STARTED}, generation)
+    return newest.time if newest is not None else None
 
 
 @dataclass(frozen=True, slots=True)

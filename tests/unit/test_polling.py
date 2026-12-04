@@ -19,6 +19,7 @@ from nina_astrophotography.api.models import (
 from nina_astrophotography.api.v2.mapper import map_equipment_info, map_frame
 from nina_astrophotography.polling import (
     DRIFTING_CHANNELS,
+    STALE_LOST_LOCK,
     CoverClosedLatch,
     CoverFaultHold,
     EventLedger,
@@ -26,6 +27,7 @@ from nina_astrophotography.polling import (
     GuiderStopLatch,
     ReseedGuard,
     RestartDetector,
+    StaleLostLockLatch,
     TierSchedule,
     WaitLedger,
     WeatherFreeze,
@@ -333,6 +335,116 @@ def test_a_stop_holds_until_a_later_poll_sees_the_guider_running_past_it(
     for state, pending in polled:
         latch.observe(state, pending)
     assert latch.stopped(stop) is stopped
+
+
+# The first poll to read a `LostLock`, and starts relative to it.
+LOST = datetime.fromisoformat("2026-11-30T21:05:45-06:00")
+HOLD = int(STALE_LOST_LOCK.total_seconds())
+EARLIER_START = LOST - timedelta(hours=1)
+RECENT_START = LOST - timedelta(seconds=20)
+NEW_START = LOST + timedelta(seconds=45)
+
+# A poll: (state, seconds after LOST, overrides of the row's newest start,
+# generation and whether an autofocus is running).
+Poll = tuple[str | None, int, dict]
+
+
+def _lost(first: int, last: int, **poll) -> list[Poll]:
+    """`LostLock` polled every 30 s from `first` to `last`."""
+    return [("LostLock", t, poll) for t in [*range(first, last, 30), last]]
+
+
+@pytest.mark.parametrize(
+    ("polls", "seen", "start", "stopped"),
+    [
+        ([("Guiding", -10, {}), *_lost(0, HOLD)], EARLIER_START, EARLIER_START, True),
+        (_lost(0, HOLD), None, None, True),
+        (_lost(0, HOLD - 30), EARLIER_START, EARLIER_START, False),
+        (
+            [*_lost(0, 60), ("Looping", 90, {}), *_lost(120, HOLD)],
+            EARLIER_START,
+            EARLIER_START,
+            False,
+        ),
+        (
+            [*_lost(0, 90), (None, 100, {}), *_lost(110, HOLD)],
+            EARLIER_START,
+            EARLIER_START,
+            False,
+        ),
+        (
+            [("LostLock", 0, {}), ("LostLock", HOLD, {})],
+            EARLIER_START,
+            EARLIER_START,
+            False,
+        ),
+        (_lost(0, HOLD), EARLIER_START, LOST + timedelta(seconds=5), False),
+        (
+            [*_lost(0, 30), *_lost(60, 60 + HOLD, seen=NEW_START)],
+            EARLIER_START,
+            NEW_START,
+            True,
+        ),
+        (_lost(0, HOLD), RECENT_START, LOST + timedelta(seconds=10), True),
+        (_lost(0, HOLD), None, EARLIER_START, True),
+        (
+            [
+                *_lost(0, HOLD - 30, generation="g0"),
+                ("LostLock", HOLD, {"generation": "g1"}),
+            ],
+            None,
+            None,
+            False,
+        ),
+        (
+            [
+                *_lost(0, 240),
+                *_lost(270, 420, autofocusing=True),
+                *_lost(450, HOLD + 60),
+            ],
+            EARLIER_START,
+            EARLIER_START,
+            False,
+        ),
+        (
+            [*_lost(0, 120, autofocusing=True), *_lost(150, 150 + HOLD)],
+            EARLIER_START,
+            EARLIER_START,
+            True,
+        ),
+    ],
+    ids=[
+        "a stop's leftover, or cloud as long: the accepted trade",
+        "no start ever logged, nor any state before, as after a restart",
+        "held shorter than the hold",
+        "another state begins the hold again",
+        "the guider disconnecting begins it again",
+        "an outage between two polls begins it again",
+        "a start inside the window",
+        "a start begins the hold again",
+        "a replayed copy of the start newest at the first poll",
+        "an earlier start replayed after setup's first poll",
+        "N.I.N.A. restarted since",
+        "an autofocus begins the hold again from its end",
+        "held past the hold after an autofocus",
+    ],
+)
+def test_a_lost_lock_held_with_no_start_reads_stopped(
+    polls: list[Poll], seen: datetime | None, start: datetime | None, stopped: bool
+) -> None:
+    """`seen` is the newest start as each poll reads it unless the poll says
+    otherwise; `start` is the newest now.
+    """
+    latch = StaleLostLockLatch()
+    for state, seconds, poll in polls:
+        latch.observe(
+            state,
+            poll.get("seen", seen),
+            poll.get("generation", "g"),
+            LOST + timedelta(seconds=seconds),
+            autofocusing=poll.get("autofocusing", False),
+        )
+    assert latch.stopped(start) is stopped
 
 
 _DAWN = [map_frame(f, "g") for f in load("dawn_image_history_with_flats.json")]

@@ -798,7 +798,7 @@
     'WeatherData.Pressure': 'float|int|nan',
     'WeatherData.RainRate': 'int|nan',
     'WeatherData.SkyBrightness': 'float|int|nan',
-    'WeatherData.SkyQuality': 'float|nan',
+    'WeatherData.SkyQuality': 'float|int|nan',
     'WeatherData.SkyTemperature': 'float|int|nan',
     'WeatherData.StarFWHM': 'float|nan',
     'WeatherData.SupportedActions': 'list',
