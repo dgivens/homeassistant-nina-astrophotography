@@ -82,6 +82,15 @@ async def test_the_breakdowns_are_attributes_not_entities(
     assert set(state_of(hass, SESSION_AVG_HFR).attributes[attribute]) == expected
 
 
+async def test_a_breakdown_row_carries_its_best_hfr(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, advance
+) -> None:
+    """R's best, 1.469, sits well under its mean of 1.595."""
+    await advance("dawn_flats")
+    row = state_of(hass, SESSION_AVG_HFR).attributes["by_filter"]["R"]
+    assert row["hfr_best"] == 1.469
+
+
 async def test_recent_frames_are_the_newest_frames_then_the_newest_lights(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, advance
 ) -> None:

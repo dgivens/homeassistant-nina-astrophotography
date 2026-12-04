@@ -321,9 +321,21 @@ def test_an_unclassified_frame_is_counted_but_never_aggregated(field, expected) 
     assert getattr(fold([unclassified], [], generation="g1"), field) == expected
 
 
-def test_a_breakdown_row_with_no_measured_hfr_reports_none() -> None:
+@pytest.mark.parametrize("field", ["hfr_mean", "hfr_best"])
+def test_a_breakdown_row_with_no_measured_hfr_reports_none(field) -> None:
     (row,) = fold([_light(hfr=None)], [], generation="g1").by_target
-    assert row.hfr_mean is None
+    assert getattr(row, field) is None
+
+
+def test_each_filter_s_best_hfr_is_its_tightest_light(night) -> None:
+    """The night's flats share these filters and report HFR 0 on the wire."""
+    best = {
+        row.name: row.hfr_best for row in fold(night, [], generation="g1").by_filter
+    }
+    assert best == pytest.approx(
+        {"B": 1.45981, "L": 1.48200, "O": 1.42873, "R": 1.46936, "S": 1.43494},
+        abs=1e-5,
+    )
 
 
 @pytest.mark.parametrize("field", ["by_target", "by_filter"])

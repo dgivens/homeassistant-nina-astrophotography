@@ -126,15 +126,19 @@ def _breakdown(
         name = key(frame)
         if name is not None:
             groups.setdefault(name, []).append(frame)
-    return tuple(
-        TargetBreakdown(
-            name=name,
-            count=len(members),
-            integration_seconds=_integration(members),
-            hfr_mean=_mean(f.hfr for f in members),
+    rows = []
+    for name, members in sorted(groups.items()):
+        hfrs = [f.hfr for f in members if f.hfr is not None]
+        rows.append(
+            TargetBreakdown(
+                name=name,
+                count=len(members),
+                integration_seconds=_integration(members),
+                hfr_mean=_mean(hfrs),
+                hfr_best=min(hfrs, default=None),
+            )
         )
-        for name, members in sorted(groups.items())
-    )
+    return tuple(rows)
 
 
 def _interrupts(event: NinaEvent) -> bool:

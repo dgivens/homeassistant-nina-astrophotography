@@ -852,7 +852,9 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
 ## Other attributes
 
 - `sensor.<instance>_session_avg_hfr` has `by_target` and `by_filter`
-  attributes: count, integration hours and mean HFR for each.
+  attributes, keyed by target or filter name. Each row has `count`,
+  `integration_hours`, `hfr_mean` and `hfr_best`, the lowest HFR among that
+  group's lights; both HFRs are `null` when none of its lights reported one.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`

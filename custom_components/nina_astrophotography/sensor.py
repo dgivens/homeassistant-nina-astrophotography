@@ -108,6 +108,7 @@ def _breakdown(field: str) -> Callable[[NinaData], Mapping[str, Any]]:
                     row.integration_seconds / _SECONDS_PER_HOUR, 2
                 ),
                 "hfr_mean": None if row.hfr_mean is None else round(row.hfr_mean, 3),
+                "hfr_best": None if row.hfr_best is None else round(row.hfr_best, 3),
             }
             for row in rows
         }

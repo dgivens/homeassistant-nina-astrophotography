@@ -339,6 +339,8 @@ class TargetBreakdown:
     integration_seconds: float
     hfr_mean: float | None
     """None when no light in this group reported an HFR."""
+    hfr_best: float | None
+    """The group's lowest light HFR; None when none reported one."""
 
 
 AutoFocusFailure = Literal["hung", "rejected", "out_of_range"]
