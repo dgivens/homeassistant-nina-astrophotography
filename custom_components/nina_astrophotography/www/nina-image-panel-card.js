@@ -59,7 +59,7 @@ import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { aduFullScale, clock, quantityIn, safe, shown } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme, palette } from "./nina-theme.js";
 
-const VERSION = "2.10.0";
+const VERSION = "2.11.0";
 
 const DEFAULT_QUALITY = 85;
 const DEFAULT_STRIP_COUNT = 6;
