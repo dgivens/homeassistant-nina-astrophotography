@@ -20,6 +20,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **Each row of `by_filter` and `by_target` on
   `sensor.<instance>_session_avg_hfr` carries `hfr_best`**, the lowest HFR
   among that group's lights (#361).
+- **A Flat Panel Lit With Cover Open blueprint** (#360) notifies when the flat panel
+  reads lit with its cover open or part-way for 20 seconds, which you can
+  change, shining into the observatory. Home Assistant already refuses to
+  light an uncovered panel; this catches N.I.N.A., the driver, or someone at
+  the rig doing it. A panel with no cover, or a cover reading unknown or in
+  error, never alerts.
 
 ## [2.10.0] - 2026-12-04
 
