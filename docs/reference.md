@@ -641,10 +641,11 @@ Things to know when reading them:
   applies no R² threshold to a contrast run, so a rejected one never reads
   under the threshold. Positions and duration still work.
 - **After N.I.N.A. restarts, or while the event connection is down,**
-  `autofocus_failed` cannot see whether `AUTOFOCUS-FINISHED` came. Until the
-  missed events are recovered it judges the report alone, by its R² and its
-  focus position against the sweep, and can miss a rejection the report
-  doesn't show.
+  `autofocus_failed` cannot see whether `AUTOFOCUS-FINISHED` came for a run
+  reported in that time. Until the missed events are recovered it judges such
+  a run by its report alone, its R² and its focus position against the sweep,
+  and can miss a rejection the report doesn't show. A verdict reached before
+  the connection dropped stands.
 
 `autofocus_failed` has these attributes:
 

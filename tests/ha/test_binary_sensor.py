@@ -476,15 +476,16 @@ async def test_a_missing_finished_is_no_evidence_until_the_replay_after_a_drop(
     push,
     socket_state,
 ) -> None:
-    """The FINISHED may have been sent while the socket was down. Until
-    `/event-history` is replayed, only the report itself judges the run,
-    and this one fitted well.
+    """A run reported after the socket dropped may have been answered while
+    it was down. Until `/event-history` is replayed, only the report itself
+    judges the run, and this one fitted well.
     """
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
     socket_state(config_entry, connected=True)
-    push(_AUTOFOCUS_STARTING)
+    await _poll_after(hass, freezer, 11)
+    push({**_AUTOFOCUS_STARTING, "Time": "2026-09-05T01:55:00-05:00"})
     socket_state(config_entry, connected=False)
-    rig.goto("autofocus_reported_at_0154")
+    rig.goto("autofocus_reported_at_0159")
     await _poll_after(hass, freezer, 11)
     before = state_of(hass, AUTOFOCUS_FAILED).state
 

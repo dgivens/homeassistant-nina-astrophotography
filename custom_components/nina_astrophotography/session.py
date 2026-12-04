@@ -163,11 +163,15 @@ class _Run:
     until: datetime | None
     """The next STARTING, or None for the newest run."""
     finished: bool
-    interrupted: datetime | None
-    """The first interruption inside the run."""
+    interruptions: tuple[datetime, ...]
+    """Inside the run, in order."""
 
     def holds(self, moment: datetime) -> bool:
         return self.started <= moment and (self.until is None or moment < self.until)
+
+    @property
+    def interrupted(self) -> datetime | None:
+        return self.interruptions[0] if self.interruptions else None
 
 
 def _runs(events: Sequence[NinaEvent]) -> list[_Run]:
@@ -182,9 +186,7 @@ def _runs(events: Sequence[NinaEvent]) -> list[_Run]:
                 started=started,
                 until=until,
                 finished=any(e.name == _AUTOFOCUS_FINISHED for e in inside),
-                interrupted=min(
-                    (e.time for e in inside if _interrupts(e)), default=None
-                ),
+                interruptions=tuple(sorted(e.time for e in inside if _interrupts(e))),
             )
         )
     return runs
@@ -197,7 +199,7 @@ def _autofocus(
     *,
     timeout_seconds: float,
     threshold: float | None,
-    complete: bool,
+    missing_since: datetime | None,
 ) -> AutoFocusState:
     """The newest run's progress, and the verdict on the last run judged.
 
@@ -209,8 +211,9 @@ def _autofocus(
     aborted, which is no failure.
 
     A hung newest run is the verdict; otherwise the run that wrote `report`
-    is. Where the events cannot place that run, or are not `complete`, a
-    missing FINISHED proves nothing, and only the report itself judges it.
+    is. A missing FINISHED proves nothing where events may be missing from
+    when it would have come, nor where no start places the report; the
+    report itself then judges the run.
     """
     events = list(events)
     timeout = timedelta(seconds=timeout_seconds)
@@ -223,11 +226,21 @@ def _autofocus(
     def timed_out(run: _Run) -> bool:
         return moment > run.started + timeout
 
+    def witnessed(until: datetime) -> bool:
+        """Every event up to `until` is on hand."""
+        return missing_since is None or until <= missing_since
+
     def rejected(run: _Run, report: AutoFocusReport, reported: datetime) -> bool:
-        """The run wrote the report, drew no FINISHED, and has ended."""
-        if run.finished or not complete:
+        """The run wrote the report, drew no FINISHED, and has ended. The
+        FINISHED would have followed the report at once.
+        """
+        if run.finished or not witnessed(reported + REPORT_GRACE):
             return False
-        ended = run.until is not None or run.interrupted is not None or timed_out(run)
+        ended = (
+            run.until is not None
+            or any(t > reported for t in run.interruptions)
+            or timed_out(run)
+        )
         settled = not report.per_attempt and moment >= reported + REPORT_GRACE
         return ended or settled
 
@@ -236,15 +249,17 @@ def _autofocus(
     newest = runs[-1] if runs else None
     if newest is not None and not newest.finished:
         if report is not None and reported is not None and newest.holds(reported):
-            # Incomplete events cannot say whether it ended; the report then
-            # judges it as a finished run.
-            if complete and not rejected(newest, report, reported):
+            # Where its FINISHED may be among the missing events, the report
+            # judges it as a run that has ended.
+            if witnessed(reported + REPORT_GRACE) and not rejected(
+                newest, report, reported
+            ):
                 running_since = newest.started
         elif newest.interrupted is None and not timed_out(newest):
             running_since = newest.started
         elif (
-            complete
-            and timed_out(newest)
+            timed_out(newest)
+            and witnessed(newest.started + timeout)
             and (
                 newest.interrupted is None
                 or newest.interrupted > newest.started + timeout
@@ -254,7 +269,9 @@ def _autofocus(
 
     if failure is None and report is not None and reported is not None:
         run = next((r for r in reversed(runs) if r.holds(reported)), None)
-        if run is None or not complete:
+        if run is not None and run.finished:
+            pass
+        elif run is None or not witnessed(reported + REPORT_GRACE):
             failure = _judged(report, threshold)
         elif rejected(run, report, reported):
             failure = _judged(report, threshold) or "rejected"
@@ -282,7 +299,7 @@ def fold(
     autofocus_timeout_seconds: float = DEFAULT_AUTOFOCUS_TIMEOUT,
     autofocus_report: AutoFocusReport | None = None,
     r_squared_threshold: float | None = None,
-    events_complete: bool = True,
+    events_missing_since: datetime | None = None,
     now: datetime | None = None,
     rollover_hour: int = 12,
 ) -> SessionStats:
@@ -290,9 +307,10 @@ def fold(
 
     `now` defaults to the newest thing observed, which keeps the fold a pure
     function of its arguments; `autofocus.failure` needs a real clock, since a
-    hung or rejected run produces nothing newer. `events_complete` is False
-    while events may be missing, as after the socket drops and before
-    `/event-history` is replayed: an absent event is then no evidence.
+    hung or rejected run produces nothing newer. `events_missing_since` is
+    when events may have started going missing, as when the socket drops,
+    until `/event-history` is replayed: an absent event after it is no
+    evidence.
     `autofocus_report` older than the session is a previous night's, and is
     ignored.
 
@@ -336,7 +354,7 @@ def fold(
             moment,
             timeout_seconds=autofocus_timeout_seconds,
             threshold=r_squared_threshold,
-            complete=events_complete,
+            missing_since=events_missing_since,
         ),
     )
 

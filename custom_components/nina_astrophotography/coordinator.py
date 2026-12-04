@@ -89,6 +89,12 @@ FAST_INTERVAL = timedelta(seconds=10)
 # says so: twice the socket's longest backoff, so a socket that reconnects on
 # the attempt after a full capped wait never trips it.
 SOCKET_QUIET = 2 * MAX_RECONNECT_DELAY
+# How late the socket can notice a silent drop: its 30 s heartbeat, then its
+# 60 s receive timeout. Events may be missing from this long before.
+_DROP_NOTICED_WITHIN = timedelta(seconds=90)
+# Between retries of a failed `/event-history` replay after a drop: it sends
+# everything the process has kept, to a rig that may be imaging.
+_REPLAY_RETRY_SECONDS = 60.0
 
 # endpoint -> (the attribute the model is stored on, the client getter).
 _TIER_READS: dict[str, tuple[str, str]] = {
@@ -254,8 +260,12 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._rejection_logged = False
         self._unavailable_logged = False
         self._socket_down = False
-        # From the socket's drop until /event-history has been replayed.
-        self._events_missing = False
+        self._socket_connected = False
+        # When events may have started going missing: from the setup replay
+        # until the socket connects, and from a drop, each time until
+        # /event-history has been replayed with the socket up.
+        self._events_missing_since: datetime | None = None
+        self._replay_not_before = 0.0
         # When the socket-only outage began: the later of the socket's drop and
         # the poll's last recovery. `None` while the poll is failing.
         self._socket_quiet_since: float | None = None
@@ -353,7 +363,11 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         )
         await self._run_tiers(snapshot, count, polled)
         self._last_snapshot = snapshot
-        if not self._replayed or (self._events_missing and not self._socket_down):
+        if not self._replayed or (
+            self._events_missing_since is not None
+            and self._socket_connected
+            and time.monotonic() >= self._replay_not_before
+        ):
             # What happened before the socket connected, or while it was
             # down, folded before `_assemble` so the publish carries it.
             await self._replay()
@@ -454,6 +468,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         Only a reported drop starts the clock: a socket the server rejects
         outright logs its own warning from the receive loop.
         """
+        self._socket_connected = connected
         if connected:
             if self._socket_warned:
                 _LOGGER.info("N.I.N.A. event socket at %s is back", self._host)
@@ -462,7 +477,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self._socket_warned = False
             return
         self._socket_down = True
-        self._events_missing = True
+        if self._events_missing_since is None:
+            self._events_missing_since = self._now() - _DROP_NOTICED_WITHIN
         self._socket_quiet_since = time.monotonic()
 
     def _note_socket_quiet(self) -> None:
@@ -506,6 +522,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
 
         An empty history at setup is normal, not a failure: a restart resets it.
         """
+        connected = self._socket_connected
+        read_at = self._now()
         try:
             replayed = await self.client.get_events(self.generation)
         except NinaEndpointError:
@@ -514,16 +532,21 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             self._replayed = True
             # Nothing can recover the gap, so waiting for it would leave
             # every later autofocus unjudged.
-            self._events_missing = False
+            self._events_missing_since = None
             return
         except NinaError as exc:
-            # The next poll tries again.
+            # A later poll tries again.
             _LOGGER.debug("Could not replay /event-history: %s", exc)
+            self._replay_not_before = time.monotonic() + _REPLAY_RETRY_SECONDS
             return
         for event in replayed:
             self._take(event)
         self._replayed = True
-        self._events_missing = self._socket_down
+        # Recovered up to the read, and complete past it only if the socket
+        # was up throughout.
+        self._events_missing_since = (
+            None if connected and self._socket_connected else read_at
+        )
 
     def _take(self, event: NinaEvent) -> bool:
         """Accept one event into the sets; False if it was already taken.
@@ -742,7 +765,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             ),
             autofocus_report=self._last_autofocus,
             r_squared_threshold=self._profile.r_squared_threshold,
-            events_complete=not self._events_missing,
+            events_missing_since=self._events_missing_since,
             now=moment,
             rollover_hour=self._rollover_hour,
         )

@@ -342,7 +342,7 @@ _HOCUS_FOCUS = {"per_attempt": False}
 
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
-    ("events", "report", "elapsed", "complete", "running", "failure"),
+    ("events", "report", "elapsed", "gap", "running", "failure"),
     [
         # FINISHED is the autofocuser accepting the run, which may have judged
         # it on χ² or refitted it after the check: its R² decides nothing.
@@ -350,17 +350,17 @@ _HOCUS_FOCUS = {"per_attempt": False}
             _autofocus_start(("AUTOFOCUS-FINISHED", 240, {})),
             _report(240, r_squared=0.4),
             241,
-            True,
+            None,
             False,
             None,
         ),
         # Hocus Focus writes its report just before it announces the run.
-        (_autofocus_start(), _report(240, **_HOCUS_FOCUS), 270, True, True, None),
+        (_autofocus_start(), _report(240, **_HOCUS_FOCUS), 270, None, True, None),
         (
             _autofocus_start(),
             _report(240, **_HOCUS_FOCUS),
             301,
-            True,
+            None,
             False,
             "rejected",
         ),
@@ -370,7 +370,7 @@ _HOCUS_FOCUS = {"per_attempt": False}
             _autofocus_start(),
             _report(240, r_squared=0.97, **_HOCUS_FOCUS),
             301,
-            True,
+            None,
             False,
             "rejected",
         ),
@@ -378,38 +378,38 @@ _HOCUS_FOCUS = {"per_attempt": False}
             _autofocus_start(),
             _report(240, outside_sweep=True, **_HOCUS_FOCUS),
             301,
-            True,
+            None,
             False,
             "out_of_range",
         ),
         # N.I.N.A.'s own autofocus writes a report per attempt, so one with no
         # FINISHED may be a failed attempt about to be retried. The run's end
         # settles it: the next exposure, or the timeout.
-        (_autofocus_start(), _report(240), 400, True, True, None),
+        (_autofocus_start(), _report(240), 400, None, True, None),
         (
             _autofocus_start(("IMAGE-SAVE", 400, {})),
             _report(240),
             401,
-            True,
+            None,
             False,
             "rejected",
         ),
-        (_autofocus_start(), _report(240), 601, True, False, "rejected"),
+        (_autofocus_start(), _report(240), 601, None, False, "rejected"),
         (
             _autofocus_start(("AUTOFOCUS-FINISHED", 480, {})),
             _report(480),
             481,
-            True,
+            None,
             False,
             None,
         ),
-        # With events missing, a FINISHED may have been among them, so only
-        # the report itself judges the run.
+        # With events missing from before the report, its FINISHED may have
+        # been among them, so only the report itself judges the run.
         (
             _autofocus_start(),
             _report(240, r_squared=0.4, **_HOCUS_FOCUS),
             400,
-            False,
+            120,
             False,
             "rejected",
         ),
@@ -417,20 +417,42 @@ _HOCUS_FOCUS = {"per_attempt": False}
             _autofocus_start(),
             _report(240, **_HOCUS_FOCUS),
             400,
-            False,
+            120,
             False,
             None,
         ),
-        (_autofocus_start(), None, 601, False, False, None),
+        (_autofocus_start(), None, 601, 300, False, None),
+        # Events missing later than the deciding moment change nothing: a
+        # FINISHED already seen stands, and so does a hang already past its
+        # timeout.
+        (
+            _autofocus_start(("AUTOFOCUS-FINISHED", 240, {})),
+            _report(240, r_squared=0.4),
+            400,
+            300,
+            False,
+            None,
+        ),
+        (_autofocus_start(), None, 800, 700, False, "hung"),
+        # An interruption before the report, which the run survived, does not
+        # end an attempt that may be retried.
+        (
+            _autofocus_start(("CAMERA-DISCONNECTED", 100, {})),
+            _report(240),
+            300,
+            None,
+            True,
+            None,
+        ),
         # A report no start explains, as after N.I.N.A. restarted.
-        ([], _report(240, r_squared=0.4), 400, True, False, "rejected"),
+        ([], _report(240, r_squared=0.4), 400, None, False, "rejected"),
         # The verdict is the last run judged, so it holds while the next runs;
         # a newer run that hangs outranks it.
         (
             _autofocus_start(("AUTOFOCUS-STARTING", 400, {})),
             _report(240, **_HOCUS_FOCUS),
             450,
-            True,
+            None,
             True,
             "rejected",
         ),
@@ -438,7 +460,7 @@ _HOCUS_FOCUS = {"per_attempt": False}
             _autofocus_start(("AUTOFOCUS-STARTING", 400, {})),
             _report(240, **_HOCUS_FOCUS),
             1001,
-            True,
+            None,
             False,
             "hung",
         ),
@@ -456,13 +478,16 @@ _HOCUS_FOCUS = {"per_attempt": False}
         "events missing, fit failed",
         "events missing, fit passed",
         "events missing, no report",
+        "finished before the gap",
+        "hung before the gap",
+        "interrupted before the report",
         "no start",
         "next run in progress",
         "next run hung",
     ],
 )
 def test_a_report_with_no_finished_is_a_rejected_run(
-    events, report, elapsed, complete, running, failure
+    events, report, elapsed, gap, running, failure
 ) -> None:
     stats = fold(
         [],
@@ -471,7 +496,7 @@ def test_a_report_with_no_finished_is_a_rejected_run(
         autofocus_timeout_seconds=600,
         autofocus_report=report,
         r_squared_threshold=0.7,
-        events_complete=complete,
+        events_missing_since=None if gap is None else _START + timedelta(seconds=gap),
         now=_START + timedelta(seconds=elapsed),
     )
     assert (stats.autofocus.running_since is not None, stats.autofocus.failure) == (
