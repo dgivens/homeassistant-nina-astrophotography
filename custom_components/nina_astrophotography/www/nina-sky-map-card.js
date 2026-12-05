@@ -39,20 +39,6 @@ const DEFAULT_MAP_SIZE = 320;
 const PULSE_MS = 100;
 const REDUCED_MOTION = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
-// The rows the map is drawn from. Home Assistant hands a card every state
-// change in the instance, and only a change to one of these repaints it.
-const DRAWN_FROM = [
-  ["sensor", "mount_altitude"],
-  ["sensor", "mount_azimuth"],
-  ["sensor", "mount_right_ascension"],
-  ["sensor", "mount_sidereal_time"],
-  ["sensor", "mount_time_to_meridian_flip"],
-  ["sensor", "site_latitude"],
-  ["select", "mount_tracking_rate"],
-  ["binary_sensor", "mount_at_park"],
-  ["binary_sensor", "mount_meridian_flip"],
-];
-
 // Projected at render time from RA/Dec and the mount's sidereal time, so the
 // field rotates correctly.
 const BRIGHT_STARS = [
@@ -273,14 +259,27 @@ class NinaSkyMapCard extends HTMLElement {
     }
     this._updateInfoRow();
     this._updateStatusBar();
-    const rows = [
-      ...DRAWN_FROM.map(([domain, key]) => hass.states[this._eid(domain, key)]),
-      hass.config?.latitude,
-    ];
+    const rows = this._drawnFrom();
     if (rows.some((row, i) => row !== this._rows?.[i])) {
       this._rows = rows;
       this._paint();
     }
+  }
+
+  // The rows the map is drawn from. Home Assistant hands a card every state
+  // change in the instance, and only a change to one of these repaints it.
+  _drawnFrom() {
+    return [
+      this._eid("sensor", "mount_altitude"),
+      this._eid("sensor", "mount_azimuth"),
+      this._eid("sensor", "mount_right_ascension"),
+      this._eid("sensor", "mount_sidereal_time"),
+      this._eid("sensor", "mount_time_to_meridian_flip"),
+      this._eid("sensor", "site_latitude"),
+      this._eid("select", "mount_tracking_rate"),
+      this._eid("binary_sensor", "mount_at_park"),
+      this._eid("binary_sensor", "mount_meridian_flip"),
+    ].map((id) => this._hass.states[id]).concat(this._hass.config?.latitude);
   }
 
   // Falls back to a prefixed `slug` when nothing resolves; every read here is
