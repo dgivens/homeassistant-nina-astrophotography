@@ -161,8 +161,10 @@ call throws.
 
 A card paints its canvas on an animation frame, which node never fires, so
 `ops.mjs` runs the ones the *first* render queued. `draw` replaces that for a
-card the queued frames do not cover, which today is only the sky map: it paints
-from a loop started in `connectedCallback`, and nothing here attaches the
-element. A hook also *suppresses* the queued frames, so a card that stops
-queueing one still draws under its hook and the diff says nothing — prefer no
-hook.
+card the queued frames do not cover, which today is none. A hook also
+*suppresses* the queued frames, so a card that stops queueing one still draws
+under its hook and the diff says nothing — prefer no hook.
+
+Nothing here attaches the element, so a card that animates only while
+connected draws one frame: the sky map's flip warning is logged once, and
+pulses only in `render.html`.

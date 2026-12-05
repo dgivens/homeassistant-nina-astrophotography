@@ -15,6 +15,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The sky map paints only when what it shows changes** (#338): when the
+  mount reports, the card is unfolded or its options change, rather than at the
+  display's frame rate for as long as it is on a dashboard. The meridian's
+  flip warning pulses at ten frames a second while it shows, and not at all on
+  a folded, detached or hidden card. Where the viewer asks for reduced motion
+  it holds steady.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however

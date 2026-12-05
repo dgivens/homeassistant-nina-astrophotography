@@ -61,8 +61,9 @@ the cell that should have flagged the night stays benign.
 `ops.mjs` fires the animation frames a render queued, so a card whose canvas its
 own frame reaches needs no `draw` hook — and is better without one, since a hook
 replaces those frames and would keep drawing if the card stopped queueing them.
-The sky map keeps its hook because it paints from a loop `connectedCallback`
-starts, and nothing there attaches the element.
+The sky map's flip warning pulses only on an attached element, and nothing
+there attaches one, so `ops.mjs` logs a single paint of it; watch the pulse in
+`render.html`.
 
 Traps when changing a card:
 

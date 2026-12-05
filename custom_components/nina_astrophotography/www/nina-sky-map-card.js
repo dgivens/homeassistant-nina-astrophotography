@@ -33,6 +33,26 @@ const VERSION = "2.11.0";
 const DEFAULT_TRAIL_LENGTH = 60;
 const DEFAULT_MAP_SIZE = 320;
 
+// The map is painted when what it shows changes. The flip warning's pulse is
+// the only motion between two reports, and runs at this interval; a viewer who
+// asks for reduced motion gets a steady warning instead.
+const PULSE_MS = 100;
+const REDUCED_MOTION = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+// The rows the map is drawn from. Home Assistant hands a card every state
+// change in the instance, and only a change to one of these repaints it.
+const DRAWN_FROM = [
+  ["sensor", "mount_altitude"],
+  ["sensor", "mount_azimuth"],
+  ["sensor", "mount_right_ascension"],
+  ["sensor", "mount_sidereal_time"],
+  ["sensor", "mount_time_to_meridian_flip"],
+  ["sensor", "site_latitude"],
+  ["select", "mount_tracking_rate"],
+  ["binary_sensor", "mount_at_park"],
+  ["binary_sensor", "mount_meridian_flip"],
+];
+
 // Projected at render time from RA/Dec and the mount's sidereal time, so the
 // field rotates correctly.
 const BRIGHT_STARS = [
@@ -198,7 +218,8 @@ class NinaSkyMapCard extends HTMLElement {
     this._trail = []; // {alt, az, ts}, recent pointing history
     this._lastAlt = null;
     this._lastAz  = null;
-    this._animFrame = null;
+    this._frame = null;
+    this._pulse = null;
     this._dpr = window.devicePixelRatio || 1;
     this._collapse = new Collapse(this, "nina-sky-map-card", () => this._applyFolds());
   }
@@ -231,11 +252,14 @@ class NinaSkyMapCard extends HTMLElement {
   }
 
   connectedCallback() {
-    this._startAnimation();
+    this._paint();
   }
 
   disconnectedCallback() {
-    if (this._animFrame) cancelAnimationFrame(this._animFrame);
+    cancelAnimationFrame(this._frame);
+    clearTimeout(this._pulse);
+    this._frame = null;
+    this._pulse = null;
   }
 
   set hass(hass) {
@@ -249,6 +273,14 @@ class NinaSkyMapCard extends HTMLElement {
     }
     this._updateInfoRow();
     this._updateStatusBar();
+    const rows = [
+      ...DRAWN_FROM.map(([domain, key]) => hass.states[this._eid(domain, key)]),
+      hass.config?.latitude,
+    ];
+    if (rows.some((row, i) => row !== this._rows?.[i])) {
+      this._rows = rows;
+      this._paint();
+    }
   }
 
   // Falls back to a prefixed `slug` when nothing resolves; every read here is
@@ -354,7 +386,7 @@ class NinaSkyMapCard extends HTMLElement {
   }
 
   // Sizing a canvas clears it, even to the size it has, so only a new size is
-  // set; the loop's next frame paints it.
+  // set; the paint `_applyFolds` queues fills it.
   _sizeCanvas() {
     const size = this._config.map_size;
     if (this._canvas.style.width === `${size}px`) return;
@@ -368,6 +400,7 @@ class NinaSkyMapCard extends HTMLElement {
   _applyFolds() {
     this._collapse.sync();
     this._collapse.hide(["map-wrap", "info-row", "status-bar"], !this._collapse.open("card"));
+    this._paint();
   }
 
   _updateInfoRow() {
@@ -450,17 +483,24 @@ class NinaSkyMapCard extends HTMLElement {
 
   _onCanvasHover(e) {}
 
-  _startAnimation() {
-    const loop = () => {
-      // Folded, the loop keeps running but paints nothing.
-      if (this._canvas && this._ctx && this._hass && this._collapse.open("card")) {
-        this._drawFrame();
+  // Paints on the next animation frame, once however often it is asked before
+  // then. A hidden page fires no frames, so neither paints nor pulses.
+  _paint() {
+    if (this._frame !== null) return;
+    this._frame = requestAnimationFrame(() => {
+      this._frame = null;
+      clearTimeout(this._pulse);
+      this._pulse = null;
+      if (!this._ctx || !this._hass || !this._collapse.open("card")) return;
+      const warning = this._drawFrame();
+      // A detached card stops pulsing, and a folded one returned above.
+      if (warning && this.isConnected && !REDUCED_MOTION?.matches) {
+        this._pulse = setTimeout(() => this._paint(), PULSE_MS);
       }
-      this._animFrame = requestAnimationFrame(loop);
-    };
-    loop();
+    });
   }
 
+  // Draws the map, and answers whether it carries the flip warning.
   _drawFrame() {
     const ctx  = this._ctx;
     const size = this._config.map_size;
@@ -525,8 +565,9 @@ class NinaSkyMapCard extends HTMLElement {
     const flip = this._flip();
     const flipping = this._flipping();
     const warnFlip = flipping !== null || flipSoon(flip);
+    const pulse = REDUCED_MOTION?.matches ? 0.9 : 0.5 + 0.4 * Math.sin(Date.now() / 400);
     const meridianColor = warnFlip
-      ? `rgba(244, 162, 97, ${0.5 + 0.4 * Math.sin(Date.now() / 400)})`
+      ? `rgba(244, 162, 97, ${pulse})`
       : "rgba(123,141,232,0.25)";
     ctx.beginPath();
     ctx.moveTo(cx, cy - R);
@@ -656,6 +697,7 @@ class NinaSkyMapCard extends HTMLElement {
       ctx.textAlign = "start";
       ctx.textBaseline = "alphabetic";
     }
+    return warnFlip;
   }
 
   _drawMilkyWay(ctx, cx, cy, R) {
