@@ -14,6 +14,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { THEME, applyTheme } from "./nina-theme.js";
 import {
   displayed, flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, guiderStatus,
@@ -146,43 +147,6 @@ function linkBanner(link, dome) {
       <div class="detail">No answer${time}; it may still be imaging.${shown} ${still}</div>
     </div>
   </div>`;
-}
-
-// Brings `root` in line with `html`, keeping every element whose tag, id and
-// fold are unchanged at its place; an empty root takes every node. A replaced
-// button under the pointer loses its hover and fades back in, which on a card
-// updated every few seconds is a flicker. An element that becomes another
-// control is replaced, never reused: a press or the focus held across an
-// update would otherwise land on Start where the viewer meant Stop.
-function patch(root, html) {
-  const next = document.createElement("template");
-  next.innerHTML = html;
-  morph(root, next.content);
-}
-
-function morph(node, next) {
-  const want = [...next.childNodes];
-  while (node.childNodes.length > want.length) node.lastChild.remove();
-  want.forEach((wanted, i) => {
-    const have = node.childNodes[i];
-    if (!have) {
-      node.appendChild(wanted);
-    } else if (have.nodeName !== wanted.nodeName
-      || (have.nodeType === Node.ELEMENT_NODE
-        && (have.id !== wanted.id || have.dataset.fold !== wanted.dataset.fold))) {
-      have.replaceWith(wanted);
-    } else if (have.nodeType !== Node.ELEMENT_NODE) {
-      if (have.nodeValue !== wanted.nodeValue) have.nodeValue = wanted.nodeValue;
-    } else {
-      for (const { name } of [...have.attributes]) {
-        if (!wanted.hasAttribute(name)) have.removeAttribute(name);
-      }
-      for (const { name, value } of wanted.attributes) {
-        if (have.getAttribute(name) !== value) have.setAttribute(name, value);
-      }
-      morph(have, wanted);
-    }
-  });
 }
 
 function statusDot(on) {

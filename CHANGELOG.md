@@ -15,6 +15,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The weather and frame statistics cards redraw only when something they
+  show changes** (#337). A state change elsewhere in Home Assistant leaves
+  them as they are, so the UNSAFE banner pulses without stuttering, a hovered
+  chip stays highlighted, text can be selected, and a wall tablet stops
+  repainting unchanged charts. A change they do show is applied in place, and
+  the frame statistics charts redraw when the card is resized.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however

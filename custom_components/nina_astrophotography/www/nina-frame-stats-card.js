@@ -15,6 +15,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { aduFullScale, quantityIn, safe, shown } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
@@ -205,6 +206,10 @@ const STYLE = `
   ${THEME}
   ${COLLAPSE_STYLE}
   :host {
+    /* A custom element is inline by default, and a ResizeObserver watching an
+       inline box does not report the card getting wider, which is what
+       redraws the charts. */
+    display: block;
     --card-bg: var(--ha-card-background, var(--card-background-color, #1c1c2e));
     --card-border: var(--divider-color, rgba(255,255,255,0.1));
     font-family: var(--primary-font-family, Roboto, sans-serif);
@@ -326,6 +331,20 @@ class NinaFrameStatsCard extends HTMLElement {
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
+    this._html = undefined;
+  }
+
+  // The card renders only when what it shows changes, so a resize would
+  // otherwise leave the charts at their old width.
+  connectedCallback() {
+    if (typeof ResizeObserver === "undefined" || this._observer) return;
+    this._observer = new ResizeObserver(() => this._draw());
+    this._observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this._observer?.disconnect();
+    this._observer = undefined;
   }
 
   set hass(hass) {
@@ -374,6 +393,9 @@ class NinaFrameStatsCard extends HTMLElement {
     const entity = this._hass?.states[this._eid("sensor", "last_image_hfr")];
     if (entity?.state === "unavailable") return;
     const lights = entity?.attributes.recent_lights ?? [];
+    const series = JSON.stringify(lights);
+    if (series === this._series) return;
+    this._series = series;
     this._lights = lights;
     this._hfr = lights.map((light) => light.hfr ?? null);
     this._stars = lights.map((light) => light.stars ?? null);
@@ -630,27 +652,40 @@ class NinaFrameStatsCard extends HTMLElement {
       </ha-card>
     `;
 
-    fold.keepFocus(() => { this.shadowRoot.innerHTML = html; });
-    // Every render replaces the chips, so each is bound afresh.
+    // The charts draw what the markup does not print: every light in the
+    // series and the colour each is drawn in, in the theme's colours, which a
+    // canvas cannot style, at the screen's pixel density.
+    const drawn = JSON.stringify([pinned, lightColours, theme.text, window.devicePixelRatio])
+      + this._series;
+    if (html === this._html && drawn === this._drawn) return;
+    this._html = html;
+    this._drawn = drawn;
+    this._lightColours = lightColours;
+    fold.keepFocus(() => patch(this.shadowRoot, html));
+    // `onclick`, not a listener: a chip the patch keeps would otherwise fire
+    // once for every render.
     filterEntries.forEach(([name], i) => {
       const chip = this.shadowRoot.getElementById(`filter-chip-${i}`);
       if (chip) chip.onclick = () => this._pick(name);
     });
 
-    // A folded chart has no canvas, which each draw skips.
-    if (hasData && fold.open("card")) {
-      requestAnimationFrame(() => {
-        this._drawSparkline("hfr-chart", this._hfr, theme.accent, true, lightColours,
-          () => 2, (mean) => HFR_MIN_SPAN * mean);
-        this._drawSparkline("stars-chart", this._stars, theme.accent2, false, lightColours,
-          () => 0,
-          (mean) => STARS_MIN_SPAN * mean);
-        // A camera not scaled to 16 bits moves by fractions of a count.
-        this._drawSparkline("adu-chart", this._adu, theme.warn, false, lightColours,
-          (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
-          () => this._aduFloor);
-      });
-    }
+    if (hasData && fold.open("card")) requestAnimationFrame(() => this._draw());
+  }
+
+  // A folded chart has no canvas, which each draw skips.
+  _draw() {
+    if (!this._hfr.some((v) => v !== null) || !this._collapse.open("card")) return;
+    const theme = palette(this);
+    const lightColours = this._lightColours;
+    this._drawSparkline("hfr-chart", this._hfr, theme.accent, true, lightColours,
+      () => 2, (mean) => HFR_MIN_SPAN * mean);
+    this._drawSparkline("stars-chart", this._stars, theme.accent2, false, lightColours,
+      () => 0,
+      (mean) => STARS_MIN_SPAN * mean);
+    // A camera not scaled to 16 bits moves by fractions of a count.
+    this._drawSparkline("adu-chart", this._adu, theme.warn, false, lightColours,
+      (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
+      () => this._aduFloor);
   }
 
   // The chart is scaled to the anchor's run and the rest of the night drawn

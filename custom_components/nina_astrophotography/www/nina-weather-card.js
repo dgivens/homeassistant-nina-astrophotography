@@ -33,6 +33,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
@@ -247,6 +248,7 @@ class NinaWeatherCard extends HTMLElement {
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
+    this._html = undefined;
   }
 
   set hass(hass) {
@@ -580,9 +582,15 @@ class NinaWeatherCard extends HTMLElement {
       </ha-card>
     `;
 
-    this._collapse.keepFocus(() => { this.shadowRoot.innerHTML = html; });
+    // The rose draws the direction and the speed unrounded, which the markup
+    // prints rounded, in the theme's colours, which a canvas cannot style.
+    const drawn = JSON.stringify([windDir, windMs, palette(this).text]);
+    if (html === this._html && drawn === this._drawn) return;
+    this._html = html;
+    this._drawn = drawn;
+    this._collapse.keepFocus(() => patch(this.shadowRoot, html));
 
-    if (wxConnected && windDir !== null && fold.open("card") && fold.open("wind")) {
+    if (wxConnected && fold.open("card") && fold.open("wind")) {
       requestAnimationFrame(() => this._drawWindRose(windDir, windMs));
     }
   }
@@ -594,7 +602,8 @@ class NinaWeatherCard extends HTMLElement {
       : speed > this._limits.windWarn ? "warn" : null;
   }
 
-  // `speed` in m/s, whatever unit the sensor is shown in.
+  // `speed` in m/s, whatever unit the sensor is shown in. No direction leaves
+  // the rose blank.
   _drawWindRose(dir, speed) {
     const canvas = this.shadowRoot.getElementById("wind-rose-canvas");
     if (!canvas) return;
@@ -602,6 +611,7 @@ class NinaWeatherCard extends HTMLElement {
     const theme = palette(this);
     const W = 64, H = 64, cx = 32, cy = 32, r = 26;
     ctx.clearRect(0, 0, W, H);
+    if (dir === null) return;
 
     // Background circle
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
