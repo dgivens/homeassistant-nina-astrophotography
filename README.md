@@ -306,6 +306,14 @@ lovelace:
       type: module
 ```
 
+That URL keeps working across upgrades. Where Home Assistant is opened over
+HTTPS, its service worker may still run the previous release's cards on the
+first load after an upgrade, and a refresh picks up the new ones. A URL carrying the integration's version,
+`/nina_astrophotography_static/<version>/nina-observatory-card.js`, is never
+stale, but stops loading at the next upgrade until you edit it; the log names
+each one that has. Resources the integration registers itself carry the
+version and move to the new one on their own.
+
 ## Blueprints
 
 The integration installs these blueprints itself, so they are already under

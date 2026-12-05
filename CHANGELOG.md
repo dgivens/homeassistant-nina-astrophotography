@@ -6,11 +6,44 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ## [Unreleased]
 
+### Added
+
+- **The card harness's scenarios take `reconfigure`**, later configs handed to
+  a card it has already rendered, as the card editor does. `ops.mjs` logs and
+  draws each, and `render.html` applies them too, so a config change can be
+  looked at in a browser (#330).
+
 ### Fixed
 
 - **The frame statistics card's exposure box shows a sub-second or
   fractional exposure as it was taken** (#333), to three significant figures:
   a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
+- **The autofocus card's "ago" text keeps time** (#331). The run's age in the
+  subtitle, and in a hung run's banner, is rewritten every 30 seconds while
+  the card is on screen, and at once when a dashboard shows it again, however
+  long the rig has reported nothing new.
+- **The cards run the installed release on the first load after an upgrade**
+  where Home Assistant is opened over HTTPS, whose service worker answers from
+  its own cache first whatever the cache headers say (#327). Each card and the
+  modules it imports are served under the integration's version,
+  `/nina_astrophotography_static/<version>/`, and the dashboard resources the
+  integration registered move to it on start. Resources managed in YAML at the
+  unversioned URL keep working, but can still run the previous release on the
+  first load after an upgrade; a refresh picks up the new one.
+- **The image panel, live stack and sky map cards apply an option changed
+  after they have rendered**, as the card editor's preview does on every edit
+  (#330). Turning the ADU range, the recent frames strip or start/stop on or
+  off shows or hides it at once. A new strip length redraws the strip, a new
+  JPEG quality or stretch fetches the frame or stack on screen again, and the
+  stretch the thumbnails too, and a stack picked on the live stack stays
+  picked. A new map size resizes the sky map's canvas rather than drawing the
+  new size onto the old one, a shorter trail drops its oldest positions, and
+  another rig's mount starts a fresh trail. Readings held through a lost link
+  stay held through any edit but a change of rig.
+- **The observatory card's filter and the weather card's station name print
+  exactly as the rig reports them** (#326). A filter named in the profile, or
+  a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
+  and markup in either shows as text rather than running in the dashboard.
 
 ## [2.11.0] - 2026-12-04
 
