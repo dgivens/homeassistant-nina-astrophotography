@@ -347,9 +347,9 @@ const RMS_TYPICAL_SCALE = 2;
  * arcseconds, and neither a grade nor `scale` applies.
  */
 export function rmsLimits(hass, id) {
-  const attributes = hass.states[id]?.attributes ?? {};
-  const judged = parseFloat(attributes.guider_pixel_scale) > 0;
-  const read = parseFloat(attributes.image_scale);
+  const rmsAttributes = hass.states[id]?.attributes ?? {};
+  const judged = parseFloat(rmsAttributes.guider_pixel_scale) > 0;
+  const read = parseFloat(rmsAttributes.image_scale);
   const scale = judged && read > 0 ? read : null;
   const assumed = scale ?? RMS_TYPICAL_SCALE;
   return {
