@@ -166,7 +166,7 @@ confirmation first. Guide RMS is graded against your imaging scale;
 [the reference](docs/reference.md#observatory-card) explains the limits.
 
 <p>
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card while imaging" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card mid-sequence: imaging NGC 281 at 122 frames, the camera cooling, the mount tracking, guiding active at 0.41 arcseconds RMS, and the last image's HFR, stars and mean ADU" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory-warning.png" alt="Observatory card with the Flat Panel chip red for a cover stuck part-way, and Open and Close Flat Cover both offered" width="380">
 </p>
 
@@ -202,7 +202,7 @@ warnings for dew, temperature, wind, humidity, cloud cover and seeing. Which
 readings appear depends on what N.I.N.A.'s weather source reports.
 
 <p>
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card with conditions safe" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card with conditions safe: temperature, humidity, dew point and pressure, the wind rose, and the sky conditions" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather-unsafe.png" alt="Weather card reporting unsafe conditions, with humidity and dew point outlined as warnings" width="380">
 </p>
 
