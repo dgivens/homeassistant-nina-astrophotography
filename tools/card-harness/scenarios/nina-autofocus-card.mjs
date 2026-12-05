@@ -114,14 +114,16 @@ const builtIn = (dump) => hyperbolic(dump, BUILT_IN_HYPERBOLA, {
 // the trend-line intersection beside the gaussian maximum; both minima, the
 // focus point and the gaussian's parameters are invented, the last in the form
 // N.I.N.A. writes and peaking at 0.43 on 2343. The trend lines' equations are
-// left out rather than invented too. The HFR readings are unknown, as the
-// integration publishes them for this method.
-const contrast = (dump) => {
+// left out rather than invented too. The HFR readings are unknown, and
+// `is_hfr` false, as the integration publishes them for any method but
+// STARHFR; `method` names which.
+const contrast = (dump, method = "CONTRASTDETECTION") => {
   const run = dump[UP].states[RUN].attributes;
   return rig(dump, UP)
     .override(RUN, dump[UP].states[RUN].state, {
       ...run,
-      method: "CONTRASTDETECTION",
+      method,
+      is_hfr: false,
       fitting: "GAUSSIAN",
       fitted_hfr: null,
       curve: run.curve.map((point) => ({
@@ -250,6 +252,12 @@ export const scenarios = {
 
   // A contrast-detection run, whose focus point is the gaussian maximum.
   contrast: { hass: (dump) => contrast(dump).build() },
+
+  // The same run under a method value neither the card nor N.I.N.A.
+  // knows. It must draw exactly as `contrast` does, but for
+  // the Method chip: the integration says the curve is not HFR, and the card
+  // keeps no list of methods of its own.
+  unknown_method: { hass: (dump) => contrast(dump, "MYSTERY").build() },
 
   // A hung run wrote no report, so the curve below the banner is an earlier
   // run's — which is the one thing the banner has to say.

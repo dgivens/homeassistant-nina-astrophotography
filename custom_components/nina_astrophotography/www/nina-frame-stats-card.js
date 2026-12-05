@@ -15,6 +15,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
@@ -205,6 +206,10 @@ const STYLE = `
   ${THEME}
   ${COLLAPSE_STYLE}
   :host {
+    /* A custom element is inline by default, and a ResizeObserver watching an
+       inline box does not report the card getting wider, which is what
+       redraws the charts. */
+    display: block;
     --card-bg: var(--ha-card-background, var(--card-background-color, #1c1c2e));
     --card-border: var(--divider-color, rgba(255,255,255,0.1));
     font-family: var(--primary-font-family, Roboto, sans-serif);
@@ -334,6 +339,33 @@ class NinaFrameStatsCard extends HTMLElement {
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
+    this._html = undefined;
+  }
+
+  // The card renders only when what it shows changes, so a resize would
+  // otherwise leave the charts at their old width. Only a new width draws,
+  // and on the next frame: a draw rounds each chart's height, which resizes
+  // the card again. The patch first puts each chart back to its markup's
+  // size, which its height is read from, as after a render; a chart drawn
+  // over its last drawing would scale that one's rounded height.
+  connectedCallback() {
+    if (typeof ResizeObserver === "undefined" || this._observer) return;
+    this._observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      if (width === this._width) return;
+      this._width = width;
+      requestAnimationFrame(() => {
+        if (!this._plot) return;
+        patch(this.shadowRoot, this._html);
+        this._draw();
+      });
+    });
+    this._observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this._observer?.disconnect();
+    this._observer = undefined;
   }
 
   set hass(hass) {
@@ -382,6 +414,10 @@ class NinaFrameStatsCard extends HTMLElement {
     const entity = this._hass?.states[this._eid("sensor", "last_image_hfr")];
     if (entity?.state === "unavailable") return;
     const lights = entity?.attributes.recent_lights ?? [];
+    if (lights === this._lights) return;
+    const series = JSON.stringify(lights);
+    if (series === this._series) return;
+    this._series = series;
     this._lights = lights;
     this._hfr = lights.map((light) => light.hfr ?? null);
     this._stars = lights.map((light) => light.stars ?? null);
@@ -638,27 +674,45 @@ class NinaFrameStatsCard extends HTMLElement {
       </ha-card>
     `;
 
-    fold.keepFocus(() => { this.shadowRoot.innerHTML = html; });
-    // Every render replaces the chips, so each is bound afresh.
+    // All the charts draw from: the series and its run, which the markup does
+    // not print, the colour of each light and the theme's, which a canvas
+    // cannot style, and the screen's pixel density.
+    const plot = hasData && fold.open("card") ? {
+      hfr: this._hfr, stars: this._stars, adu: this._adu, aduFloor: this._aduFloor,
+      anchor: this._anchor, run: this._run, boundaries: this._boundaries,
+      colours: lightColours, theme, dpr: window.devicePixelRatio || 1,
+    } : null;
+    const drawn = JSON.stringify(plot);
+    if (html === this._html && drawn === this._drawn) return;
+    this._html = html;
+    this._drawn = drawn;
+    this._plot = plot;
+    fold.keepFocus(() => patch(this.shadowRoot, html));
+    // `onclick`, not a listener: a chip the patch keeps would otherwise fire
+    // once for every render.
     filterEntries.forEach(([name], i) => {
       const chip = this.shadowRoot.getElementById(`filter-chip-${i}`);
       if (chip) chip.onclick = () => this._pick(name);
     });
 
-    // A folded chart has no canvas, which each draw skips.
-    if (hasData && fold.open("card")) {
-      requestAnimationFrame(() => {
-        this._drawSparkline("hfr-chart", this._hfr, theme.accent, true, lightColours,
-          () => 2, (mean) => HFR_MIN_SPAN * mean);
-        this._drawSparkline("stars-chart", this._stars, theme.accent2, false, lightColours,
-          () => 0,
-          (mean) => STARS_MIN_SPAN * mean);
-        // A camera not scaled to 16 bits moves by fractions of a count.
-        this._drawSparkline("adu-chart", this._adu, theme.warn, false, lightColours,
-          (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
-          () => this._aduFloor);
-      });
-    }
+    if (plot) requestAnimationFrame(() => this._draw());
+  }
+
+  // Every chart from `_plot` alone. A folded chart has no canvas, which its
+  // draw skips.
+  _draw() {
+    const plot = this._plot;
+    if (!plot) return;
+    const { theme } = plot;
+    this._drawSparkline(plot, "hfr-chart", plot.hfr, theme.accent, true,
+      () => 2, (mean) => HFR_MIN_SPAN * mean);
+    this._drawSparkline(plot, "stars-chart", plot.stars, theme.accent2, false,
+      () => 0,
+      (mean) => STARS_MIN_SPAN * mean);
+    // A camera not scaled to 16 bits moves by fractions of a count.
+    this._drawSparkline(plot, "adu-chart", plot.adu, theme.warn, false,
+      (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
+      () => plot.aduFloor);
   }
 
   // The chart is scaled to the anchor's run and the rest of the night drawn
@@ -671,26 +725,25 @@ class NinaFrameStatsCard extends HTMLElement {
   //
   // The high and low of the joined line are printed in the left margin and
   // the anchor's value in the right, to `digits(high, low)` places.
-  _drawSparkline(canvasId, data, fillColour, showAvgLine, colours, digits, minSpan) {
+  _drawSparkline(plot, canvasId, data, fillColour, showAvgLine, digits, minSpan) {
     const canvas = this.shadowRoot.getElementById(canvasId);
     if (!canvas) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const { dpr, theme, colours } = plot;
     const W = canvas.offsetWidth || 300;
     const H = canvas.offsetHeight || 64;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     const ctx = canvas.getContext("2d");
     ctx.scale(dpr, dpr);
-    const theme = palette(this);
 
     const valid = data.filter(v => v !== null && v !== undefined);
     if (valid.length < 2) return;
 
     const known = (indices) => indices.filter((i) => data[i] !== null && data[i] !== undefined);
     const all = data.map((_, i) => i);
-    const anchor = this._anchor;
-    const run = known(this._run).length >= 2 ? this._run : null;
+    const anchor = plot.anchor;
+    const run = known(plot.run).length >= 2 ? plot.run : null;
     const path = anchor < 0 ? [] : run ?? all;
     const inRun = new Set(path);
     // The joined line, which the numbers describe; the scale fits it only when
@@ -726,7 +779,7 @@ class NinaFrameStatsCard extends HTMLElement {
     ctx.strokeStyle = theme.ink(0.35);
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 3]);
-    for (const i of this._boundaries) {
+    for (const i of plot.boundaries) {
       const x = (xOf(i - 1) + xOf(i)) / 2;
       ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
     }

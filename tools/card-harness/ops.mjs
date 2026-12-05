@@ -93,6 +93,8 @@ if (scenario.storage) {
 }
 
 const instance = new Card();
+// Nothing here appends the element to a page; `attached` says it is on one.
+if (scenario.attached) instance.isConnected = true;
 instance.setConfig(scenario.config ?? {});
 instance._collapse?.preset(...(scenario.folded ?? []));
 const hass = scenario.hass(dump);
@@ -116,13 +118,8 @@ hass.connection = {
   },
 };
 instance.hass = hass;
-// Node fires no animation frames, so the one the render queued is run here;
-// a scenario's `draw` replaces it — see the README.
-if (scenario.draw) {
-  scenario.draw(instance);
-} else {
-  frame();
-}
+// Node fires no animation frames, so the one the render queued is run here.
+frame();
 
 // A load the card started — a signed path, then the image behind it — settles
 // on later ticks, and what it leaves on screen is part of the output.
@@ -153,11 +150,7 @@ for (const next of scenario.after?.(dump) ?? []) {
 for (const config of scenario.reconfigure ?? []) {
   log.push(`setConfig ${JSON.stringify(config)}`);
   instance.setConfig(config);
-  if (scenario.draw) {
-    scenario.draw(instance);
-  } else {
-    frame();
-  }
+  frame();
   for (let tick = 0; tick < 5; tick++) await new Promise((resolve) => setTimeout(resolve));
 }
 

@@ -314,11 +314,11 @@ class NinaAutofocusCard extends HTMLElement {
     const fits = this._list(run, "fits");
     const minima = this._list(run, "minima");
 
-    // A CONTRASTDETECTION run measures a contrast score, not star sizes, so
-    // the card must stop labelling the axis in pixels.
+    // The integration decides which methods measure HFR in pixels; any other
+    // is drawn as a score sought at its maximum. A sensor with no report
+    // carries no `is_hfr`, and no curve either.
     const method = this._attr(run, "method");
-    const isHfr = method === null || method === undefined
-      || String(method).toUpperCase() !== "CONTRASTDETECTION";
+    const isHfr = this._attr(run, "is_hfr") !== false;
 
     // `autofocus_fitted_hfr`/`autofocus_r2` ship disabled, so both are taken
     // from attributes. `minima` cannot stand in for the fitted HFR: a minimum
