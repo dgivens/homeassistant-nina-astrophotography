@@ -21,6 +21,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   `is_hfr` attribute, true for a `STARHFR` run; a method value neither
   knows is charted as a score sought at its maximum, never as HFR in pixels
   beside HFR readings left `unknown`.
+- **The cards' charts read a theme's text colour in any CSS colour syntax.**
+  A theme whose `--primary-text-color` is written as `color-mix()`,
+  `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
+  sparklines and wind rose in its own text colour, and a dark theme keeps the
+  cards' pale accents, rather than near-black ink on a dark card (#335).
+- **The frame statistics card's exposure box shows a sub-second or
+  fractional exposure as it was taken** (#333), to three significant figures:
+  a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however
