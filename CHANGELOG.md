@@ -23,7 +23,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   cover and Seeing icons draw as colour emoji on every device**, as do its dew
   alert's ⚠️ and the observatory card's Warm Camera 🌡️. Each carries the
   emoji variation selector its character needs; without it, a browser whose
-  text fonts lack 🌡, 🌫, 🌧 or 👁 shows an empty box (#PR).
+  text fonts lack 🌡, 🌫, 🌧 or 👁 shows an empty box (#377).
 - **The autofocus card takes whether a run measured HFR from the
   integration** rather than keeping its own list of methods, so the two cannot
   disagree (#334). `sensor.<instance>_focuser_last_autofocus` carries an
