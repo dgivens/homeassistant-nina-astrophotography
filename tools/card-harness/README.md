@@ -101,7 +101,7 @@ Write `scenarios/<card name>.mjs` exporting `scenarios`, keyed by name:
 {
   hass: (dump) => rig(dump, "site_configured").without("site_latitude").build(),
   config: { prefix: "n_i_n_a" },   // optional, straight to setConfig
-  draw: (card) => card._drawFrame(),  // optional, see below
+  attached: true,  // optional: the element is on a page, see below
   events: (dump) => [{ type: "nina_image_save", data: { … } }],  // optional
   after: (dump) => [rig(dump, "nina_unreachable").build()],  // optional
   reconfigure: [{ show_strip: false }],  // optional, later configs
@@ -160,9 +160,10 @@ the card loads. Each write is then logged as `stored <key>=<value>` or
 call throws.
 
 A card paints its canvas on an animation frame, which node never fires, so
-`ops.mjs` runs the ones the *first* render queued. `draw` replaces that for a
-card the queued frames do not cover, which today is only the sky map: it paints
-from a loop started in `connectedCallback`, and nothing here attaches the
-element. A hook also *suppresses* the queued frames, so a card that stops
-queueing one still draws under its hook and the diff says nothing — prefer no
-hook.
+`ops.mjs` runs the ones the *first* render queued, and `frame()` later ones.
+
+Nothing here appends the element to a page, so its `isConnected` is unset and
+a card that checks it starts no timer. `attached` sets it, for a card that
+paints only on an attached element: the sky map. Its flip warning queues the
+next pulse on a timer that does not fire before `ops.mjs` exits, so the pulse
+is logged as one paint and seen only in `render.html`.

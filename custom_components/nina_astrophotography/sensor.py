@@ -184,13 +184,15 @@ def _autofocus_run(data: NinaData) -> Mapping[str, Any]:
     its R² counts toward the verdict; a minimum's `used`, whether the focus
     point is built from it. A contrast run's gaussian is used but not judged.
     `fitted_hfr` is carried here because its sensor ships disabled, and a
-    card cannot derive it from `minima`.
+    card cannot derive it from `minima`. `is_hfr` says whether `curve` is HFR
+    in pixels, so a card need not keep its own list of methods.
     """
     report = data.autofocus_report
     if report is None:
         return {}
     return {
         "method": report.method,
+        "is_hfr": report.is_hfr,
         "fitting": report.fitting,
         "autofocuser": report.autofocuser,
         "star_detector": report.star_detector,

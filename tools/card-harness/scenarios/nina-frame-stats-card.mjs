@@ -405,4 +405,29 @@ export const scenarios = {
       "drawn again": frame,
     }),
   },
+
+  // L pinned, then an entity outside the rig changing, which hands every card
+  // a new `hass`: nothing the card reads moved, so the pin holds and nothing
+  // after `nothing drawn` is drawn. The added row stands for any other
+  // integration's entity.
+  pinned_through_unrelated_update: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    act: ({ dump, hand, frame }) => ({
+      "L pressed": press("L"),
+      drawn: frame,
+      "another integration's entity changes": () =>
+        hand(rig(dump, NIGHT).add("sensor.grid_power", 1234, { unit_of_measurement: "W" }).build()),
+      "nothing drawn": frame,
+    }),
+  },
+
+  // The night one light short, then its last light saved: the charts after
+  // `drawn again` match `session`'s.
+  new_light: {
+    hass: (dump) => asOf(dump, 54).build(),
+    act: ({ dump, hand, frame }) => ({
+      "light saved": () => hand(rig(dump, NIGHT).build()),
+      "drawn again": frame,
+    }),
+  },
 };

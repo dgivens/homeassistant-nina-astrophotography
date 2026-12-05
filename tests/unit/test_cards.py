@@ -154,7 +154,7 @@ NAMELESS = (
     re.compile(r"^  _(?:attr|list)\(id, \w+[^)]*\) \{$[\s\S]*?^  \}$", re.MULTILINE),
     # A local taking the whole map, which the forms above then read.
     re.compile(r"\b\w+Attributes = [^;]*?\.attributes\b"),
-    # The observatory's DOM patch, iterating an element's attributes.
+    # `nina-patch.js`, iterating a DOM element's attributes.
     re.compile(r"\b(?:have|wanted)\.attributes\b"),
 )
 ATTRIBUTE_ACCESS = re.compile(r"\w*[aA]ttributes\b|\._(?:attr|list)\(")

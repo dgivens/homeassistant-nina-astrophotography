@@ -676,10 +676,12 @@ Things to know when reading them:
   HFR improvement threshold. `autofocus_duration` counts
   from the start of the run, earlier attempts included, and
   `autofocus_starting_position` is where the focuser stood before the first.
-- On a `CONTRASTDETECTION` run the HFR sensors read `unknown`, because that
-  method measures contrast rather than star size. So does `autofocus_r2`: N.I.N.A.
-  applies no R² threshold to a contrast run, so a rejected one never reads
-  under the threshold. Positions and duration still work.
+- Under any method but `STARHFR`, such as `CONTRASTDETECTION`, the HFR
+  sensors read `unknown`, because the run measures something the integration
+  cannot read as HFR in pixels. On a contrast run, whose fitting is
+  `GAUSSIAN`, `autofocus_r2` reads `unknown` too: N.I.N.A. applies no R²
+  threshold to a `GAUSSIAN` fitting, so a rejected one never reads under the
+  threshold. Positions and duration still work.
 - **Hocus Focus's Aberration Inspector and saved-run replay** don't announce
   a start. The Inspector's report and its `AUTOFOCUS-FINISHED` count toward
   the previous run, so a successful inspection can clear that run's
@@ -720,6 +722,7 @@ points have stopped.
 | Attribute | Meaning |
 |---|---|
 | `method` | `STARHFR` or `CONTRASTDETECTION` |
+| `is_hfr` | `true` when the curve and the HFR sensors are HFR in pixels: a `STARHFR` run, or a report naming no method. Any other method reads `false`, its HFR sensors `unknown` |
 | `fitting` | the curve fitting the run used, such as `TRENDHYPERBOLIC` |
 | `autofocuser` | the autofocus routine that ran, such as `Hocus Focus` |
 | `star_detector` | the star detection that measured the HFRs |
@@ -753,7 +756,9 @@ curve:
 ```
 
 - `value` is HFR in pixels for a `STARHFR` run and a contrast score for
-  `CONTRASTDETECTION`. The `method` attribute says which.
+  `CONTRASTDETECTION`. The `is_hfr` attribute says whether it is HFR in
+  pixels; read it rather than a list of methods of your own. N.I.N.A.
+  focuses every method other than `STARHFR` at the curve's maximum.
 - `value` is `null` when that frame measured nothing, usually because the stars
   were too bloated at the end of the sweep. The row is kept so a chart can
   break its line there. Nulls at only one end suggest the sweep is too wide.

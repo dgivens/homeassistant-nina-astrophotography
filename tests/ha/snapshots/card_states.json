@@ -4401,6 +4401,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -7649,6 +7650,7 @@
      "fitted_hfr": 1.0417072119141864,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -19801,6 +19803,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -21659,6 +21662,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -23594,6 +23598,7 @@
      "fitted_hfr": 1.308648604969676,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -25180,6 +25185,7 @@
      "fitted_hfr": 0.8259080729284278,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 10,
      "method": "STARHFR",
      "minima": [

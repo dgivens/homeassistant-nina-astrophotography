@@ -1,13 +1,14 @@
 # Lovelace cards: neither suite renders one
 
-`www/` holds 8 Lovelace cards, plus five modules they import, which are not
+`www/` holds 8 Lovelace cards, plus six modules they import, which are not
 cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix and the
 visual editor's `getConfigForm()` schema), `nina-collapse.js` (the headings a
 viewer folds, remembered per browser), `nina-units.js` (readings in the
 unit HA shows them in, the meridian flip window, a sequence wait's countdown,
 a guider not guiding, the camera's ADU full scale, and `safe()` for any rig
-text bound for `innerHTML`) and `nina-theme.js` (the
-colours, on a dark theme or a light one). Every card resolves its entity ids
+text bound for `innerHTML`), `nina-theme.js` (the
+colours, on a dark theme or a light one) and `nina-patch.js` (a re-render
+applied in place). Every card resolves its entity ids
 from the registry by `translation_key` and keeps the configured instance
 prefix only as a per-entity fallback — but for `nina-site-camera-card`, which
 shows whatever camera or image entities its config names and reads nothing of
@@ -31,7 +32,7 @@ suite; say which of the two things below you actually ran.
   card refactor — it is what proves an entity-resolution conversion changed no
   drawing. It pins `Math.random` and `Date.now`, which the sky map uses to
   twinkle stars and pulse the meridian. A card pulled out of git imports the
-  five shared modules relatively, so copy every non-card `www/` file beside
+  six shared modules relatively, so copy every non-card `www/` file beside
   the copy or the run dies with `ERR_MODULE_NOT_FOUND`; `ops.mjs`
   finds the dump relative to its own path, so run the shipped one.
 - **`render.html`** — the cards side by side in a real browser, over
@@ -58,11 +59,11 @@ weather triple is self-consistent, so cooling the air towards its dew point
 without raising the humidity puts a state no station can report on screen, and
 the cell that should have flagged the night stays benign.
 
-`ops.mjs` fires the animation frames a render queued, so a card whose canvas its
-own frame reaches needs no `draw` hook — and is better without one, since a hook
-replaces those frames and would keep drawing if the card stopped queueing them.
-The sky map keeps its hook because it paints from a loop `connectedCallback`
-starts, and nothing there attaches the element.
+`ops.mjs` fires the animation frames a render queued, so a card's log holds only
+the paints its own frames reach. The sky map paints only on an element attached
+to a page, so its scenarios are `attached`; its flip warning's pulse waits on a
+timer `ops.mjs` exits before, so watch the pulse in `render.html`.
+`tests/unit/test_sky_map_paints.py` checks when the map repaints and pulses.
 
 Traps when changing a card:
 
@@ -136,11 +137,22 @@ Traps when changing a card:
 - **A folded card still shows what needs acting on**, and the observatory
   keeps Stop, Park and Close Dome wherever each applies: a folded card or
   Controls section must never hide the emergency stop.
-- **The observatory card patches its shadow root** rather than replacing it,
-  keeping every element whose tag, id and fold are unchanged, so the button
+- **A card that re-renders writes only when its markup changed**, and then
+  patches its shadow root with `nina-patch.js` rather than replacing it. Home
+  Assistant hands every card `hass` on any state change in the instance, so a
+  card that rewrote itself each time would restart its animations and drop the
+  hover several times a second on a busy one. Build the whole markup on every
+  `hass` — that is what keeps registry, unit, theme, lost-link and clock-time
+  changes on screen — and compare it with the last written. A canvas draws
+  what the markup does not print, so it is drawn from one plain key that joins
+  that comparison, and **a draw reads only what its key holds** — the frame
+  statistics card's `_plot`, the weather card's rose arguments. Key a canvas
+  on `palette(this)`, whose `text` follows the theme's actual text colour;
+  `applyTheme` reports only a flip between light and dark. The patch keeps every
+  element whose tag, id, fold and `data-focus` are unchanged, so the button
   under the pointer keeps its hover through an update; an element that becomes
   another control is replaced, so a press or the focus never carries from Stop
-  to Start. Bind its controls with
+  to Start. Bind controls with
   `onclick`: a listener added on every render fires once per render on a kept
   button. `ops.mjs`'s stub holds no node tree, only the markup as one text
   node, so there every render replaces it whole, and only `render.html`

@@ -349,6 +349,28 @@ async def test_the_last_autofocus_carries_what_measured_it(
     assert attributes["star_detector"] == "Hocus Focus"
 
 
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        (None, True),  # the captured STARHFR run
+        pytest.param("CONTRASTDETECTION", False, marks=pytest.mark.synthetic),
+    ],
+)
+async def test_the_last_autofocus_says_whether_its_curve_is_hfr(
+    hass: HomeAssistant, config_entry, rig, set_up_at, method, expected
+) -> None:
+    """A card charts the curve by this rather than by a list of methods."""
+    if method is not None:
+        rig.goto("imaging_guiding")
+        envelope = rig.states["imaging_guiding"]["/equipment/focuser/last-af"]
+        report = {**envelope["Response"], "Method": method}
+        rig.respond("/equipment/focuser/last-af", {**envelope, "Response": report})
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    attributes = state_of(hass, "sensor.n_i_n_a_focuser_last_autofocus").attributes
+
+    assert attributes["is_hfr"] is expected
+
+
 async def test_the_last_autofocus_publishes_the_curve_a_card_plots(
     hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:

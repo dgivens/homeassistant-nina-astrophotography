@@ -314,4 +314,26 @@ export const scenarios = {
 
   // `limits` folded to its header, which cues the worst of the readings.
   folded_card_cue: { hass: (dump) => rig(dump, UP).build(), config: TIGHT, folded: ["card"] },
+
+  // Home Assistant hands every card a new `hass` when any entity changes. One
+  // outside the rig changes nothing the card reads, so nothing after `nothing
+  // drawn` is drawn. The added row stands for any other integration's entity.
+  unrelated_update: {
+    hass: (dump) => rig(dump, UP).build(),
+    act: ({ dump, hand, frame }) => ({
+      "another integration's entity changes": () =>
+        hand(rig(dump, UP).add("sensor.grid_power", 1234, { unit_of_measurement: "W" }).build()),
+      "nothing drawn": frame,
+    }),
+  },
+
+  // The station's dawn reading after `station`'s: the wind has turned and
+  // risen, so the rose is drawn again after `drawn again`.
+  station_update: {
+    hass: (dump) => rig(dump, UP).build(),
+    act: ({ dump, hand, frame }) => ({
+      "the station reads again": () => hand(rig(dump, "dawn_flats").build()),
+      "drawn again": frame,
+    }),
+  },
 };

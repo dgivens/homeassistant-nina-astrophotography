@@ -373,7 +373,7 @@ class FocusPoint:
     """One position the autofocus sweep visited.
 
     `value` is HFR in pixels under STARHFR, a contrast score under
-    CONTRASTDETECTION; `AutoFocusReport.method` says which.
+    CONTRASTDETECTION; `AutoFocusReport.is_hfr` says which.
     """
 
     position: int
@@ -501,6 +501,11 @@ class AutoFocusReport:
     """Focuser temperature at the run."""
     method: str | None
     """`STARHFR` or `CONTRASTDETECTION`."""
+    is_hfr: bool
+    """The focus points are HFR in pixels. True for `STARHFR` and a report
+    naming no method; any other value, one not yet seen included, is not HFR,
+    and the HFR fields are None.
+    """
     fitting: str | None
     """Which curve was fitted: `TRENDPARABOLIC`, `HYPERBOLIC`, and so on."""
     autofocuser: str | None
@@ -516,15 +521,14 @@ class AutoFocusReport:
     hfr: float | None
     """The lowest HFR measured in the sweep, which compares run to run.
 
-    Quantized by the sweep's step. None under CONTRASTDETECTION.
+    Quantized by the sweep's step. None unless `is_hfr`.
     """
     fitted_hfr: float | None
     """`CalculatedFocusPoint.Value`, an artifact of the fit. `TRENDLINES` uses
     the trend-line intersection, far below any measured star; `PARABOLIC` and
     `HYPERBOLIC` the curve's minimum alone; `TRENDPARABOLIC` and
-    `TRENDHYPERBOLIC` the mean of the two. None under CONTRASTDETECTION,
-    whose focus point is a contrast score, or where the fit put it at or
-    below zero.
+    `TRENDHYPERBOLIC` the mean of the two. None unless `is_hfr`, or where
+    the fit put it at or below zero.
     """
     curve: tuple[FocusPoint, ...]
     """Every position the sweep visited, ascending, including those that
