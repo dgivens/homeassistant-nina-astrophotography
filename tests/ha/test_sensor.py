@@ -203,6 +203,16 @@ async def test_the_imaging_scale_uses_the_profile_before_the_first_light(
     assert attributes["image_scale"] == 0.776
 
 
+async def test_guide_rms_carries_the_guide_camera_scale_it_was_converted_by(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """Without it the RMS is not in arcseconds, and a card grades none of it."""
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["guider_pixel_scale"] == pytest.approx(1.65012)
+
+
 async def test_the_sequence_target_is_the_one_the_scheduler_announced(
     hass: HomeAssistant, loaded_entry
 ) -> None:

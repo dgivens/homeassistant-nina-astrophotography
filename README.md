@@ -249,13 +249,16 @@ the guider in N.I.N.A., and the card stops warning.
 
 Guide RMS is judged against your imaging scale, the arcseconds each pixel of
 the main camera covers, worked out from its pixel size, its binning and the
-telescope's focal length. The total RMS turns orange past half a pixel and red
-past a whole one, and the card prints it in pixels too. RA or Dec turns orange
-or red past 1/√2 of those, since one axis that bad on its own stretches stars.
-Below 1″ per pixel the atmosphere blurs stars more than guiding does, so the
-limits never drop under 0.5″ and 1″. With the camera disconnected, or no focal
-length in the profile, the card uses the limits of a 2″ per pixel rig. The
-bars fill up at the red limit for the total.
+telescope's focal length. The total RMS turns orange past half an
+imaging-camera pixel and red past a whole one, and the card prints it in
+imaging-camera pixels too, as "px imaging". That is not the guide-camera
+pixels PHD2 and N.I.N.A. show RMS in. RA or Dec turns orange or red past 1/√2
+of those, since one axis that bad on its own stretches stars. Below 1″ per
+pixel the atmosphere blurs stars more than guiding does, so the limits never
+drop under 0.5″ and 1″. With the camera disconnected, or no focal length in
+the profile, the card uses the limits of a 2″ per pixel rig. While the guider
+reports no pixel scale for its own camera, its RMS is not in arcseconds, and
+the card grades none of it. The bars fill up at the red limit for the total.
 
 Tap or click a card's header to collapse the card, or a section's heading,
 such as **ADU range** or **Wind**, to collapse that section. A collapsed

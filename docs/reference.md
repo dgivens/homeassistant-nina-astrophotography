@@ -891,12 +891,15 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   are not comparable across filters.
 - `sensor.<instance>_guider_rms_total` has `image_scale`, the main camera's
   arcseconds per pixel: 206.265 × pixel size (µm) × binning ÷ focal length
-  (mm). Divide the RMS by it for the RMS in pixels, which is what decides
-  whether stars stay round; about half a pixel is the usual limit. The focal
-  length is the newest light's, or the profile's before the session's first
-  light, and the binning is the camera's current one, since frames don't
-  carry theirs. It is `null` while the camera is disconnected or no focal
-  length is known.
+  (mm). Divide the RMS by it for the RMS in imaging-camera pixels, which is
+  what decides whether stars stay round; about half a pixel is the usual
+  limit. These are not the guide-camera pixels PHD2 and N.I.N.A. show RMS in.
+  The focal length is the newest light's, or the profile's before the
+  session's first light, and the binning is the camera's current one, since
+  frames don't carry theirs. It is `null` while the camera is disconnected or
+  no focal length is known. The sensor also has `guider_pixel_scale`, the
+  guide camera's arcseconds per pixel, which the guider converts RMS from
+  guide pixels with; while it is `null` the RMS is not in arcseconds.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`

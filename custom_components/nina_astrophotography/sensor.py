@@ -138,9 +138,8 @@ def _flip_bounds(data: NinaData) -> Mapping[str, Any]:
     }
 
 
-def _image_scale(data: NinaData) -> Mapping[str, Any]:
-    """`image_scale`, the imaging camera's arcseconds per pixel, which guide
-    RMS means something against.
+def _image_scale(data: NinaData) -> float | None:
+    """The imaging camera's arcseconds per pixel, rounded.
 
     The newest light's focal length is the one in force for it, and the
     profile's stands in before the session's first light. Frames carry no
@@ -157,11 +156,23 @@ def _image_scale(data: NinaData) -> Mapping[str, Any]:
         or camera.bin_x is None
         or focal_length is None
     ):
-        return {"image_scale": None}
+        return None
     scale = derive.image_scale_arcsec_per_px(
         camera.pixel_size, focal_length, binning=camera.bin_x
     )
-    return {"image_scale": None if scale is None else round(scale, 3)}
+    return None if scale is None else round(scale, 3)
+
+
+def _rms_scales(data: NinaData) -> Mapping[str, Any]:
+    """`image_scale`, which guide RMS means something against, and
+    `guider_pixel_scale`, the guide camera's arcseconds per pixel, which the
+    guider converts RMS from guide pixels with. Without the latter the RMS
+    figures are not arcseconds.
+    """
+    return {
+        "image_scale": _image_scale(data),
+        "guider_pixel_scale": read_field("guider", "pixel_scale")(data),
+    }
 
 
 def _dome_interlocks(data: NinaData) -> Mapping[str, Any]:
@@ -746,7 +757,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         kind="guider",
         # Arcseconds, like `last_image_rms`.
         value=read_field("guider", "rms_total"),
-        attributes=_image_scale,
+        attributes=_rms_scales,
     ),
     NinaSensorDescription(
         key="guider_rms_ra",

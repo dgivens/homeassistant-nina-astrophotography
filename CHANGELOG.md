@@ -11,10 +11,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The observatory card judges guide RMS against the imaging scale** (#340).
   The total RMS warns past half a pixel of the main camera and is in danger
   past a whole one, never under 0.5″ and 1″, where seeing dominates; RA and
-  Dec are judged against 1/√2 of those, and the total is printed in pixels
-  too. The imaging scale comes from the new `image_scale` attribute of the
-  guide RMS total sensor, in arcseconds per pixel. Without one, the card
-  judges as for a 2″ per pixel rig.
+  Dec are judged against 1/√2 of those, and the total is printed in
+  imaging-camera pixels too. The imaging scale comes from the new
+  `image_scale` attribute of the guide RMS total sensor, in arcseconds per
+  pixel. Without one, the card judges as for a 2″ per pixel rig. The sensor's
+  new `guider_pixel_scale` attribute is the guide camera's; while the guider
+  reports none, its RMS is not in arcseconds and the card grades none of it.
 - **The card harness's scenarios take `reconfigure`**, later configs handed to
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be

@@ -941,7 +941,7 @@ class NinaObservatoryCard extends HTMLElement {
               <div class="guider-meter">
                 <div style="font-size:0.72rem;color:var(--muted);">
                   Total RMS: <strong class="rms-total ${totalClass}">${guided ? `${rmsTotal.toFixed(2)}"` : "—"}</strong>${
-                    guided && rmsLimit.scale ? ` · ${(rmsTotal / rmsLimit.scale).toFixed(2)} px` : ""}
+                    guided && rmsLimit.scale ? ` · ${(rmsTotal / rmsLimit.scale).toFixed(2)} px imaging` : ""}
                 </div>
                 ${guided ? `
                   <div class="rms-bars">

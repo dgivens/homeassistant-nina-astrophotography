@@ -125,14 +125,20 @@ const guider = (dump, r, status, minutes, lit = true, running = "on") => {
 };
 
 // `site_configured` guiding at `ra` and `dec`, the total their quadrature sum,
-// on an imaging scale of `scale` ″/px, or none. The corpus guides at 0.41″
-// alone, on the reference rig's 1.551″/px.
-const guiding = (dump, ra, dec, scale) => {
+// on an imaging scale of `scale` ″/px, or none, and with the guider's own
+// scale unless `guideScale` is false. The corpus guides at 0.41″ alone, on the
+// reference rig's 1.551″/px.
+const guiding = (dump, ra, dec, scale, guideScale = true) => {
   const r = rig(dump, UP);
   const total = "sensor.n_i_n_a_guider_rms_total";
   const row = dump[UP].states[total];
+  const attributes = {
+    ...row.attributes,
+    image_scale: scale,
+    ...(guideScale ? {} : { guider_pixel_scale: null }),
+  };
   return r
-    .override(total, Math.hypot(ra, dec).toFixed(3), { ...row.attributes, image_scale: scale })
+    .override(total, Math.hypot(ra, dec).toFixed(3), attributes)
     .override("sensor.n_i_n_a_guider_rms_ra", ra)
     .override("sensor.n_i_n_a_guider_rms_declination", dec);
 };
@@ -519,6 +525,12 @@ export const scenarios = {
 
   // The same with no imaging scale, judged as on a 2″/px rig.
   guiding_poor_no_scale: { hass: (dump) => guiding(dump, 1.2, 0.6, null).build() },
+
+  // The same with the guider reporting no scale of its own, so its RMS is not
+  // in arcseconds: nothing is graded, and no imaging pixels are printed.
+  guiding_poor_no_guide_scale: {
+    hass: (dump) => guiding(dump, 1.2, 0.6, 1.551, false).build(),
+  },
 
   // Sections folded to their headings: Controls keeps Stop and Park.
   folded_sections: {
