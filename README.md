@@ -232,7 +232,7 @@ Press a filter to see its statistics.
 pointing, its recent positions, the meridian, and a countdown to the meridian
 flip.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/sky-map.png" alt="Sky map card" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/sky-map.png" alt="Sky map card warning that the meridian flip is 10 to 20 minutes away, with the telescope's position east of the meridian" width="400">
 
 ### Collapsing cards and sections
 
