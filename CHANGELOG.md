@@ -4,6 +4,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The autofocus card's "ago" text keeps time** (#331). The run's age in the
+  subtitle, and in a hung run's banner, is rewritten every 30 seconds while
+  the card is on screen, and at once when a dashboard shows it again, however
+  long the rig has reported nothing new.
+
 ## [2.11.0] - 2026-12-04
 
 ### Added

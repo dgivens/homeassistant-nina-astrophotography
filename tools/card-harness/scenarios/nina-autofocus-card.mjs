@@ -264,6 +264,22 @@ export const scenarios = {
       rig(dump, UP).override(VERDICT, "on", verdict(dump, { reason: "hung" })).build(),
   },
 
+  // `hung` shown again a day later, with nothing on the rig changed: the run's
+  // age in the subtitle and the banner moves on, and nothing else is redrawn.
+  // `ops.mjs` attaches no element and pins the clock, so the steps move the
+  // clock and attach it.
+  hung_a_day_later: {
+    hass: (dump) =>
+      rig(dump, UP).override(VERDICT, "on", verdict(dump, { reason: "hung" })).build(),
+    act: () => ({
+      "a day passes": () => {
+        const later = Date.now() + 86_400_000;
+        Date.now = () => later;
+      },
+      "shown again": (card) => card.connectedCallback(),
+    }),
+  },
+
   // The temperature box flagged, off the rig's own 0.2 °C of drift rather than
   // an invented reading: the threshold is what the scenario moves.
   drifted: {
