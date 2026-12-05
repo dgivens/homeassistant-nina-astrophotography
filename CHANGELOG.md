@@ -19,9 +19,25 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
+- **The card harness's scenarios take `attached`**, for a card that paints
+  only on an element attached to a page, as the sky map does (#338). The
+  `draw` hook, which no card needs, is gone: `ops.mjs` logs the paints a
+  card's own frames make.
 
 ### Fixed
 
+- **The autofocus card takes whether a run measured HFR from the
+  integration** rather than keeping its own list of methods, so the two cannot
+  disagree (#334). `sensor.<instance>_focuser_last_autofocus` carries an
+  `is_hfr` attribute, true for a `STARHFR` run; a method value the
+  integration does not recognise is charted as a score sought at its maximum,
+  never as HFR in pixels beside HFR readings left `unknown`.
+- **The sky map paints only when what it shows changes** (#338): when the
+  mount reports, the card is unfolded or its options change, rather than at the
+  display's frame rate for as long as it is on a dashboard. The meridian's
+  flip warning pulses at about ten frames a second while it shows, and not at
+  all on a folded, detached or hidden card. Where the viewer asks for reduced
+  motion it holds steady.
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
@@ -30,6 +46,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The frame statistics card's exposure box shows a sub-second or
   fractional exposure as it was taken** (#333), to three significant figures:
   a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
+- **The weather and frame statistics cards redraw only when something they
+  show changes** (#337). A state change elsewhere in Home Assistant leaves
+  them as they are, so the UNSAFE banner pulses without stuttering, a hovered
+  chip stays highlighted, text can be selected, and a wall tablet stops
+  repainting unchanged charts. A change they do show is applied in place, and
+  the frame statistics charts redraw when the card is resized.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however

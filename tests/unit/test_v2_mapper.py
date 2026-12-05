@@ -977,6 +977,34 @@ def test_only_a_star_hfr_run_reports_pixels(method: str) -> None:
 
 
 @pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        ("STARHFR", True),
+        ("starhfr", True),
+        (None, True),  # no `Method` key at all
+        ("", True),  # read as no method
+        ("CONTRASTDETECTION", False),
+        ("MYSTERY", False),
+    ],
+)
+def test_the_report_says_whether_its_curve_is_hfr(
+    method: str | None, expected: bool
+) -> None:
+    """Fabricates `Method`. A card reads this verdict rather than keeping its
+    own list of methods, so the two cannot disagree on a method neither knows.
+    """
+    wire = {
+        key: value
+        for key, value in load("imaging_guiding_last_af.json").items()
+        if key != "Method"
+    }
+    if method is not None:
+        wire["Method"] = method
+    assert _autofocus(wire).is_hfr is expected
+
+
+@pytest.mark.synthetic
 def test_a_focus_point_of_zero_is_no_measurement() -> None:
     """Fabricates `InitialFocusPoint`: N.I.N.A. leaves it at 0 where the
     pre-sweep measurement found no stars, which is its own `initialHFR != 0`
