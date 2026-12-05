@@ -35,6 +35,12 @@ const TREND = "warn";         // the trend lines, and where they cross
 const FINAL = "success";      // where the focuser was left
 const DANGER = "danger";
 
+// How often the run's age on screen is rewritten.
+const AGE_TICK_MS = 30_000;
+
+// The elements carrying the run's age, rewritten in place on each tick.
+const AGES = ["ago", "hung-ago"];
+
 function fixed(value, places) {
   return Number.isFinite(value) ? value.toFixed(places) : "—";
 }
@@ -238,16 +244,33 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   connectedCallback() {
-    // The card only re-renders when the run changes, so a resize would
-    // otherwise leave the canvas at its old width until the next autofocus.
+    // The card only re-renders when the run changes, so the run's age is kept
+    // current on a clock, and caught up at once on a card shown again.
+    this._ticker ??= setInterval(() => this._tick(), AGE_TICK_MS);
+    this._tick();
+    // Likewise a resize would otherwise leave the canvas at its old width
+    // until the next autofocus.
     if (typeof ResizeObserver === "undefined" || this._observer) return;
     this._observer = new ResizeObserver(() => this._draw());
     this._observer.observe(this);
   }
 
   disconnectedCallback() {
+    clearInterval(this._ticker);
+    this._ticker = undefined;
     this._observer?.disconnect();
     this._observer = undefined;
+  }
+
+  // Rewrites only the age's text: a re-render would replace the canvas and
+  // redraw the curve.
+  _tick() {
+    const when = this._run?.timestamp ? ago(this._run.timestamp) : null;
+    if (!when) return;
+    for (const id of AGES) {
+      const node = this.shadowRoot.getElementById(id);
+      if (node && node.textContent !== when) node.textContent = when;
+    }
   }
 
   set hass(hass) {
@@ -423,7 +446,7 @@ class NinaAutofocusCard extends HTMLElement {
   _subtitle(run) {
     const when = run.timestamp ? ago(run.timestamp) : null;
     return [
-      when,
+      when && `<span id="ago">${when}</span>`,
       shown(run.filter) === "—" ? null : `${safe(run.filter)} filter`,
       Number.isFinite(run.temperature) ? `${fixed(run.temperature, 1)} ${run.degrees}` : null,
     ].filter(Boolean).join(" · ") || "No run reported";
@@ -454,6 +477,7 @@ class NinaAutofocusCard extends HTMLElement {
     // A hung run wrote no report, so everything below the banner describes
     // whichever run last finished, not the failure.
     const hung = run.reason === "hung";
+    const when = ago(run.timestamp);
     const outside = run.reason === "out_of_range";
     const swept = run.curve.map((point) => point.position);
     const sweep = swept.length
@@ -468,7 +492,7 @@ class NinaAutofocusCard extends HTMLElement {
               : "The last autofocus was rejected"}</div>
             ${brief ? "" : `<div class="why">${hung
               ? `It never finished, so it wrote no report — the run charted below is the last one
-                 that did, from ${ago(run.timestamp) || "earlier"}, and not the one that failed.`
+                 that did, from ${when ? `<span id="hung-ago">${when}</span>` : "earlier"}, and not the one that failed.`
               : outside
               ? `Its fit chose ${shown(run.position)}, outside ${sweep}, so N.I.N.A. discarded it
                  and the focuser stayed where it was. Start the run nearer focus, or widen the

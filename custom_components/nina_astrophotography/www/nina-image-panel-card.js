@@ -381,7 +381,7 @@ class NinaImagePanelCard extends HTMLElement {
     // stretch its gridlines and labels until the next one.
     if (typeof ResizeObserver === "undefined" || this._observer) return;
     this._observer = new ResizeObserver(() => {
-      if (this._config?.show_histogram) this._drawAduRange();
+      this._drawAduRange();
     });
     this._observer.observe(this);
   }
@@ -393,6 +393,7 @@ class NinaImagePanelCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const previous = this._config;
     this._config = {
       refresh_on_save: config.refresh_on_save ?? true,
       show_strip: config.show_strip ?? true,
@@ -416,13 +417,34 @@ class NinaImagePanelCard extends HTMLElement {
     // be undone.
     const stored = this._config.show_strip ? storedChoice(this._lightsOnlyKey) : null;
     const lightsOnly = stored ?? this._config.lights_only;
-    if (this._rendered) {
-      this._applyFolds();
-      if (lightsOnly !== this._lightsOnly) this._setLightsOnly(lightsOnly);
-    } else {
+    const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
+    // The last live readings are this rig's, and outlast any other edit.
+    if (changed("prefix", "device_id")) this._view.reset();
+    if (!this._rendered) {
       this._lightsOnly = lightsOnly;
+      return;
     }
-    this._view.reset();
+
+    // The card editor configures the card it has already rendered. The strip
+    // and the ADU range redraw only when the frame list moves, so they are
+    // made to. Another rig's newest loads by itself, in the kind it shows.
+    this._applyFolds();
+    this._stripKey = null;
+    if (changed("stretch")) this._tiles = new Map();
+    const entity = this._imageEntity;
+    const sameRig = this._entityId() === entity;
+    if (lightsOnly !== this._lightsOnly) this._setLightsOnly(lightsOnly, sameRig);
+    if (this._live) this.hass = this._live;
+    if (sameRig && changed("quality", "stretch")) this._refetch();
+  }
+
+  // The frame on screen, or the one loading, fetched again at a new quality or
+  // stretch. A load still waiting, or one a fold cut off, reads the config
+  // when it runs, so it needs nothing.
+  _refetch() {
+    if (this._queued || this._missed) return;
+    const again = this._loading ?? (this._shown && { frame: this._shown, picked: true });
+    if (again) this._load(again.frame, again.picked);
   }
 
   set hass(hass) {
@@ -445,7 +467,7 @@ class NinaImagePanelCard extends HTMLElement {
     this._unreachable = link.lost && !link.stale;
     this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
     this._update();
-    if (rethemed && this._config.show_histogram) this._drawAduRange();
+    if (rethemed) this._drawAduRange();
   }
 
   _update() {
@@ -485,16 +507,23 @@ class NinaImagePanelCard extends HTMLElement {
     const stripKey = JSON.stringify(this._recentFrames());
     if (stripKey !== this._stripKey) {
       this._stripKey = stripKey;
-      if (this._config.show_strip && this._collapse.open("strip")) this._loadStrip();
-      if (this._config.show_histogram) this._drawAduRange();
+      if (this._collapse.open("strip")) this._loadStrip();
+      this._drawAduRange();
     }
   }
 
-  // The markup is built once, so a fold is applied to it rather than rendered.
+  // The markup is built once, so a fold is applied to it rather than rendered,
+  // and so is an option turning a section off.
   _applyFolds() {
     const fold = this._collapse;
+    const { show_histogram, show_strip } = this._config;
+    const sections = {
+      "img-wrap": true, "adu-wrap": show_histogram, "stats-row": true, "strip-wrap": show_strip,
+    };
     fold.sync();
-    fold.hide(["img-wrap", "adu-wrap", "stats-row", "strip-wrap"], !fold.open("card"));
+    for (const [id, shown] of Object.entries(sections)) {
+      fold.hide([id], !shown || !fold.open("card"));
+    }
     fold.hide(["adu-range", "adu-bar"], !fold.open("adu"));
     fold.hide(["strip"], !fold.open("strip"));
   }
@@ -508,7 +537,7 @@ class NinaImagePanelCard extends HTMLElement {
       this._missed = null;
       this._updateImages();
       if (missed && !this._loading) this._load(missed.frame, missed.picked);
-      if (this._config.show_histogram) this._drawAduRange();
+      this._drawAduRange();
     } else if (section === "adu") {
       this._drawAduRange();
     } else if (section === "strip") {
@@ -618,7 +647,6 @@ class NinaImagePanelCard extends HTMLElement {
   }
 
   _buildDOM() {
-    const cfg = this._config;
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
@@ -652,17 +680,15 @@ class NinaImagePanelCard extends HTMLElement {
           </div>
         </div>
 
-        ${cfg.show_histogram ? `
-          <div class="adu-wrap" id="adu-wrap">
-            <div class="adu-label"${this._collapse.attrs("adu")}>
-              <span>ADU range${CHEVRON}</span>
-              <span id="adu-range">—</span>
-            </div>
-            <div class="adu-bar" id="adu-bar">
-              <canvas class="adu-canvas" id="adu-canvas"></canvas>
-            </div>
+        <div class="adu-wrap" id="adu-wrap">
+          <div class="adu-label"${this._collapse.attrs("adu")}>
+            <span>ADU range${CHEVRON}</span>
+            <span id="adu-range">—</span>
           </div>
-        ` : ""}
+          <div class="adu-bar" id="adu-bar">
+            <canvas class="adu-canvas" id="adu-canvas"></canvas>
+          </div>
+        </div>
 
         <div class="stats-row" id="stats-row">
           <div class="stat-cell"><div class="lbl">HFR</div><div class="val" id="st-hfr">—</div></div>
@@ -671,16 +697,14 @@ class NinaImagePanelCard extends HTMLElement {
           <div class="stat-cell"><div class="lbl">Exposure</div><div class="val" id="st-exp">—</div></div>
         </div>
 
-        ${cfg.show_strip ? `
-          <div class="strip-wrap" id="strip-wrap">
-            <div class="strip-head">
-              ${this._collapse.heading("strip", "strip-label", "Recent frames")}
-              <button type="button" class="lights-only" id="lights-only"
-                aria-pressed="${this._lightsOnly}">Lights only</button>
-            </div>
-            <div class="strip" id="strip"></div>
+        <div class="strip-wrap" id="strip-wrap">
+          <div class="strip-head">
+            ${this._collapse.heading("strip", "strip-label", "Recent frames")}
+            <button type="button" class="lights-only" id="lights-only"
+              aria-pressed="${this._lightsOnly}">Lights only</button>
           </div>
-        ` : ""}
+          <div class="strip" id="strip"></div>
+        </div>
 
         <div class="modal-bg" id="modal">
           <button class="modal-close" id="modal-close">✕</button>
@@ -699,7 +723,7 @@ class NinaImagePanelCard extends HTMLElement {
       if (e.target !== this.shadowRoot.getElementById("modal-img")) this._closeModal();
     });
     this.shadowRoot.getElementById("modal-close").addEventListener("click", () => this._closeModal());
-    this.shadowRoot.getElementById("lights-only")?.addEventListener("click", () => {
+    this.shadowRoot.getElementById("lights-only").addEventListener("click", () => {
       const on = !this._lightsOnly;
       storeChoice(this._lightsOnlyKey, on, this._config.lights_only);
       this._setLightsOnly(on);
@@ -707,11 +731,12 @@ class NinaImagePanelCard extends HTMLElement {
     this._updateNoImage();
   }
 
-  _setLightsOnly(on) {
+  // `show` false leaves the frame to whatever loads next.
+  _setLightsOnly(on, show = true) {
     this._lightsOnly = on;
     this.shadowRoot?.getElementById("lights-only")?.setAttribute("aria-pressed", String(on));
     this._updateNoImage();
-    if (!this._hass) return;
+    if (!this._hass || !show) return;
     this._showKind();
     this._stripKey = null;
     this._update();
@@ -829,7 +854,7 @@ class NinaImagePanelCard extends HTMLElement {
         noImg && (noImg.style.display = "flex");
       }
     }
-    if (this._config.show_histogram) this._drawAduRange();
+    this._drawAduRange();
     this._updateStripActive();
     this._updateOverlay();
     this._updateStatsRow();
@@ -840,7 +865,7 @@ class NinaImagePanelCard extends HTMLElement {
   // older tile only moves along.
   _loadStrip() {
     const strip = this.shadowRoot?.getElementById("strip");
-    if (!strip) return;
+    if (!strip || !this._config.show_strip) return;
 
     const frames = this._recentFrames().slice(0, this._config.strip_count);
     // An emptied list keeps its tiles, so the same frames returning cost no
@@ -926,7 +951,8 @@ class NinaImagePanelCard extends HTMLElement {
   _drawAduRange() {
     const canvas = this.shadowRoot?.getElementById("adu-canvas");
     // A hidden canvas measures nothing to draw into; unfolding redraws it.
-    if (!canvas || !this._collapse.open("card") || !this._collapse.open("adu")) return;
+    if (!canvas || !this._config.show_histogram) return;
+    if (!this._collapse.open("card") || !this._collapse.open("adu")) return;
 
     // All of it from the frame on screen, out of `recent_frames`. The mean-ADU
     // sensor is no fallback: it holds the newest light's, and the frame on

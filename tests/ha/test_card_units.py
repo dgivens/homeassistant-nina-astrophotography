@@ -554,3 +554,16 @@ def test_only_a_light_begun_after_guiding_stopped_is_unguided(
 )
 def test_the_guiding_heading_names_the_guider_status(status: str, shown: str) -> None:
     assert _run([["guiderStatus", status]]) == [shown]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("<b>Ha</b> & OIII", "&lt;b&gt;Ha&lt;/b&gt; &amp; OIII"),
+        ('Ha "7nm"', "Ha &quot;7nm&quot;"),
+        ("&lt;", "&amp;lt;"),
+        (12.5, "12.5"),
+    ],
+)
+def test_rig_text_is_escaped_for_markup(text: str | float, shown: str) -> None:
+    assert _run([["safe", text]]) == [shown]
