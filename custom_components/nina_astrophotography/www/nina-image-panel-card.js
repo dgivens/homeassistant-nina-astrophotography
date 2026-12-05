@@ -24,6 +24,11 @@
  * whichever it is. Only the header's light count, integration time and
  * exposing state are the session's.
  *
+ * A light's HFR is coloured, in the overlay and the stats row alike, against
+ * the lights before it in its run (`hfrGrade` in `nina-units.js`), never
+ * against a number of pixels: green on par with them, amber more than 15%
+ * softer, and uncoloured until three such lights are held.
+ *
  * "Lights only" limits the main image and the strip to lights, so a flat run
  * leaves the last sub on screen. `lights_only` sets it, and a browser that
  * presses the button away from that remembers its own choice per rig.
@@ -56,7 +61,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
-import { aduFullScale, clock, quantityIn, safe, shown } from "./nina-units.js";
+import { aduFullScale, clock, hfrGrade, quantityIn, safe, shown } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
@@ -216,6 +221,7 @@ const STYLE = `
     font-size: 0.65rem; font-weight: 600;
   }
   .stat-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); }
+  .stat-pill.good .dot { background: var(--success); }
   .stat-pill.warn .dot { background: var(--warn); }
 
   .exposing-bar {
@@ -1043,8 +1049,9 @@ class NinaImagePanelCard extends HTMLElement {
       pills.push(`<span class="stat-pill"><span class="dot"></span>${safe(frame.filter)}</span>`);
     }
     if (hfr > 0) {
-      const cls = hfr > 3 ? "warn" : "";
-      pills.push(`<span class="stat-pill ${cls}"><span class="dot"></span>HFR ${hfr.toFixed(2)} px</span>`);
+      const judged = this._hfrGrade(frame);
+      const title = this._hfrTitle(frame, judged);
+      pills.push(`<span class="stat-pill ${judged?.grade ?? ""}"${title ? ` title="${safe(title)}"` : ""}><span class="dot"></span>HFR ${hfr.toFixed(2)} px</span>`);
     }
     if (stars > 0) {
       pills.push(`<span class="stat-pill"><span class="dot"></span>${stars} ★</span>`);
@@ -1080,8 +1087,30 @@ class NinaImagePanelCard extends HTMLElement {
 
     const hfrEl = this.shadowRoot?.getElementById("st-hfr");
     if (hfrEl) {
-      hfrEl.className = `val ${hfr === null || hfr <= 0 ? "" : hfr < 2 ? "good" : hfr > 3.5 ? "warn" : ""}`;
+      const judged = this._hfrGrade(frame);
+      hfrEl.className = `val ${judged?.grade ?? ""}`;
+      hfrEl.title = this._hfrTitle(frame, judged);
     }
+  }
+
+  // The frame's HFR against the lights before it in its run, from every light
+  // the card holds: the session's, and the history's, which outlasts a
+  // session.
+  _hfrGrade(frame) {
+    const session = this._attr(this._eid("sensor", "last_image_hfr"), "recent_lights", []);
+    const history = this._allFrames().filter((f) => f.image_type === "LIGHT");
+    return hfrGrade(frame, [...session, ...history]);
+  }
+
+  // What a graded HFR was held against, as its tooltip: "+18% on the median of
+  // the last 10 H lights (1.44 px)". Empty for none.
+  _hfrTitle(frame, judged) {
+    if (!judged) return "";
+    const change = Math.round((frame.hfr / judged.baseline - 1) * 100);
+    const lights = [frame.filter, "lights"].filter(Boolean).join(" ");
+    const sign = change > 0 ? "+" : change < 0 ? "−" : "±";
+    return `${sign}${Math.abs(change)}% on the median of the last `
+      + `${judged.count} ${lights} (${judged.baseline.toFixed(2)} px)`;
   }
 
   // The running exposure's seconds left, which the header counts down, and how

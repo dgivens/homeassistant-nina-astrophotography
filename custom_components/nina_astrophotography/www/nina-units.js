@@ -1,8 +1,8 @@
 /**
  * Readings in the unit Home Assistant shows them in, the meridian flip window
  * read from them and the flip under way, a sequence wait, a guider not
- * guiding, the camera's ADU full scale, and text off the rig made safe to
- * print.
+ * guiding, the camera's ADU full scale, a light's sharpness against its run,
+ * and text off the rig made safe to print.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  *
@@ -349,6 +349,60 @@ export function aduFullScale(maxima) {
   const known = maxima.filter((v) => Number.isFinite(v) && v > 0);
   const depth = known.length ? Math.ceil(Math.log2(Math.max(...known) + 1)) : 16;
   return 2 ** (ADC_BITS.find((bits) => depth <= bits) ?? 16) - 1;
+}
+
+// The lights an HFR is held against, and the fewest that make a baseline.
+const HFR_BASELINE = 10;
+const HFR_BASELINE_MIN = 3;
+// A light's HFR over its baseline: at most this is sharp, above that soft.
+// HFR scatters 3–8% from one light to the next with seeing and guiding.
+const HFR_SHARP = 1.05;
+const HFR_SOFT = 1.15;
+
+/**
+ * How sharp a light is against the lights taken before it in its run, or
+ * `null` where there is nothing to hold it against: `grade` is `good`, `warn`
+ * or empty, `baseline` the median HFR it was held against and `count` how
+ * many lights that median is of.
+ *
+ * Never against a fixed number of pixels: HFR in pixels follows the image
+ * scale and binning as much as focus and seeing, so a sharp light on a long
+ * focal length measures more than a soft one on a short refractor. The run is
+ * as the frame statistics card reads one: the lights since the last change of
+ * target that share the light's filter and exposure. Filters focus and see
+ * differently, and a target's altitude sets its seeing. Gain and offset do
+ * not move HFR. The median of up to ten, so one light a cloud or a gust
+ * spoilt does not move it. Binning is not reported, so a change of it within
+ * a run reads as a change of focus.
+ *
+ * `lights` in any order, duplicates allowed, each with the `date`, `target`,
+ * `filter`, `exposure` and `hfr` of `recent_lights` or `recent_frames`;
+ * `light` is found among them by its `date`, and need not be one.
+ */
+export function hfrGrade(light, lights) {
+  const hfr = light?.hfr;
+  if (!(Number.isFinite(hfr) && hfr > 0)) return null;
+  const byDate = new Map(lights.map((l) => [l.date, l]));
+  byDate.set(light.date, light);
+  const ordered = [...byDate.values()].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const at = ordered.indexOf(light);
+  let start = at;
+  while (start > 0 && ordered[start - 1].target === light.target) start--;
+  const before = ordered.slice(start, at)
+    .filter((l) => l.filter === light.filter && l.exposure === light.exposure
+      && Number.isFinite(l.hfr) && l.hfr > 0)
+    .slice(-HFR_BASELINE)
+    .map((l) => l.hfr)
+    .sort((a, b) => a - b);
+  if (before.length < HFR_BASELINE_MIN) return null;
+  const mid = before.length >> 1;
+  const baseline = before.length % 2 ? before[mid] : (before[mid - 1] + before[mid]) / 2;
+  const ratio = hfr / baseline;
+  return {
+    grade: ratio <= HFR_SHARP ? "good" : ratio > HFR_SOFT ? "warn" : "",
+    baseline,
+    count: before.length,
+  };
 }
 
 /**

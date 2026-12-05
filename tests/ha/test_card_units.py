@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import statistics
 
 from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS, UNIT_CONVERTERS
 from homeassistant.const import UnitOfTemperature
@@ -567,3 +568,146 @@ def test_the_guiding_heading_names_the_guider_status(status: str, shown: str) ->
 )
 def test_rig_text_is_escaped_for_markup(text: str | float, shown: str) -> None:
     assert _run([["safe", text]]) == [shown]
+
+
+FRAMES = "sensor.n_i_n_a_last_image_mean_adu"
+# `site_configured`'s history, oldest first: three B lights of one target and
+# three S lights of NGC 281, then fourteen H lights of it.
+HISTORY: list[dict[str, object]] = sorted(
+    (
+        frame
+        for frame in CARD_STATES["site_configured"]["states"][FRAMES]["attributes"][
+            "recent_frames"
+        ]
+        if frame["image_type"] == "LIGHT"
+    ),
+    key=lambda frame: frame["date"],
+)
+
+
+def _graded(light: dict[str, object], lights: list[dict[str, object]]) -> dict | None:
+    [graded] = _run([["hfrGrade", light, lights]])
+    assert graded is None or isinstance(graded, dict)
+    return graded
+
+
+def _grade(light: dict[str, object], lights: list[dict[str, object]]) -> str | None:
+    graded = _graded(light, lights)
+    return None if graded is None else graded["grade"]
+
+
+def _hfr(light: dict[str, object], factor: float) -> dict[str, object]:
+    hfr = light["hfr"]
+    assert isinstance(hfr, float)
+    return {**light, "hfr": hfr * factor}
+
+
+@pytest.mark.parametrize(
+    ("factor", "grade"), [(1.0, "good"), (1.05, "good"), (1.1, ""), (1.25, "warn")]
+)
+def test_a_light_is_graded_against_the_lights_before_it_in_its_run(
+    factor: float, grade: str
+) -> None:
+    newest = _hfr(HISTORY[-1], factor)
+    assert _grade(newest, [*HISTORY[:-1], newest]) == grade
+
+
+def test_the_baseline_is_the_median_of_the_ten_lights_before() -> None:
+    graded = _graded(HISTORY[-1], HISTORY)
+    before = [light["hfr"] for light in HISTORY[-11:-1]]
+    assert graded == {
+        "grade": "good",
+        "baseline": pytest.approx(statistics.median(before)),  # type: ignore[arg-type]
+        "count": 10,
+    }
+
+
+def test_a_light_that_has_left_the_list_is_still_graded() -> None:
+    assert _grade(HISTORY[-1], HISTORY[:-1]) == "good"
+
+
+@pytest.mark.parametrize("scale", [0.4, 3.0])
+@pytest.mark.parametrize("factor", [1.0, 1.1, 1.25])
+def test_a_grade_does_not_depend_on_the_image_scale(
+    scale: float, factor: float
+) -> None:
+    scaled = [_hfr(light, scale) for light in HISTORY]
+    assert _grade(_hfr(scaled[-1], factor), scaled[:-1]) == _grade(
+        _hfr(HISTORY[-1], factor), HISTORY[:-1]
+    )
+
+
+def test_a_light_with_two_before_it_in_its_run_is_not_graded() -> None:
+    third = [light for light in HISTORY if light["filter"] == "H"][2]
+    assert _grade(third, HISTORY) is None
+
+
+def _light(
+    minute: int,
+    hfr: float | None = 1.44,
+    *,
+    target: str = "NGC 281",
+    filter_name: str = "H",
+    exposure: float = 600.0,
+) -> dict[str, object]:
+    return {
+        "date": f"2026-09-05T01:{minute:02d}:00-05:00",
+        "target": target,
+        "filter": filter_name,
+        "exposure": exposure,
+        "hfr": hfr,
+    }
+
+
+def _run_of(*runs: tuple[int, dict[str, object]]) -> list[dict[str, object]]:
+    """Lights a minute apart: `count` of each `_light` variation in turn."""
+    lights: list[dict[str, object]] = []
+    for count, variation in runs:
+        for _ in range(count):
+            lights.append(_light(len(lights), **variation))  # type: ignore[arg-type]
+    return lights
+
+
+SOFT = 1.8
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("before", "grade"),
+    [
+        (_run_of((2, {}), (5, {"filter_name": "S"})), None),
+        (_run_of((2, {}), (5, {"exposure": 300.0})), None),
+        (_run_of((5, {}), (2, {"target": "M 31"}), (2, {})), None),
+        (_run_of((4, {}), (1, {"hfr": 3.0})), "warn"),
+        (_run_of((10, {"hfr": 1.0}), (10, {"hfr": 1.7})), ""),
+    ],
+    ids=[
+        "other filters do not count",
+        "other exposures do not count",
+        "a target returned to starts its run again",
+        "one spoilt light does not move the median",
+        "only the newest ten count",
+    ],
+)
+def test_a_run_is_the_lights_since_the_target_changed_of_one_filter_and_exposure(
+    before: list[dict[str, object]], grade: str | None
+) -> None:
+    light = _light(59, SOFT)
+    assert _grade(light, [*before, light]) == grade
+
+
+@pytest.mark.synthetic
+def test_lights_after_a_light_do_not_grade_it() -> None:
+    light = _light(0, SOFT)
+    assert _grade(light, [light, *(_light(minute) for minute in range(1, 11))]) is None
+
+
+def test_a_frame_with_no_hfr_is_not_graded() -> None:
+    flat = next(
+        frame
+        for frame in CARD_STATES["dawn_flats"]["states"][FRAMES]["attributes"][
+            "recent_frames"
+        ]
+        if frame["image_type"] == "FLAT"
+    )
+    assert _grade(flat, HISTORY) is None

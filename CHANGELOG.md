@@ -45,6 +45,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   new size onto the old one, a shorter trail drops its oldest positions, and
   another rig's mount starts a fresh trail. Readings held through a lost link
   stay held through any edit but a change of rig.
+- **The image panel colours a light's HFR against the lights before it, and
+  the same way in the overlay and the stats row** (#339). Neither uses a fixed
+  number of pixels, which read every sharp light amber on a long focal length
+  and a soft one green on a short refractor. A light is green up to 5% above the
+  median HFR of up to ten lights before it of the same target, filter and
+  exposure, amber more than 15% above it, and uncoloured between those or
+  until three such lights have been taken. Hovering the HFR says what it was
+  held against.
 - **The observatory card's filter and the weather card's station name print
   exactly as the rig reports them** (#326). A filter named in the profile, or
   a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
