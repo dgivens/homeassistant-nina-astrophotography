@@ -15,12 +15,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
-- **The autofocus card and the integration agree on which runs measured HFR**
-  (#334). `sensor.<instance>_focuser_last_autofocus` carries an `is_hfr`
-  attribute, true only for a `STARHFR` run, and the card reads it: a run under
-  any other method, a plugin's or one not yet seen, is never charted as HFR in
-  pixels with its lowest point marked best, beside HFR readings the
-  integration has left `unknown`.
+- **The autofocus card takes whether a run measured HFR from the
+  integration** rather than keeping its own list of methods, so the two cannot
+  disagree (#334). `sensor.<instance>_focuser_last_autofocus` carries an
+  `is_hfr` attribute, true for a `STARHFR` run; a method value neither
+  knows is charted as a score sought at its maximum, never as HFR in pixels
+  beside HFR readings left `unknown`.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however
