@@ -252,10 +252,8 @@ export function linkScenarios() {
  * - `flip_waiting` — the slew four and a half minutes off.
  * - `flip_slewing` — the wait over and tracking back on, the countdown at the
  *   profile's ten-minute window, where the slew starts.
- *
- * `draw` is the card's hook, if it has one.
  */
-export function flipScenarios(draw) {
+export function flipScenarios() {
   const FLIPPING = "binary_sensor.n_i_n_a_mount_meridian_flip";
   const flipping = (dump, slewsInMinutes) => {
     const slewsAt = new Date(Date.now() + slewsInMinutes * 60_000).toISOString();
@@ -267,7 +265,6 @@ export function flipScenarios(draw) {
       .override("switch.n_i_n_a_guider", "off")
       .override("sensor.n_i_n_a_guider_status", "Stopped");
   };
-  const hook = draw ? { draw } : {};
   return {
     flip_waiting: {
       hass: (dump) =>
@@ -275,12 +272,10 @@ export function flipScenarios(draw) {
           .override("select.n_i_n_a_mount_tracking_rate", "Stopped")
           .override("sensor.n_i_n_a_mount_time_to_meridian_flip", "unknown")
           .build(),
-      ...hook,
     },
     flip_slewing: {
       hass: (dump) =>
         flipping(dump, -0.5).override("sensor.n_i_n_a_mount_time_to_meridian_flip", 10).build(),
-      ...hook,
     },
   };
 }

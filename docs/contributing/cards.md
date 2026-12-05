@@ -58,11 +58,11 @@ weather triple is self-consistent, so cooling the air towards its dew point
 without raising the humidity puts a state no station can report on screen, and
 the cell that should have flagged the night stays benign.
 
-`ops.mjs` fires the animation frames a render queued, so a card whose canvas its
-own frame reaches needs no `draw` hook — and is better without one, since a hook
-replaces those frames and would keep drawing if the card stopped queueing them.
-The sky map keeps its hook because it paints from a loop `connectedCallback`
-starts, and nothing there attaches the element.
+`ops.mjs` fires the animation frames a render queued, so a card's log holds only
+the paints its own frames reach. The sky map paints only on an element attached
+to a page, so its scenarios are `attached`; its flip warning's pulse waits on a
+timer `ops.mjs` exits before, so watch the pulse in `render.html`.
+`tests/unit/test_sky_map_paints.py` checks when the map repaints and pulses.
 
 Traps when changing a card:
 
