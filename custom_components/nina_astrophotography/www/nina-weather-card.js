@@ -12,8 +12,10 @@
  *   device_id: abc123      # which rig, for two or more; any one of its devices
  *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  *
- * The limits a reading is coloured by are options too, in °C and m/s whatever
- * unit Home Assistant shows the reading in:
+ * The limits a reading is coloured by are options too, in °C, m/s, % and arcsec
+ * whatever unit Home Assistant shows the reading in. `LIMITS` below holds every
+ * one with its default, and docs/reference.md's Weather & Safety card table
+ * says what each means. For example:
  *   dew_margin: 3          # dew alert while the air is within this of its dew
  *                          # point, unless the safety monitor reads unsafe
  *   wind_warn: 8           # and wind_danger: 12

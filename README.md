@@ -145,7 +145,9 @@ automatically. To add one:
 1. Open a dashboard and click **Edit dashboard** (the pencil icon).
 2. Click **Add card** and search for **N.I.N.A.**.
 3. Pick a card. With one rig, it works without any configuration. With two,
-   pick the rig in the card's **N.I.N.A. instance** field.
+   pick the rig in the card's **N.I.N.A. instance** field. The site camera
+   card is the exception: it shows no rig, so it has no such field, and needs
+   only the cameras you choose for it.
 
 Every option is in the card's visual editor, with its default. In YAML, a card
 needs only its type, such as `type: custom:nina-observatory-card`;
@@ -247,7 +249,8 @@ flip.
 
 Tap a card's header to collapse the card, or a section's heading, such as
 **ADU range** or **Wind**, to collapse just that section. Tap it again to
-expand it. The sky map and the live stack collapse only as a whole.
+expand it. The sky map, the live stack and the site camera collapse only as a
+whole.
 
 A collapsed card still shows what needs attention, such as an unsafe status on
 the Weather & Safety card or a sequence wait's countdown on the Observatory

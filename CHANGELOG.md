@@ -55,6 +55,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The README names the site camera card as the exception** where it
+  generalises about the cards: it has no N.I.N.A. instance field, and it
+  collapses only as a whole (#357).
+- **The card harness's before-and-after recipe runs.** It extracts the old
+  commit's whole `www/` with `git archive`, so the old card imports its own
+  shared modules rather than dying with `ERR_MODULE_NOT_FOUND` (#358).
 - **The weather card's Temperature, Dew Point, Rain rate, Sky temp, Cloud
   cover and Seeing icons draw as colour emoji on every device**, as do its dew
   alert's ⚠️ and the observatory card's Warm Camera 🌡️. Each carries the

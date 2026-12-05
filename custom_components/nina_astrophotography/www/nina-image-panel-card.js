@@ -37,8 +37,7 @@
  * The ADU range is those statistics, not a histogram: a histogram needs the
  * frame's pixels. Every `/image` render is stretched, `autoPrepare=false`
  * included, so a preview's pixels describe the picture, not the frame. Only
- * `raw_fits` returns the frame's own values, at the whole frame's size again
- * (#178).
+ * `raw_fits` returns the frame's own values, at the whole frame's size again.
  *
  * Each N.I.N.A. render is a full FITS load and stretch on the imaging PC, so
  * the panel asks for as few as it can: one main load at a time, the newest
@@ -559,8 +558,9 @@ class NinaImagePanelCard extends HTMLElement {
   // A duration in `unit`, whichever unit the sensor is shown in; 0 for none.
   _duration(id, unit) { return quantityIn(this._hass, id, unit) || 0; }
 
-  // Falls back to a prefixed `slug` when nothing resolves. The camera's
-  // exposing sensor is keyed `camera_is_exposing`.
+  // Falls back to a prefixed `slug` when nothing resolves. Pass the slug
+  // wherever the entity id does not end in the translation key, as for the
+  // camera's exposing sensor and the focuser's autofocus running.
   _eid(domain, key, slug = key) {
     return this._rig.id(domain, key, slug);
   }

@@ -1,9 +1,9 @@
 """The Lovelace cards name entities the integration creates, and build their
 own image URLs.
 
-They read `hass.states` and call the Advanced API directly from the browser
-rather than going through the integration, so a renamed entity or a corrected
-path leaves them behind.
+They read `hass.states` and build their own URLs to the integration's
+same-origin image proxy (`views.py`), so a renamed entity or a changed route
+leaves them behind.
 
 Source checks only: these read the card files as text. A card names an entity
 either by templating its configured prefix onto a suffix, or by asking the

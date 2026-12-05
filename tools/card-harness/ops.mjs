@@ -7,16 +7,17 @@
  * output that has not moved says the change was a refactor, and a diff is the
  * list of what it altered:
  *
- *   CARD=custom_components/nina_astrophotography/www/nina-sky-map-card.js
- *   git show <before>:$CARD > /tmp/before.js
- *   node tools/card-harness/ops.mjs /tmp/before.js tracking --card=nina-sky-map-card \
- *     > /tmp/before.txt
- *   node tools/card-harness/ops.mjs $CARD tracking | diff /tmp/before.txt -
+ *   WWW=custom_components/nina_astrophotography/www
+ *   OLD=$(mktemp -d)
+ *   git archive <before> $WWW | tar -x -C $OLD --strip-components=3
+ *   node tools/card-harness/ops.mjs $OLD/nina-sky-map-card.js tracking > $OLD/ops.txt
+ *   node tools/card-harness/ops.mjs $WWW/nina-sky-map-card.js tracking | diff $OLD/ops.txt -
  *
  * The card is a path, so an older copy of one can be run against the same data.
- * Its scenarios come from `scenarios/<card name>.mjs`, named after the card
- * rather than the path — hence `--card` when the two differ, as they do for a
- * copy pulled out of git.
+ * Extract all of `www/`: a card imports the shared modules beside it, and an
+ * old card needs its own commit's. Its scenarios come from
+ * `scenarios/<card name>.mjs`, the name taken from the file's — hence `--card`
+ * for a copy saved under another name.
  */
 
 import { readFile } from "node:fs/promises";

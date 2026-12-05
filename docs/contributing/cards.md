@@ -3,11 +3,13 @@
 `www/` holds 8 Lovelace cards, plus six modules they import, which are not
 cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix and the
 visual editor's `getConfigForm()` schema), `nina-collapse.js` (the headings a
-viewer folds, remembered per browser), `nina-units.js` (readings in the
-unit HA shows them in, the meridian flip window, a sequence wait's countdown,
-a guider not guiding, guide RMS limits from the imaging scale, the camera's
-ADU full scale, a light's HFR graded against its run, and `safe()` for any rig
-text bound for `innerHTML`), `nina-theme.js` (the
+viewer folds, remembered per browser), `nina-units.js` (`missing()` and
+`shown()` for a state with no reading, readings in the unit HA shows them in,
+the meridian flip window and `flipUnderway()`, `sequenceWait()` and its
+countdown, `clock()` for a time left, a guider not guiding, guide RMS limits
+from the imaging scale, the camera's ADU full scale, a light's HFR graded
+against its run, and `safe()` for any rig text bound for `innerHTML`),
+`nina-theme.js` (the
 colours, on a dark theme or a light one) and `nina-patch.js` (a re-render
 applied in place). Every card resolves its entity ids
 from the registry by `translation_key` and keeps the configured instance
@@ -32,10 +34,10 @@ suite; say which of the two things below you actually ran.
   change was a refactor, and the diff is what it altered. Use it on **every**
   card refactor — it is what proves an entity-resolution conversion changed no
   drawing. It pins `Math.random` and `Date.now`, which the sky map uses to
-  twinkle stars and pulse the meridian. A card pulled out of git imports the
-  six shared modules relatively, so copy every non-card `www/` file beside
-  the copy or the run dies with `ERR_MODULE_NOT_FOUND`; `ops.mjs`
-  finds the dump relative to its own path, so run the shipped one.
+  twinkle stars and pulse the meridian. A card imports the six shared modules
+  relatively, so pull the old commit's whole `www/` out of git, not the card
+  alone, or the run dies with `ERR_MODULE_NOT_FOUND`; `ops.mjs` finds the dump
+  relative to its own path, so run the shipped one.
 - **`render.html`** — the cards side by side in a real browser, over
   `python3 -m http.server` from the repo root (`file://` refuses their ES
   imports). Screenshot it with the Playwright MCP tools and **look at it**: this
@@ -88,9 +90,10 @@ Traps when changing a card:
 - A card's `_s`/`_f`/`_state` fallback applies only when the entity is
   **missing**, not when it reads `unavailable` or `unknown` — so a down driver
   renders as the literal text `unavailable`, and `_f` turns it into `0`.
-  `nina-observatory-card`'s `shown()` is the pattern, and every card
-  follows it. The image panel's `_f` reads are safe only because it prints
-  each one solely above zero.
+  Test a state with `missing()` from `nina-units.js`, or print it through
+  `shown()`, which dashes it; every card that reads the rig does. The image
+  panel's `_f` reads are safe only because it prints each one solely above
+  zero.
 - **The link to N.I.N.A. is `linkState`** (`nina-entity-resolver.js`, whose
   docstrings carry the rules) — never a card's own check of a few rows. Decide
   it before the camera or the station: a lost link makes every reading
@@ -127,9 +130,10 @@ Traps when changing a card:
   warning the section would show, so a folded heading cues it. A card that
   re-renders leaves a folded body out of its markup, so its canvas is never
   drawn into, and wraps the render in `keepFocus`. A card that builds its
-  markup once (the image panel, the sky map, the live stack) hides it with
-  `hide()` from the `Collapse` callback and catches up on unfolding; the image
-  panel and the live stack ask N.I.N.A. for nothing while folded.
+  markup once (the image panel, the sky map, the live stack, the site camera)
+  hides it with `hide()` from the `Collapse` callback and catches up on
+  unfolding. While folded, the image panel and the live stack ask N.I.N.A. for
+  nothing, and the site camera loads no picture.
 - **`setConfig` arrives again on a card already rendered** — the card editor's
   preview sends one per edit. A card that builds its markup once applies it to
   that markup: a section an option turns off is in the markup and hidden, not
