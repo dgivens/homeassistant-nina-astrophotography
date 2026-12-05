@@ -346,6 +346,7 @@ async def test_the_last_autofocus_carries_what_measured_it(
     attributes = state_of(hass, "sensor.n_i_n_a_focuser_last_autofocus").attributes
 
     assert attributes["method"] == "STARHFR"
+    assert attributes["is_hfr"] is True
     assert attributes["star_detector"] == "Hocus Focus"
 
 

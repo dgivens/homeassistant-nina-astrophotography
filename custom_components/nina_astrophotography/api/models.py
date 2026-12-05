@@ -501,6 +501,11 @@ class AutoFocusReport:
     """Focuser temperature at the run."""
     method: str | None
     """`STARHFR` or `CONTRASTDETECTION`."""
+    is_hfr: bool
+    """The focus points are HFR in pixels. True for `STARHFR` and a report
+    naming no method; any other method, a plugin's or a value not yet seen
+    included, is not HFR, and the HFR fields are None.
+    """
     fitting: str | None
     """Which curve was fitted: `TRENDPARABOLIC`, `HYPERBOLIC`, and so on."""
     autofocuser: str | None

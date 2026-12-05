@@ -720,6 +720,7 @@ points have stopped.
 | Attribute | Meaning |
 |---|---|
 | `method` | `STARHFR` or `CONTRASTDETECTION` |
+| `is_hfr` | `true` when the curve and the HFR sensors are HFR in pixels: a `STARHFR` run. Any other method reads `false`, its HFR sensors `unknown` |
 | `fitting` | the curve fitting the run used, such as `TRENDHYPERBOLIC` |
 | `autofocuser` | the autofocus routine that ran, such as `Hocus Focus` |
 | `star_detector` | the star detection that measured the HFRs |
@@ -753,7 +754,8 @@ curve:
 ```
 
 - `value` is HFR in pixels for a `STARHFR` run and a contrast score for
-  `CONTRASTDETECTION`. The `method` attribute says which.
+  `CONTRASTDETECTION`. The `is_hfr` attribute says whether it is HFR; plot
+  against it rather than a list of methods of your own.
 - `value` is `null` when that frame measured nothing, usually because the stars
   were too bloated at the end of the sweep. The row is kept so a chart can
   break its line there. Nulls at only one end suggest the sweep is too wide.

@@ -1164,6 +1164,7 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
         filter_name=_text(wire, "Filter") or None,
         temperature=_number(wire, "Temperature"),
         method=method,
+        is_hfr=is_hfr,
         fitting=_text(wire, "Fitting"),
         autofocuser=_text(wire, "AutoFocuserName"),
         star_detector=_text(wire, "StarDetectorName"),

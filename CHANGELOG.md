@@ -15,6 +15,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The autofocus card and the integration agree on which runs measured HFR**
+  (#334). `sensor.<instance>_focuser_last_autofocus` carries an `is_hfr`
+  attribute, true only for a `STARHFR` run, and the card reads it: a run under
+  any other method, a plugin's or one not yet seen, is never charted as HFR in
+  pixels with its lowest point marked best, beside HFR readings the
+  integration has left `unknown`.
 - **The cards run the installed release on the first load after an upgrade**
   where Home Assistant is opened over HTTPS, whose service worker answers from
   its own cache first whatever the cache headers say (#327). Each card and the
