@@ -296,6 +296,24 @@ def test_a_wait_reads_as_its_time_left(wait: dict[str, object], shown: str) -> N
 
 
 @pytest.mark.parametrize(
+    ("seconds", "shown"),
+    [
+        (59.6, "60 s"),
+        (89.4, "89 s"),
+        (89.6, "1 m 30 s"),
+        (119.5, "2 m 00 s"),
+        (179.7, "3 m 00 s"),
+        (3599.6, "60 m 00 s"),
+        (None, "—"),
+    ],
+)
+def test_a_duration_reads_in_whole_seconds_then_minutes_and_seconds(
+    seconds: float | None, shown: str
+) -> None:
+    assert _run([["duration", seconds]]) == [shown]
+
+
+@pytest.mark.parametrize(
     ("kind", "shown"),
     [
         ("scheduler", "Waiting for next target"),

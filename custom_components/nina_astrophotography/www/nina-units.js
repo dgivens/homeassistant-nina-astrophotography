@@ -1,8 +1,8 @@
 /**
  * Readings in the unit Home Assistant shows them in, the meridian flip window
  * read from them and the flip under way, a sequence wait, a guider not
- * guiding, the camera's ADU full scale, and text off the rig made safe to
- * print.
+ * guiding, the camera's ADU full scale, how long something took, and text off
+ * the rig made safe to print.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  *
@@ -206,6 +206,17 @@ export function clock(seconds) {
   return hours > 0
     ? `${hours}:${pad(minutes)}:${pad(whole % 60)}`
     : `${minutes}:${pad(whole % 60)}`;
+}
+
+/**
+ * How long something took, to the second: `47 s`, or `2 m 05 s` from 90 s up.
+ * Rounded once before it is split, so the seconds never read 60.
+ */
+export function duration(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  const whole = Math.round(seconds);
+  if (whole < 90) return `${whole} s`;
+  return `${Math.floor(whole / 60)} m ${String(whole % 60).padStart(2, "0")} s`;
 }
 
 /**

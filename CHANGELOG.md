@@ -4,6 +4,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The autofocus card's Took chip rounds the run's length to the second
+  before splitting it into minutes and seconds**, so a run of 119.6 s reads
+  `2 m 00 s`, never `1 m 60 s`, and one just under 90 s reads `1 m 30 s`
+  rather than `90 s` (#332).
+
 ## [2.11.0] - 2026-12-04
 
 ### Added

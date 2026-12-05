@@ -16,7 +16,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { RigEntities } from "./nina-entity-resolver.js";
-import { interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
+import { duration, interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
@@ -118,13 +118,6 @@ function ago(iso) {
   if (seconds < 5400) return `${Math.round(seconds / 60)} min ago`;
   if (seconds < 129600) return `${Math.round(seconds / 3600)} h ago`;
   return `${Math.round(seconds / 86400)} d ago`;
-}
-
-function duration(seconds) {
-  if (!Number.isFinite(seconds)) return "—";
-  if (seconds < 90) return `${Math.round(seconds)} s`;
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes} m ${String(Math.round(seconds % 60)).padStart(2, "0")} s`;
 }
 
 const STYLE = `

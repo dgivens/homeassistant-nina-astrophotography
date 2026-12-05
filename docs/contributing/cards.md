@@ -5,7 +5,8 @@ cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix and the
 visual editor's `getConfigForm()` schema), `nina-collapse.js` (the headings a
 viewer folds, remembered per browser), `nina-units.js` (readings in the
 unit HA shows them in, the meridian flip window, a sequence wait's countdown,
-a guider not guiding, the camera's ADU full scale, and `safe()` for any rig
+a guider not guiding, the camera's ADU full scale, `duration()` for how long
+something took, and `safe()` for any rig
 text bound for `innerHTML`) and `nina-theme.js` (the
 colours, on a dark theme or a light one). Every card resolves its entity ids
 from the registry by `translation_key` and keeps the configured instance
