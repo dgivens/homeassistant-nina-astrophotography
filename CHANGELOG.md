@@ -12,6 +12,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
+- **The unit suite checks every attribute name a card reads** against the
+  attributes the integration's entities publish in `card_states.json` (#347),
+  so a misspelt name in a card, or an attribute renamed in Python, fails a
+  test rather than showing as no data. A read in a form the check cannot parse
+  fails too.
 
 ### Fixed
 

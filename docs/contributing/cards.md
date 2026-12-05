@@ -16,7 +16,7 @@ self-registers each as a Lovelace resource — nothing for a user to copy into
 `/config/www/`. Render them with `tools/card-harness/`.
 
 Both suites read the cards **as text** — `tests/unit/test_cards.py` checks the
-entity names they use, and `tests/ha/test_entity_resolver.py` and
+entity and attribute names they use, and `tests/ha/test_entity_resolver.py` and
 `test_card_units.py` run only `nina-entity-resolver.js` and `nina-units.js`,
 under node. Nothing below `setConfig`/`set hass`
 executes in CI: the shadow DOM, the canvases, and every branch deciding what to
@@ -106,6 +106,14 @@ Traps when changing a card:
   expression around it instead. A converted card also needs a `CANNOT_RESOLVE`
   entry in `tests/ha/test_entity_resolver.py` — an empty one if all of it
   resolves.
+- **Read an attribute by a literal name**: `row.attributes?.<name>`, a
+  `_attr(<id>, "<name>")` or `_list` call on one line, a destructuring of
+  `row.attributes`, or a local named `…Attributes`. `test_cards.py` checks
+  each name against every attribute `card_states.json` holds, since a card
+  reads them null-safely and a wrong one shows only as no data. A read in any
+  other form — a computed key, a wrapped call — fails
+  `test_every_attribute_read_is_one_this_suite_can_read`; an attribute Home
+  Assistant sets rather than the integration goes in `SET_BY_HOME_ASSISTANT`.
 - **A section a viewer can fold is a heading from `nina-collapse.js`**:
   `heading(section, cls, label, level)`, or `attrs(section)` and `CHEVRON`
   where the markup places the chevron itself. The header is `attrs("card")`
