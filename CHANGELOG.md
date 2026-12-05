@@ -25,6 +25,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   new size onto the old one, a shorter trail drops its oldest positions, and
   another rig's mount starts a fresh trail. Readings held through a lost link
   stay held through any edit but a change of rig.
+- **The observatory card's filter and the weather card's station name print
+  exactly as the rig reports them** (#326). A filter named in the profile, or
+  a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
+  and markup in either shows as text rather than running in the dashboard.
 
 ## [2.11.0] - 2026-12-04
 

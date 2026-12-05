@@ -48,6 +48,7 @@ const SEQUENCER = "binary_sensor.n_i_n_a_sequencer_running";
 const IMAGE_COUNT = "sensor.n_i_n_a_session_image_count";
 const WAITING = "binary_sensor.n_i_n_a_sequence_waiting";
 const TARGET = "sensor.n_i_n_a_sequence_target";
+const FILTER = "select.n_i_n_a_filter_wheel_filter";
 
 // The cover's sensor and switch read the same cover, so a scenario moves both.
 const cover = (dump, sensor, sw) =>
@@ -178,6 +179,19 @@ export const scenarios = {
 
   // A rotator seen, then dropped: no chip or section.
   rotator_down: { hass: (dump) => rig(dump, UP).override(ROTATOR, "unavailable").build() },
+
+  // The filter in place named with markup, which must print as typed. The name
+  // is invented: no profile in the corpus holds one.
+  filter_named_with_markup: {
+    hass: (dump) => {
+      const row = dump[UP].states[FILTER];
+      const name = "<b>Ha</b> & OIII";
+      return rig(dump, UP).override(FILTER, name, {
+        ...row.attributes,
+        options: row.attributes.options.map((option) => option === row.state ? name : option),
+      }).build();
+    },
+  },
 
   // Every driver down, N.I.N.A. answering. Must not read as a lost link.
   disconnected: { hass: (dump) => rig(dump, "equipment_disconnected").build() },
