@@ -329,6 +329,7 @@ class NinaLivestackCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const previous = this._config;
     const quality = Number(config.quality ?? DEFAULT_QUALITY);
     this._config = {
       follow_latest: config.follow_latest ?? true,
@@ -338,12 +339,22 @@ class NinaLivestackCard extends HTMLElement {
       device_id: config.device_id,
     };
     this._rig = new RigEntities(this._config.prefix, this._config.device_id);
-    this._view.reset();
-    this._following = this._config.follow_latest;
-    this._pinned = null;
-    this._wanted = null;
+    const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
+    // The last live readings are this rig's, and a pick this rig's stack.
+    const rig = changed("prefix", "device_id");
+    if (rig) this._view.reset();
+    if (rig || changed("follow_latest")) {
+      this._following = this._config.follow_latest;
+      this._pinned = null;
+    }
+    // The stack on screen, fetched again at the new quality.
+    if (changed("quality")) this._wanted = null;
     this._collapse.scope(this._config);
-    if (this._rendered) this._applyFolds();
+    // The card editor configures the card it has already rendered.
+    if (this._rendered) {
+      this._applyFolds();
+      if (this._live) this.hass = this._live;
+    }
   }
 
   set hass(hass) {
@@ -452,9 +463,6 @@ class NinaLivestackCard extends HTMLElement {
   }
 
   _buildDOM() {
-    const controls = this._config.show_controls
-      ? `<button class="toggle" id="toggle" hidden></button>`
-      : "";
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
@@ -473,7 +481,7 @@ class NinaLivestackCard extends HTMLElement {
             </div>
             ${CHEVRON}
           </div>
-          ${controls}
+          <button class="toggle" id="toggle" hidden></button>
           ${this._collapse.banner()}
         </div>
 
@@ -510,7 +518,7 @@ class NinaLivestackCard extends HTMLElement {
     this.shadowRoot.getElementById("img-wrap").addEventListener("click", () => {
       if (this._shown) this._openModal().catch(() => {});
     });
-    this.shadowRoot.getElementById("toggle")?.addEventListener("click", () => this._toggle());
+    this.shadowRoot.getElementById("toggle").addEventListener("click", () => this._toggle());
     this._bindModal();
   }
 
@@ -707,7 +715,8 @@ class NinaLivestackCard extends HTMLElement {
 
     if (toggle) {
       // A command needs the link up, and the switch to know which way to go.
-      toggle.hidden = running === null || this._link.lost || this._link.stale;
+      toggle.hidden = !this._config.show_controls || running === null
+        || this._link.lost || this._link.stale;
       toggle.textContent = running ? "Stop" : "Start";
       toggle.setAttribute("aria-label", running ? "Stop the live stack" : "Start the live stack");
     }

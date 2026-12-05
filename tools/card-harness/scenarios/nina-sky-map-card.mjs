@@ -55,6 +55,18 @@ export const scenarios = {
   // which, where the countdown alone would show nothing.
   ...flipScenarios(draw),
 
+  // The map enlarged in the card editor after the first render: the canvas
+  // grows with it, so the horizon ring and the markers stay on it.
+  resized: {
+    hass: (dump) => rig(dump, "site_configured").build(),
+    reconfigure: [{ map_size: 480 }],
+    draw,
+    act: ({ log }) => ({
+      "canvas measured": ({ _canvas: { width, height, style } }) =>
+        log.push(`canvas ${width} by ${height}, styled ${style.width} by ${style.height}`),
+    }),
+  },
+
   // The drivers down: no stars, no pointing, and the disconnected chip.
   mount_down: { hass: (dump) => rig(dump, "equipment_disconnected").build(), draw },
 

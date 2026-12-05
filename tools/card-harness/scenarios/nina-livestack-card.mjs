@@ -44,6 +44,15 @@ export const scenarios = {
     config: { follow_latest: false },
   },
 
+  // `pinned` with start/stop then turned off: the pick stays, and no stack is
+  // fetched again.
+  pinned_reconfigured: {
+    hass: (dump) => withStacks(dump, (stacks) => stacks.slice(1)).build(),
+    after: (dump) => [rig(dump, NIGHT).build()],
+    config: { follow_latest: false },
+    reconfigure: [{ follow_latest: false, show_controls: false }],
+  },
+
   // NGC 281's S updated again: following, the card signs the stack anew.
   updated: {
     hass: (dump) => withStacks(dump, (stacks) => [
@@ -84,6 +93,24 @@ export const scenarios = {
 
   // Without start/stop.
   no_controls: { hass: (dump) => rig(dump, NIGHT).build(), config: { show_controls: false } },
+
+  // Start/stop turned on and off in the card editor after the first render: no
+  // stack is fetched again for either.
+  controls_turned_on: {
+    hass: (dump) => rig(dump, "site_configured").build(),
+    config: { show_controls: false },
+    reconfigure: [{}],
+  },
+  controls_turned_off: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    reconfigure: [{ show_controls: false }],
+  },
+
+  // The quality changed in the editor: the stack on screen is signed again.
+  quality_changed: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    reconfigure: [{ quality: 50 }],
+  },
 
   // Running, with no stack this session: the empty state, and Stop offered.
   no_stacks: { hass: (dump) => rig(dump, "site_configured").build() },

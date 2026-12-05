@@ -119,6 +119,11 @@ Traps when changing a card:
   markup once (the image panel, the sky map, the live stack) hides it with
   `hide()` from the `Collapse` callback and catches up on unfolding; the image
   panel and the live stack ask N.I.N.A. for nothing while folded.
+- **`setConfig` arrives again on a card already rendered** — the card editor's
+  preview sends one per edit. A card that builds its markup once applies it to
+  that markup: a section an option turns off is in the markup and hidden, not
+  left out, and whatever the option sizes or fetches is redone there. A
+  scenario's `reconfigure` exercises it.
 - **A folded card still shows what needs acting on**, and the observatory
   keeps Stop, Park and Close Dome wherever each applies: a folded card or
   Controls section must never hide the emergency stop.
