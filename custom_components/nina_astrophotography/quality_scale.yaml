@@ -44,7 +44,7 @@ rules:
     status: exempt
     comment: >-
       The integration registers no triggers. Automations key on the
-      `nina_<event>` bus events, which the README documents.
+      `nina_<event>` bus events, which docs/reference.md documents.
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done

@@ -13,6 +13,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
 
+### Changed
+
+- **The README is shorter.** Each card has its own section with its type,
+  a one-line description and a screenshot, and the blueprints are grouped by
+  what they watch. The actions and their fields, the events, the data updates
+  and the list of things to know before writing automations are in
+  [docs/reference.md](docs/reference.md), along with a table of every card's
+  options for YAML.
+
 ### Fixed
 
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**

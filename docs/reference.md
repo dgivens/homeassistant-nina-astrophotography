@@ -1,8 +1,8 @@
-# Entity reference
+# Reference
 
-How the integration's entities behave, for anyone writing automations or
-cards against them. The [README](../README.md) covers installation and the
-short list of things that can hurt you; this covers the rest.
+The actions, events, card options and entity behaviour, for anyone writing
+automations or configuring cards. The [README](../README.md) covers
+installation and setup.
 
 Entity ids below are written `<domain>.<instance>_<name>`. With the default
 instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
@@ -10,35 +10,64 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 
 ## Contents
 
-- [Entity reference](#entity-reference)
-  - [Contents](#contents)
-  - [Devices](#devices)
-  - [Availability](#availability)
-  - [Entities by device](#entities-by-device)
-  - [Actions](#actions)
-    - [Fields](#fields)
-    - [Two rigs](#two-rigs)
-  - [Events](#events)
-  - [Data updates](#data-updates)
-  - [Read this before writing automations](#read-this-before-writing-automations)
-  - [Sessions](#sessions)
-  - [Is the rig working?](#is-the-rig-working)
-    - [Writing your own stall check](#writing-your-own-stall-check)
-  - [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
-  - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
-  - [Weather](#weather)
-  - [Flats](#flats)
-    - [Flat panel cover and light](#flat-panel-cover-and-light)
-      - [The flat panel left lit blueprint](#the-flat-panel-left-lit-blueprint)
-      - [The flat panel lit with cover open blueprint](#the-flat-panel-lit-with-cover-open-blueprint)
-  - [Autofocus](#autofocus)
-  - [The autofocus curve attributes](#the-autofocus-curve-attributes)
-  - [Other attributes](#other-attributes)
-  - [Error events](#error-events)
-  - [Dome](#dome)
-  - [Livestack](#livestack)
-  - [Known limitations](#known-limitations)
+- [Read this before writing automations](#read-this-before-writing-automations)
+- [Devices](#devices)
+- [Availability](#availability)
+- [Entities by device](#entities-by-device)
+- [Actions](#actions)
+  - [Fields](#fields)
+  - [Two rigs](#two-rigs)
+- [Events](#events)
+- [Data updates](#data-updates)
+- [Card options](#card-options)
+  - [Options every card takes](#options-every-card-takes)
+  - [Observatory card](#observatory-card)
+  - [Image Panel card](#image-panel-card)
+  - [Live Stack card](#live-stack-card)
+  - [Site Camera card](#site-camera-card)
+  - [Weather & Safety card](#weather--safety-card)
+  - [Autofocus card](#autofocus-card)
+  - [Frame Statistics card](#frame-statistics-card)
+  - [Sky Map card](#sky-map-card)
+  - [Dashboard resources in YAML](#dashboard-resources-in-yaml)
+- [Sessions](#sessions)
+- [Is the rig working?](#is-the-rig-working)
+  - [Writing your own stall check](#writing-your-own-stall-check)
+- [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
+- [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
+- [Weather](#weather)
+- [Flats](#flats)
+  - [Flat panel cover and light](#flat-panel-cover-and-light)
+    - [The flat panel left lit blueprint](#the-flat-panel-left-lit-blueprint)
+    - [The flat panel lit with cover open blueprint](#the-flat-panel-lit-with-cover-open-blueprint)
+- [Autofocus](#autofocus)
+- [The autofocus curve attributes](#the-autofocus-curve-attributes)
+- [Other attributes](#other-attributes)
+- [Error events](#error-events)
+- [Dome](#dome)
+- [Livestack](#livestack)
+- [Known limitations](#known-limitations)
 
+## Read this before writing automations
+
+- **`binary_sensor.<instance>_safety_monitor_unsafe` is `on` when it is
+  unsafe.** Trigger an abort on `to: "on"`. An automation triggering on
+  `"off"` fires when the sky clears.
+- **Don't use weather sensors as a safety source.** Forecast-based sources can
+  report clear skies under cloud. Abort on the safety monitor; use weather
+  only to decide whether to resume.
+- **A disconnected device's entities become `unavailable`, not `off`.**
+- **`mount_slew` takes J2000 coordinates in degrees.** Catalogues give RA in
+  hours: multiply by 15. Don't feed it the mount RA sensor, which reports hours
+  in the mount's own epoch.
+- **Actions return when N.I.N.A. accepts the command,** not when the equipment
+  finishes. Wait on the entities if you need to know it's done.
+- **`sequencer_running` and `imaging` are different.** The sequencer stays
+  running while it waits for darkness or safe conditions; `imaging` is only on
+  while frames are being taken.
+- **Sessions roll over at noon on the imaging PC's clock.** If that clock runs
+  UTC, change the hour under **Configure** on the integration, or nights will
+  be split in two.
 
 ## Devices
 
@@ -150,7 +179,7 @@ command, not when the equipment finishes.
 | `filterwheel_change_filter` | Change filter |
 | `flat_panel_set_cover` | Open or close the flat panel's cover. Opening is refused while the panel is lit, and closing while a sequence runs unless forced, since closing mid-exposure ruins the frame |
 | `flat_panel_set_light` | Switch the flat panel's light on or off. A panel with a cover is lit only while the cover reads `Closed`. It comes on at the brightness given, else at the level it is already lit at, else at its dimmest, and never at full output. The light is switched on only once the panel reports that brightness; a panel that does not within 30 seconds, or reports no brightness range, is refused |
-| `flat_panel_set_brightness` | Set the flat panel's brightness. An ASCOM panel lights at any level above 0 and goes dark at 0; a native Alnitak or Pegasus driver leaves the light as it is. On a panel with a cover, any level above the minimum is refused unless the cover reads `Closed`. A panel reporting no brightness range is refused. [What a level does to the light](docs/reference.md#flat-panel-cover-and-light) |
+| `flat_panel_set_brightness` | Set the flat panel's brightness. An ASCOM panel lights at any level above 0 and goes dark at 0; a native Alnitak or Pegasus driver leaves the light as it is. On a panel with a cover, any level above the minimum is refused unless the cover reads `Closed`. A panel reporting no brightness range is refused. [What a level does to the light](#flat-panel-cover-and-light) |
 | `guider_start` / `guider_stop` | Start / stop guiding |
 | `rotator_move` | Rotate to a sky position angle; refused until a plate solve syncs the rotator |
 | `rotator_move_mechanical` | Rotate to a mechanical angle within the rotator's range |
@@ -204,7 +233,7 @@ solve syncs the rotator (`binary_sensor.<instance>_rotator_synced`), since
 N.I.N.A. would accept the move and leave the rotator where it is. Reversing the
 rotator in N.I.N.A., or with `switch.<instance>_rotator_reverse`, leaves it
 reported as synced, but the sky angle can be wrong until the next plate solve
-with sync. The two rotator numbers are held to the same rules. There is no dither action; the API doesn't provide one.
+with sync. The two rotator numbers are held to the same rules.
 
 ```yaml
 - alias: "Cool the camera before sunset"
@@ -312,28 +341,110 @@ and autofocus timeouts. It misses some errors; see
   are not fired again as Home Assistant events.
 - **Outages.** If N.I.N.A. stops answering, entities keep their last values for
   the **Outage Grace Period** (default 30 s), then go `unavailable`.
-  [The reference](docs/reference.md#availability) has the detail.
+  [Availability](#availability) has the detail.
 
-## Read this before writing automations
+## Card options
 
-- **`binary_sensor.<instance>_safety_monitor_unsafe` is `on` when it is
-  unsafe.** Trigger an abort on `to: "on"`. An automation triggering on
-  `"off"` fires when the sky clears.
-- **Don't use weather sensors as a safety source.** Forecast-based sources can
-  report clear skies under cloud. Abort on the safety monitor; use weather
-  only to decide whether to resume.
-- **A disconnected device's entities become `unavailable`, not `off`.**
-- **`mount_slew` takes J2000 coordinates in degrees.** Catalogues give RA in
-  hours: multiply by 15. Don't feed it the mount RA sensor, which reports hours
-  in the mount's own epoch.
-- **Actions return when N.I.N.A. accepts the command,** not when the equipment
-  finishes. Wait on the entities if you need to know it's done.
-- **`sequencer_running` and `imaging` are different.** The sequencer stays
-  running while it waits for darkness or safe conditions; `imaging` is only on
-  while frames are being taken.
-- **Sessions roll over at noon on the imaging PC's clock.** If that clock runs
-  UTC, change the hour under **Configure** on the integration, or nights will
-  be split in two.
+Every option below is in the card's visual editor, with its default. In YAML,
+set only the ones you want to change.
+
+### Options every card takes
+
+All but the site camera card, which shows no rig:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `device_id` | the only rig | Which rig to show, when you have more than one: its hub or any of its equipment. Use the visual editor's picker rather than typing an id. |
+| `prefix` | `n_i_n_a` | The start of your entity ids, such as `my_rig` for `sensor.my_rig_mount_altitude`. Only needed if you renamed the instance and some readings are blank. |
+
+### Observatory card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `cover_stuck_after` | `60` | Seconds, 20 to 600, the flat panel's cover may read part-way before the card shows it as stuck. Set it a little longer than your cover takes to open or close, plus 10 s: the cover is read every 10 s. |
+
+### Image Panel card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `refresh_on_save` | `true` | Load each frame as N.I.N.A. saves it. `false` keeps the frame shown until you pick one from the strip. |
+| `stretch` | `true` | Use N.I.N.A.'s auto-stretch. `false` shows the linear frame, which looks almost black. |
+| `show_histogram` | `true` | Show the frame's min, median, mean and max ADU. |
+| `show_strip` | `true` | Show a strip of recent frames. |
+| `strip_count` | `6` | Thumbnails in the strip, 1 to 20. |
+| `lights_only` | `false` | Start with the image and the strip showing lights only. Pressing the card's **Lights only** button overrides this in that browser, unless `show_strip` is `false`. |
+| `quality` | `85` | JPEG quality of the main frame, 1 to 100. |
+
+### Live Stack card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `follow_latest` | `true` | Show whichever stack updated last. `false` keeps the stack shown until you pick another. |
+| `show_controls` | `true` | Show the start/stop button. |
+| `quality` | `85` | JPEG quality, 1 to 100. |
+
+### Site Camera card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `cameras` | — (required) | A list of cameras, each with an `entity` (a camera or image entity), and optionally a `name` for its chip and caption, and a `url` shown as an **Open** link over the picture. |
+| `title` | `Site Cameras` | The card's title. |
+| `refresh_interval` | `10` | Seconds between a camera's pictures, 2 or more. An image entity updates when its picture does. |
+
+### Weather & Safety card
+
+The limits a reading is coloured by are in °C, m/s, % and arcsec, whatever unit
+Home Assistant shows the reading in.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `dew_margin` | `3` | Show the dew alert while the air is within this many °C of its dew point. |
+| `temperature_high` / `temperature_low` | `25` / `-10` | Warm and cold limits, in °C. |
+| `wind_warn` / `wind_danger` | `8` / `12` | Wind speed limits, in m/s. |
+| `humidity_warn` / `humidity_danger` | `85` / `95` | Humidity limits, in %. |
+| `cloud_warn` / `cloud_danger` | `60` / `85` | Cloud cover limits, in %. |
+| `seeing_warn` / `seeing_danger` | `3` / `5` | Seeing limits, as star FWHM in arcsec. |
+| `show_sky_brightness` | `true` | Show the sky brightness reading. Set it to `false` for a station that measures only whole lux and reads 0 all night. |
+
+A reading whose entity is disabled, or that the station never reports, has no
+cell.
+
+### Autofocus card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `temperature_delta` | your sequence's **AF After Temperature Change** trigger, else `2` | How many °C, 0.1 to 10, the focuser may drift from the last run's temperature before the card flags it. |
+
+### Frame Statistics card
+
+No options of its own.
+
+### Sky Map card
+
+| Option | Default | Meaning |
+|---|---|---|
+| `trail_length` | `60` | Past pointing positions to draw, one per poll: 60 is about 10 minutes. |
+| `map_size` | `320` | The map's width and height in px, 200 to 800. |
+| `latitude` | the site N.I.N.A. reports | Override the site latitude, north positive. Moves only the star field. |
+
+### Dashboard resources in YAML
+
+If your dashboard resources are managed in YAML (`resource_mode: yaml`, or
+`mode: yaml` without `resource_mode`), the integration can't register the
+cards. It logs the eight entries to add; each looks like this:
+
+```yaml
+lovelace:
+  resources:
+    - url: /nina_astrophotography_static/nina-observatory-card.js
+      type: module
+```
+
+That URL keeps working across updates, though the browser can run the previous
+release's cards until the page is refreshed. A URL carrying the integration's
+version, `/nina_astrophotography_static/<version>/nina-observatory-card.js`, is
+never stale, but stops loading at the next update until you edit it; the log
+names each one that has.
 
 ## Sessions
 
@@ -1252,19 +1363,19 @@ them.
 - **Error events are partial.** N.I.N.A. finds plate-solve failures by matching
   ASTAP's log lines, so other solvers' failures don't appear, and its own
   autofocus error event doesn't fire; `autofocus_timeout` is this
-  integration's own check. [Details](docs/reference.md#error-events).
+  integration's own check. [Details](#error-events).
 - **The flat sensors see only API-started flats.** The `flats_*` sensors track
   flats started through the Advanced API's `/flats` endpoints. Target
   Scheduler flats and N.I.N.A.'s flat wizard don't show there, so the sensors
   ship disabled; those flats appear as FLAT frames instead.
-  [Details](docs/reference.md#flats).
+  [Details](#flats).
 - **The dome is untested on real hardware.** It is tested against a
-  simulated dome only. [Details](docs/reference.md#dome).
+  simulated dome only. [Details](#dome).
 - **`image.<instance>_livestack` needs the Livestack plugin.** It appears once
   a stack first reports. `switch.<instance>_livestack` exists either way, and
   turning it on without the plugin raises an error.
-  [Details](docs/reference.md#livestack).
+  [Details](#livestack).
 - **Bus events carry only plain fields**, and events missed while the
   connection was down are not fired; see [Events](#events).
 - **The Advanced API's 3.0 pre-releases are untested**, and their
-  authentication and SSL are not supported; see [Requirements](#requirements).
+  authentication and SSL are not supported; see [Requirements](../README.md#requirements).

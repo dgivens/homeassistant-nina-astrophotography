@@ -58,7 +58,7 @@ Home Assistant 2026.9.0 or later is required.
 
 - Driver name and version moved from entity attributes to the device page.
 - The poll interval is fixed at 10 seconds, and a configured interval is
-  dropped. See [Data updates](../README.md#data-updates) for polling at another
+  dropped. See [Data updates](reference.md#data-updates) for polling at another
   cadence.
 - `sensor.<instance>_session_integration_time` is now in hours instead of
   minutes, and both it and `sensor.<instance>_session_image_count` changed
