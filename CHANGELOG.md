@@ -45,7 +45,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 ### Removed
 
 - **The session startup, session shutdown and unsafe conditions abort
-  blueprints are no longer shipped.** Starting a night, ending it and closing
+  blueprints are no longer shipped** (#382). Starting a night, ending it and closing
   up for unsafe conditions are best left to N.I.N.A.'s sequencer and its dome
   settings, which react to the safety monitor without depending on Home
   Assistant; the integration's blueprints only notify. A copy already
