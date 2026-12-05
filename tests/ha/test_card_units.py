@@ -557,6 +557,23 @@ def test_the_guiding_heading_names_the_guider_status(status: str, shown: str) ->
 
 
 @pytest.mark.parametrize(
+    ("seconds", "shown"),
+    [
+        (42.4, "42 s"),
+        (119.4, "1 m 59 s"),
+        (119.6, "2 m 00 s"),
+        (179.7, "3 m 00 s"),
+        (242.2, "4 m 02 s"),
+        (None, "—"),
+    ],
+)
+def test_an_autofocus_duration_rounds_before_splitting_minutes_and_seconds(
+    seconds: float | None, shown: str
+) -> None:
+    assert _run([["duration", seconds]]) == [shown]
+
+
+@pytest.mark.parametrize(
     ("text", "shown"),
     [
         ("<b>Ha</b> & OIII", "&lt;b&gt;Ha&lt;/b&gt; &amp; OIII"),

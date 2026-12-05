@@ -15,6 +15,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **An autofocus run's duration rounds its total seconds before splitting into
+  minutes and seconds**, so 119.6 seconds reads `2 m 00 s` instead of
+  `1 m 60 s` (#332).
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
