@@ -32,8 +32,10 @@
  * that no longer holds its filter.
  *
  * No captured light lacks a reading or repeats one across a run, so those two
- * scenarios edit the lights. Not reached: a trend that reads Improving or
- * Degrading, since the newest ten S frames hold steady.
+ * scenarios edit the lights. None is shorter than 180 s either, so the short
+ * exposure scenarios give the newest light the 0.5 s of the night's R, G and L
+ * flats. Not reached: a trend that reads Improving or Degrading, since the
+ * newest ten S frames hold steady.
  *
  * `site_configured` holds no session, because it is dumped on a later day than
  * its night. That is the empty card, and it is also what a new night shows
@@ -59,10 +61,12 @@ const BEST_HFR = "sensor.n_i_n_a_session_best_hfr";
 // The night as it stood after its first `n` lights, before the flats: the
 // lights after them taken away, and every last-image and session reading the
 // card shows put back to what those lights make it. Each value is one a
-// captured light carried, or a count, sum or mean of them.
-function asOf(dump, n) {
+// captured light carried, or a count, sum or mean of them — unless `edit`
+// changes those lights first, for a reading no captured light has, and its
+// caller says what it fabricates.
+function asOf(dump, n, edit = (lights) => lights) {
   const states = dump[NIGHT].states;
-  const lights = states[HFR].attributes.recent_lights.slice(0, n);
+  const lights = edit(states[HFR].attributes.recent_lights.slice(0, n));
   const newest = lights[lights.length - 1];
   const mean = (values) => values.reduce((total, v) => total + v, 0) / values.length;
   const hours = (some) => some.reduce((total, light) => total + light.exposure, 0) / 3600;
@@ -124,6 +128,15 @@ function withLights(dump, edit) {
   const row = dump[NIGHT].states[HFR];
   return rig(dump, NIGHT).override(HFR, row.state,
     { ...row.attributes, recent_lights: edit(row.attributes.recent_lights) });
+}
+
+// The whole night with its newest light exposed for 0.5 s, and the readings
+// that moves recomputed from the lights. The count sensor's state loses the
+// flats, which the card does not show.
+function shortNewest(dump) {
+  const lights = dump[NIGHT].states[HFR].attributes.recent_lights;
+  return asOf(dump, lights.length, (all) => all.map(
+    (light, i) => (i === all.length - 1 ? { ...light, exposure: 0.5 } : light)));
 }
 
 // A step pressing the chip for `name`, found by the `data-focus` key the card
@@ -296,6 +309,19 @@ export const scenarios = {
   // level and the star chart prints its high alone.
   level_run: { hass: (dump) => withLights(dump, (lights) => lights.map(
     (light) => (light.filter === "S" ? { ...light, stars: lights.at(-1).stars } : light))).build() },
+
+  // Synthetic: the newest light exposed for 0.5 s, as a short light on a
+  // bright target is. Only the Exposure box is under test, so its HFR, stars
+  // and ADU stay the 600 s light's rather than being invented too. A run of
+  // one, and the Exposure box reads 0.5 s rather than a rounded 1.
+  short_exposure: { hass: (dump) => shortNewest(dump).build() },
+
+  // Synthetic: `short_exposure` with S pinned, so the Exposure box reads
+  // 0.5 s off the light in the series rather than off the sensor.
+  short_exposure_pinned: {
+    hass: (dump) => shortNewest(dump).build(),
+    act: ({ frame }) => ({ "S pressed": press("S"), drawn: frame }),
+  },
 
   // L pinned: the fourteen L lights on the Dark Shark, read across the B
   // lights between them, scale every chart, and the newest L is marked; the

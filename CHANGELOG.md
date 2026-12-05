@@ -15,6 +15,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The cards' charts read a theme's text colour in any CSS colour syntax.**
+  A theme whose `--primary-text-color` is written as `color-mix()`,
+  `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
+  sparklines and wind rose in its own text colour, and a dark theme keeps the
+  cards' pale accents, rather than near-black ink on a dark card (#335).
+- **The frame statistics card's exposure box shows a sub-second or
+  fractional exposure as it was taken** (#333), to three significant figures:
+  a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
 - **The weather and frame statistics cards redraw only when something they
   show changes** (#337). A state change elsewhere in Home Assistant leaves
   them as they are, so the UNSAFE banner pulses without stuttering, a hovered

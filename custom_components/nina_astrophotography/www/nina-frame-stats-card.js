@@ -16,7 +16,7 @@ import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
-import { aduFullScale, quantityIn, safe, shown } from "./nina-units.js";
+import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
@@ -306,6 +306,14 @@ function hfrTrend(recent, previous, delta) {
   return delta < 0 ? "improving" : "degrading";
 }
 
+// An exposure in seconds to three significant figures, its whole part kept:
+// a short light reads 0.5 or 2.5, a long one 600. A dash for none. Not at the
+// sensor's display precision, which is for the unit it is shown in, and which
+// a pinned light read off the series does not have.
+function seconds(exposure) {
+  return exposure > 0 ? significant({ value: exposure, precision: null }, 3) : "—";
+}
+
 class NinaFrameStatsCard extends HTMLElement {
   constructor() {
     super();
@@ -497,7 +505,7 @@ class NinaFrameStatsCard extends HTMLElement {
       lastHfr = this._state(this._eid("sensor", "last_image_hfr"), "—");
       lastStars = shown(this._state(this._eid("sensor", "last_image_star_count")));
       const exposure = quantityIn(this._hass, this._eid("sensor", "last_image_exposure"), "s");
-      lastExposure = exposure ? exposure.toFixed(0) : "—";
+      lastExposure = seconds(exposure);
       starsSub = "Last frame";
       exposureSub = lastFilter;
       sessionLabel = "Session avg / best";
@@ -508,7 +516,7 @@ class NinaFrameStatsCard extends HTMLElement {
       hfrLabel = `<span class="name">${pinnedName}</span> HFR`;
       lastHfr = anchor?.hfr ?? "—";
       lastStars = shown(anchor?.stars);
-      lastExposure = anchor?.exposure ? anchor.exposure.toFixed(0) : "—";
+      lastExposure = seconds(anchor?.exposure);
       starsSub = noLight ? absent : `Last ${pinnedName} frame`;
       // A light older than the newest says when it was taken, so its readings
       // do not pass for the sky as it is now.
