@@ -18,9 +18,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The autofocus card takes whether a run measured HFR from the
   integration** rather than keeping its own list of methods, so the two cannot
   disagree (#334). `sensor.<instance>_focuser_last_autofocus` carries an
-  `is_hfr` attribute, true for a `STARHFR` run; a method value neither
-  knows is charted as a score sought at its maximum, never as HFR in pixels
-  beside HFR readings left `unknown`.
+  `is_hfr` attribute, true for a `STARHFR` run; a method value the
+  integration does not recognise is charted as a score sought at its maximum,
+  never as HFR in pixels beside HFR readings left `unknown`.
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,

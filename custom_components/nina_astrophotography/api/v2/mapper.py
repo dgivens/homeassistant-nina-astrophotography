@@ -1145,7 +1145,7 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
     """
     if not wire:
         return None
-    method = _text(wire, "Method")
+    method = _text(wire, "Method") or None
     is_hfr = method is None or method.upper() in _HFR_METHODS
     squares = wire.get("RSquares")
     judged = _judged_curves(wire)

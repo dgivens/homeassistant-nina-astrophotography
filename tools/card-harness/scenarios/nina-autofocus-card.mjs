@@ -253,7 +253,7 @@ export const scenarios = {
   // A contrast-detection run, whose focus point is the gaussian maximum.
   contrast: { hass: (dump) => contrast(dump).build() },
 
-  // The same run under a method value neither the card nor N.I.N.A. today
+  // The same run under a method value neither the card nor N.I.N.A.
   // knows. It must draw exactly as `contrast` does, but for
   // the Method chip: the integration says the curve is not HFR, and the card
   // keeps no list of methods of its own.

@@ -983,6 +983,7 @@ def test_only_a_star_hfr_run_reports_pixels(method: str) -> None:
         ("STARHFR", True),
         ("starhfr", True),
         (None, True),  # no `Method` key at all
+        ("", True),  # read as no method
         ("CONTRASTDETECTION", False),
         ("MYSTERY", False),
     ],
