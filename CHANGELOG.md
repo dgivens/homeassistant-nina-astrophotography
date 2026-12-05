@@ -4,6 +4,28 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **The card harness's scenarios take `reconfigure`**, later configs handed to
+  a card it has already rendered, as the card editor does. `ops.mjs` logs and
+  draws each, and `render.html` applies them too, so a config change can be
+  looked at in a browser (#330).
+
+### Fixed
+
+- **The image panel, live stack and sky map cards apply an option changed
+  after they have rendered**, as the card editor's preview does on every edit
+  (#330). Turning the ADU range, the recent frames strip or start/stop on or
+  off shows or hides it at once. A new strip length redraws the strip, a new
+  JPEG quality or stretch fetches the frame or stack on screen again, and the
+  stretch the thumbnails too, and a stack picked on the live stack stays
+  picked. A new map size resizes the sky map's canvas rather than drawing the
+  new size onto the old one, a shorter trail drops its oldest positions, and
+  another rig's mount starts a fresh trail. Readings held through a lost link
+  stay held through any edit but a change of rig.
+
 ## [2.11.0] - 2026-12-04
 
 ### Added

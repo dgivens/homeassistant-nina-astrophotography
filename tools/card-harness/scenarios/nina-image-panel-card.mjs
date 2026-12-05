@@ -73,6 +73,65 @@ export const scenarios = {
     config: { show_strip: false, show_histogram: false },
   },
 
+  // Both sections turned off in the card editor after the first render: hidden,
+  // and the frame and its readings left as they are.
+  turned_bare: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    reconfigure: [{ show_strip: false, show_histogram: false }],
+  },
+
+  // `bare` turned back on in the editor: the strip fetches its thumbnails and
+  // the ADU range is drawn, as `night` does on its first render.
+  bare_turned_on: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    config: { show_strip: false, show_histogram: false },
+    reconfigure: [{}],
+  },
+
+  // The strip shortened in the editor: its first three tiles kept, and no
+  // thumbnail fetched.
+  strip_shortened: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    reconfigure: [{ strip_count: 3 }],
+  },
+
+  // The quality changed, then the stretch turned off, with a frame on screen:
+  // that frame is fetched again each time, and the thumbnails, also stretched
+  // by N.I.N.A., with the stretch.
+  restretched: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    images: "hold",
+    act: ({ load, log }) => {
+      const look = (card) => log.push(screen(card));
+      return {
+        "flat loads": load,
+        "quality 50": (card) => card.setConfig({ quality: 50 }),
+        "on screen": look,
+        "flat loads again": load,
+        "stretch off": (card) => card.setConfig({ quality: 50, stretch: false }),
+        "flat and thumbnails load": load,
+        "finally on screen": look,
+      };
+    },
+  },
+
+  // The quality changed while the newest frame is still loading: that frame
+  // lands, then is fetched once more at the new quality.
+  requality_mid_load: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    images: "hold",
+    act: ({ load, log }) => {
+      const look = (card) => log.push(screen(card));
+      return {
+        "quality 50": (card) => card.setConfig({ quality: 50 }),
+        "flat loads": load,
+        "on screen": look,
+        "flat loads again": load,
+        "finally on screen": look,
+      };
+    },
+  },
+
   // Exposing, with lights in the history but none this session: the readings
   // are the frame's own, and the session totals empty.
   exposing: { hass: (dump) => rig(dump, "site_configured").build() },

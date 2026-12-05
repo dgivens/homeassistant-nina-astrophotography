@@ -104,6 +104,7 @@ Write `scenarios/<card name>.mjs` exporting `scenarios`, keyed by name:
   draw: (card) => card._drawFrame(),  // optional, see below
   events: (dump) => [{ type: "nina_image_save", data: { … } }],  // optional
   after: (dump) => [rig(dump, "nina_unreachable").build()],  // optional
+  reconfigure: [{ show_strip: false }],  // optional, later configs
   folded: ["card"],  // optional, sections folded as a viewer would
   images: "hold",  // optional: images load only when `act` says
   act: ({ load, log, dump, hand, frame }) => ({ "pressed": (card) => … }),  // optional
@@ -128,6 +129,12 @@ restored placeholder; `Rig.beforeSetup()` drops every row but keeps the
 registry, as Home Assistant does before the entry sets up; `linkScenarios()`
 is the shared set of lost-link scenarios. A brief outage is not one of them:
 the integration keeps the last data through it, so a card never sees it.
+
+`reconfigure` is later configs, handed to `setConfig` in turn once the states
+are in, as the card editor does on every edit to a card it has already
+rendered. Each is logged as `setConfig <config>`, and the card is drawn again
+as after its first render. Unlike `act`, `render.html` applies them too, so
+the browser shows what a config change leaves.
 
 `events` are bus events `ops.mjs` fires at whatever the card subscribed to,
 once the first render has settled; each is logged, so the lines after it are

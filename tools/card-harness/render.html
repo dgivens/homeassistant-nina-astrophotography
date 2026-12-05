@@ -88,6 +88,10 @@
             await new Promise((resolve) => setTimeout(resolve));
             element.hass = { ...next, callWS: hass.callWS };
           }
+          for (const config of scenario.reconfigure ?? []) {
+            await new Promise((resolve) => setTimeout(resolve));
+            element.setConfig(config);
+          }
         } catch (error) {
           const shown = document.createElement("div");
           shown.className = "err";
