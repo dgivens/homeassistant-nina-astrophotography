@@ -204,6 +204,7 @@ class NinaSkyMapCard extends HTMLElement {
   }
 
   setConfig(config) {
+    const mount = this._rig && this._eid("sensor", "mount_altitude");
     // Per key: the editor sends a cleared field as `undefined`.
     this._config = {
       ...config,
@@ -213,7 +214,20 @@ class NinaSkyMapCard extends HTMLElement {
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
-    if (this._rendered) this._applyFolds();
+    if (this._hass) this._rig.refresh(this._hass);
+    // The trail is where another mount pointed.
+    if (mount && this._eid("sensor", "mount_altitude") !== mount) {
+      this._trail = [];
+      this._lastAlt = null;
+      this._lastAz = null;
+    }
+    this._trimTrail();
+    // The card editor configures the card it has already rendered.
+    if (this._rendered) {
+      this._sizeCanvas();
+      this._applyFolds();
+      if (this._hass) this.hass = this._hass;
+    }
   }
 
   connectedCallback() {
@@ -292,13 +306,16 @@ class NinaSkyMapCard extends HTMLElement {
     this._lastAz  = az;
     if (alt > 0) {
       this._trail.push({ alt, az, ts: Date.now() });
-      const maxLen = this._config.trail_length;
-      if (this._trail.length > maxLen) this._trail.shift();
+      this._trimTrail();
     }
   }
 
+  _trimTrail() {
+    const over = this._trail.length - this._config.trail_length;
+    if (over > 0) this._trail.splice(0, over);
+  }
+
   _buildDOM() {
-    const size = this._config.map_size;
     const html = `
       <style>${STYLE}</style>
       <ha-card>
@@ -312,8 +329,7 @@ class NinaSkyMapCard extends HTMLElement {
         </div>
         ${this._collapse.banner()}
         <div class="map-wrap" id="map-wrap">
-          <canvas id="sky" width="${size * this._dpr}" height="${size * this._dpr}"
-            style="width:${size}px;height:${size}px;"></canvas>
+          <canvas id="sky"></canvas>
           <span class="compass-label" id="cl-n"  style="top:8px;   left:50%">N</span>
           <span class="compass-label" id="cl-s"  style="bottom:8px;left:50%">S</span>
           <span class="compass-label" id="cl-e"  style="top:50%;   left:6px">E</span>
@@ -330,10 +346,22 @@ class NinaSkyMapCard extends HTMLElement {
     `;
     this.shadowRoot.innerHTML = html;
     this._canvas = this.shadowRoot.getElementById("sky");
+    this._sizeCanvas();
     this._ctx    = this._canvas.getContext("2d");
     this._canvas.addEventListener("click", e => this._onCanvasClick(e));
     this._canvas.addEventListener("mousemove", e => this._onCanvasHover(e));
     this._applyFolds();
+  }
+
+  // Sizing a canvas clears it, even to the size it has, so only a new size is
+  // set; the loop's next frame paints it.
+  _sizeCanvas() {
+    const size = this._config.map_size;
+    if (this._canvas.style.width === `${size}px`) return;
+    this._canvas.width = size * this._dpr;
+    this._canvas.height = size * this._dpr;
+    this._canvas.style.width = `${size}px`;
+    this._canvas.style.height = `${size}px`;
   }
 
   // The markup is built once, so a fold is applied to it rather than rendered.

@@ -33,7 +33,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
-import { displayed, interval, inUnit, missing, quantity, significant } from "./nina-units.js";
+import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
@@ -506,7 +506,7 @@ class NinaWeatherCard extends HTMLElement {
             <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
           </svg>
           <div>
-            <div class="title">${wxName}</div>
+            <div class="title">${safe(wxName)}</div>
             <div class="sub">${wxStatus}</div>
           </div>
           ${CHEVRON}

@@ -159,6 +159,7 @@ function describe(node, id, depth = 0) {
     Object.keys(node.style).length && `style=${JSON.stringify(node.style)}`,
     Object.keys(node.dataset).length && `data=${JSON.stringify(node.dataset)}`,
     Object.keys(node.attributes).length && `attrs=${JSON.stringify(node.attributes)}`,
+    node.hidden && "hidden",
     node.src && `src=${node.src}`,
     node.alt && `alt="${node.alt}"`,
     node.textContent !== "" && `text="${node.textContent}"`,

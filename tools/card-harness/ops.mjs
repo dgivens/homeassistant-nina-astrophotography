@@ -148,6 +148,19 @@ for (const next of scenario.after?.(dump) ?? []) {
   await new Promise((resolve) => setTimeout(resolve));
 }
 
+// Later configs, handed in turn to the card already rendered, as the card
+// editor does on every edit; each is drawn as the first render was.
+for (const config of scenario.reconfigure ?? []) {
+  log.push(`setConfig ${JSON.stringify(config)}`);
+  instance.setConfig(config);
+  if (scenario.draw) {
+    scenario.draw(instance);
+  } else {
+    frame();
+  }
+  for (let tick = 0; tick < 5; tick++) await new Promise((resolve) => setTimeout(resolve));
+}
+
 // What a viewer does once the states are in: each step is a function of the
 // card, logged by its name, so the lines after it are what it set off. A step
 // can start a load that queues another, so each gets a few ticks to settle.

@@ -180,6 +180,12 @@ export const scenarios = {
   // them, so every reading renders; only the name falls back.
   unsourced: { hass: (dump) => rig(dump, UP).without("weather_source").build() },
 
+  // A station naming itself with markup, which must print as named. The name is
+  // invented: no driver in the corpus reports one.
+  source_named_with_markup: {
+    hass: (dump) => rig(dump, UP).override(SOURCE, "<b>Station</b> & Co").build(),
+  },
+
   // The sky brightness cell turned off, as for a station that measures only
   // whole lux and so reads 0 all night. The other four sky cells stay.
   sky_brightness_off: {
