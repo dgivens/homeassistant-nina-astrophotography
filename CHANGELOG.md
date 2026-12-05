@@ -21,6 +21,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
+- **The unit suite checks every attribute name a card reads** against the
+  attributes the integration's entities publish in `card_states.json` (#347),
+  so a misspelt name in a card, or an attribute renamed in Python, fails a
+  test rather than showing as no data. A read in a form the check cannot parse
+  fails too.
 - **The card harness's scenarios take `attached`**, for a card that paints
   only on an element attached to a page, as the sky map does (#338). The
   `draw` hook, which no card needs, is gone: `ops.mjs` logs the paints a
@@ -76,6 +81,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   new size onto the old one, a shorter trail drops its oldest positions, and
   another rig's mount starts a fresh trail. Readings held through a lost link
   stay held through any edit but a change of rig.
+- **The image panel colours a light's HFR against the lights before it, and
+  the same way in the overlay and the stats row** (#339), never against a
+  fixed number of pixels, so a long focal length and a short refractor are
+  graded alike. A light is green up to 5% above the median HFR of up to ten
+  lights before it of the same target, filter and exposure, unless it found
+  under half their stars. It is amber more than 15% above that median, or
+  more than 25% above the first three lights of the run, which catches focus
+  drifting slowly. It is uncoloured between those, and until three such
+  lights have been taken. Hovering the HFR says what it was held against.
 - **The observatory card's filter and the weather card's station name print
   exactly as the rig reports them** (#326). A filter named in the profile, or
   a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
