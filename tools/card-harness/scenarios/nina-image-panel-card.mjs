@@ -190,9 +190,43 @@ export const scenarios = {
     },
   },
 
+  // Focus walking off through the H run, which no capture holds: each light
+  // 3% softer than the one before, with fewer stars found to match. No light
+  // is 15% over the ten before it, but the newest is over 25% softer than the
+  // run's first three, so amber.
+  drifting: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const run = row.attributes.recent_frames.filter((frame) => frame.filter === "H");
+      const frames = row.attributes.recent_frames.map((frame) => {
+        const k = run.length - 1 - run.indexOf(frame);
+        if (k >= run.length) return frame;
+        const factor = 1 + 0.03 * k;
+        return { ...frame, hfr: frame.hfr * factor, stars: Math.round(frame.stars / factor) };
+      });
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: frames })
+        .build();
+    },
+  },
+
+  // Thin cloud over the newest light, which no capture holds: 40% of the
+  // stars found, and the bright ones left a little sharper. Not 5% over the
+  // run, but too few stars to call it sharp, so uncoloured.
+  clouded: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const [newest, ...older] = row.attributes.recent_frames;
+      const clouded = { ...newest, hfr: newest.hfr * 0.95, stars: Math.round(newest.stars * 0.4) };
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: [clouded, ...older] })
+        .build();
+    },
+  },
+
   // `lights_only`'s night at three times the HFR, as a rig at a third of its
-  // image scale would measure it: every light over 4 px, and graded as
-  // `lights_only` grades it.
+  // image scale would measure it, which no capture is from: every light over
+  // 4 px, and graded as `lights_only` grades it.
   long_focal_length: {
     hass: (dump) => magnified(dump, NIGHT, 3).build(),
     config: { lights_only: true },

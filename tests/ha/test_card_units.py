@@ -585,15 +585,20 @@ HISTORY: list[dict[str, object]] = sorted(
 )
 
 
-def _graded(light: dict[str, object], lights: list[dict[str, object]]) -> dict | None:
+def _graded(
+    light: dict[str, object], lights: list[dict[str, object]]
+) -> dict[str, object] | None:
     [graded] = _run([["hfrGrade", light, lights]])
     assert graded is None or isinstance(graded, dict)
     return graded
 
 
-def _grade(light: dict[str, object], lights: list[dict[str, object]]) -> str | None:
+def _judged(
+    light: dict[str, object], lights: list[dict[str, object]]
+) -> tuple[object, object] | None:
+    """The grade and what set it."""
     graded = _graded(light, lights)
-    return None if graded is None else graded["grade"]
+    return None if graded is None else (graded["grade"], graded["why"])
 
 
 def _hfr(light: dict[str, object], factor: float) -> dict[str, object]:
@@ -603,49 +608,62 @@ def _hfr(light: dict[str, object], factor: float) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("factor", "grade"), [(1.0, "good"), (1.05, "good"), (1.1, ""), (1.25, "warn")]
+    ("factor", "judged"),
+    [
+        (1.0, ("good", None)),
+        pytest.param(1.05, ("good", None), marks=pytest.mark.synthetic),
+        pytest.param(1.1, ("", None), marks=pytest.mark.synthetic),
+        pytest.param(1.25, ("warn", "soft"), marks=pytest.mark.synthetic),
+    ],
 )
 def test_a_light_is_graded_against_the_lights_before_it_in_its_run(
-    factor: float, grade: str
+    factor: float, judged: tuple[str, str | None]
 ) -> None:
     newest = _hfr(HISTORY[-1], factor)
-    assert _grade(newest, [*HISTORY[:-1], newest]) == grade
+    assert _judged(newest, [*HISTORY[:-1], newest]) == judged
 
 
 def test_the_baseline_is_the_median_of_the_ten_lights_before() -> None:
     graded = _graded(HISTORY[-1], HISTORY)
+    assert graded is not None
     before = [light["hfr"] for light in HISTORY[-11:-1]]
-    assert graded == {
-        "grade": "good",
-        "baseline": pytest.approx(statistics.median(before)),  # type: ignore[arg-type]
-        "count": 10,
-    }
+    assert graded["baseline"] == pytest.approx(statistics.median(before))  # type: ignore[type-var]
+    assert graded["count"] == 10
+
+
+def test_a_light_listed_twice_is_counted_once() -> None:
+    graded = _graded(HISTORY[-1], [*HISTORY, *HISTORY])
+    assert graded is not None
+    assert graded["count"] == 10
 
 
 def test_a_light_that_has_left_the_list_is_still_graded() -> None:
-    assert _grade(HISTORY[-1], HISTORY[:-1]) == "good"
+    assert _judged(HISTORY[-1], HISTORY[:-1]) == ("good", None)
 
 
+@pytest.mark.synthetic
 @pytest.mark.parametrize("scale", [0.4, 3.0])
 @pytest.mark.parametrize("factor", [1.0, 1.1, 1.25])
 def test_a_grade_does_not_depend_on_the_image_scale(
     scale: float, factor: float
 ) -> None:
     scaled = [_hfr(light, scale) for light in HISTORY]
-    assert _grade(_hfr(scaled[-1], factor), scaled[:-1]) == _grade(
+    assert _judged(_hfr(scaled[-1], factor), scaled[:-1]) == _judged(
         _hfr(HISTORY[-1], factor), HISTORY[:-1]
     )
 
 
 def test_a_light_with_two_before_it_in_its_run_is_not_graded() -> None:
     third = [light for light in HISTORY if light["filter"] == "H"][2]
-    assert _grade(third, HISTORY) is None
+    graded = _graded(third, HISTORY)
+    assert graded == {"grade": "", "why": "few", "count": 2}
 
 
 def _light(
     minute: int,
     hfr: float | None = 1.44,
     *,
+    stars: int | None = 4000,
     target: str = "NGC 281",
     filter_name: str = "H",
     exposure: float = 600.0,
@@ -656,6 +674,7 @@ def _light(
         "filter": filter_name,
         "exposure": exposure,
         "hfr": hfr,
+        "stars": stars,
     }
 
 
@@ -673,13 +692,16 @@ SOFT = 1.8
 
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
-    ("before", "grade"),
+    ("before", "judged"),
     [
-        (_run_of((2, {}), (5, {"filter_name": "S"})), None),
-        (_run_of((2, {}), (5, {"exposure": 300.0})), None),
-        (_run_of((5, {}), (2, {"target": "M 31"}), (2, {})), None),
-        (_run_of((4, {}), (1, {"hfr": 3.0})), "warn"),
-        (_run_of((10, {"hfr": 1.0}), (10, {"hfr": 1.7})), ""),
+        (_run_of((2, {}), (5, {"filter_name": "S"})), ("", "few")),
+        (_run_of((2, {}), (5, {"exposure": 300.0})), ("", "few")),
+        (_run_of((5, {}), (2, {"target": "M 31"}), (2, {})), ("", "few")),
+        (_run_of((4, {}), (1, {"hfr": 3.0})), ("warn", "soft")),
+        (
+            _run_of((3, {"hfr": 1.7}), (15, {"hfr": 1.0}), (10, {"hfr": 1.7})),
+            ("", None),
+        ),
     ],
     ids=[
         "other filters do not count",
@@ -690,16 +712,51 @@ SOFT = 1.8
     ],
 )
 def test_a_run_is_the_lights_since_the_target_changed_of_one_filter_and_exposure(
-    before: list[dict[str, object]], grade: str | None
+    before: list[dict[str, object]], judged: tuple[str, str | None]
 ) -> None:
     light = _light(59, SOFT)
-    assert _grade(light, [*before, light]) == grade
+    assert _judged(light, [*before, light]) == judged
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("before", "hfr", "judged"),
+    [
+        # Graded on whole percent, as printed: 1.05 and 1.15 of 2.0.
+        (_run_of((3, {"hfr": 2.0})), 2.1, ("good", None)),
+        (_run_of((3, {"hfr": 2.0})), 2.3, ("", None)),
+        (_run_of((3, {"hfr": 2.0})), 2.32, ("warn", "soft")),
+        # A slow rise: under 15% over the ten before, over 25% since the start.
+        (_run_of((3, {"hfr": 2.0}), (10, {"hfr": 2.3})), 2.5, ("", None)),
+        (_run_of((3, {"hfr": 2.0}), (10, {"hfr": 2.3})), 2.52, ("warn", "drift")),
+    ],
+    ids=["5% over", "15% over", "16% over", "25% drift", "26% drift"],
+)
+def test_a_light_is_soft_over_15_percent_or_drifted_over_25(
+    before: list[dict[str, object]], hfr: float, judged: tuple[str, str | None]
+) -> None:
+    light = _light(59, hfr)
+    assert _judged(light, [*before, light]) == judged
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("stars", "judged"),
+    [(2000, ("good", None)), (1999, ("", "stars")), (None, ("good", None))],
+    ids=["half the stars", "under half", "no star count"],
+)
+def test_a_sharp_light_with_under_half_the_stars_is_not_called_sharp(
+    stars: int | None, judged: tuple[str, str | None]
+) -> None:
+    light = _light(59, 1.3, stars=stars)
+    assert _judged(light, [*_run_of((5, {})), light]) == judged
 
 
 @pytest.mark.synthetic
 def test_lights_after_a_light_do_not_grade_it() -> None:
     light = _light(0, SOFT)
-    assert _grade(light, [light, *(_light(minute) for minute in range(1, 11))]) is None
+    after = [_light(minute) for minute in range(1, 11)]
+    assert _judged(light, [light, *after]) == ("", "few")
 
 
 def test_a_frame_with_no_hfr_is_not_graded() -> None:
@@ -710,4 +767,4 @@ def test_a_frame_with_no_hfr_is_not_graded() -> None:
         ]
         if frame["image_type"] == "FLAT"
     )
-    assert _grade(flat, HISTORY) is None
+    assert _graded(flat, HISTORY) is None

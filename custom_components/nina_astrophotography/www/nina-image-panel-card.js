@@ -26,8 +26,9 @@
  *
  * A light's HFR is coloured, in the overlay and the stats row alike, against
  * the lights before it in its run (`hfrGrade` in `nina-units.js`), never
- * against a number of pixels: green on par with them, amber more than 15%
- * softer, and uncoloured until three such lights are held.
+ * against a number of pixels: green on par with them, unless it found under
+ * half their stars, amber more than 15% softer or more than 25% softer than the run's start,
+ * and uncoloured until three such lights are held.
  *
  * "Lights only" limits the main image and the strip to lights, so a flat run
  * leaves the last sub on screen. `lights_only` sets it, and a browser that
@@ -1096,21 +1097,37 @@ class NinaImagePanelCard extends HTMLElement {
   // The frame's HFR against the lights before it in its run, from every light
   // the card holds: the session's, and the history's, which outlasts a
   // session.
+  // A frame of another type is not held against lights.
   _hfrGrade(frame) {
+    if (frame.image_type && frame.image_type !== "LIGHT") return null;
     const session = this._attr(this._eid("sensor", "last_image_hfr"), "recent_lights", []);
     const history = this._allFrames().filter((f) => f.image_type === "LIGHT");
     return hfrGrade(frame, [...session, ...history]);
   }
 
-  // What a graded HFR was held against, as its tooltip: "+18% on the median of
-  // the last 10 H lights (1.44 px)". Empty for none.
+  // What set a grade, as the HFR's tooltip: "+25% against the median of the 10
+  // H 600 s lights before it (1.45 px)". Empty for none.
   _hfrTitle(frame, judged) {
     if (!judged) return "";
-    const change = Math.round((frame.hfr / judged.baseline - 1) * 100);
-    const lights = [frame.filter, "lights"].filter(Boolean).join(" ");
-    const sign = change > 0 ? "+" : change < 0 ? "−" : "±";
-    return `${sign}${Math.abs(change)}% on the median of the last `
-      + `${judged.count} ${lights} (${judged.baseline.toFixed(2)} px)`;
+    const exposure = finite(frame.exposure);
+    const kind = [frame.filter, exposure > 0 && `${Number(exposure.toPrecision(3))} s`]
+      .filter(Boolean).join(" ");
+    const lights = (n, count = n) => `${count} ${kind ? `${kind} ` : ""}light${n === 1 ? "" : "s"}`;
+    if (judged.why === "few") {
+      const n = judged.count;
+      return `${lights(n, `${n || "No"} earlier`)} in this run; grading starts at 3`;
+    }
+    const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}%`;
+    const against = `${signed(judged.change)} against the median of the `
+      + `${lights(judged.count)} before it (${judged.baseline.toFixed(2)} px)`;
+    if (judged.why === "drift") {
+      return `${signed(judged.drift)} against the first ${lights(3)} of this run `
+        + `(${judged.anchor.toFixed(2)} px); ${against}`;
+    }
+    if (judged.why === "stars") {
+      return `${against}, but ${Math.round(judged.stars * 100)}% of their stars`;
+    }
+    return against;
   }
 
   // The running exposure's seconds left, which the header counts down, and how
