@@ -1,5 +1,5 @@
 """The integration installs its blueprints, keeps them current, and flags an
-automation still on a copy imported from GitHub.
+automation still on a copy imported from GitHub or on a retired blueprint.
 """
 
 from pathlib import Path
@@ -28,6 +28,7 @@ from helpers import state_of
 from tests.ha.conftest import MANAGED
 
 FLIP = "meridian_flip_warning.yaml"
+RETIRED_ABORT = "weather_abort.yaml"
 MANAGED_FLIP = f"{MANAGED_FOLDER}/{FLIP}"
 IMPORTED_FLIP = f"dgivens/{FLIP}"
 OURS = (
@@ -36,13 +37,14 @@ OURS = (
 )
 
 
-def _repairs(hass: HomeAssistant) -> list[str]:
-    """The imported paths an open repair names."""
+def _repairs(hass: HomeAssistant, kind: str = "imported_blueprint") -> list[str]:
+    """The blueprint paths the open repairs of `kind` name."""
+    placeholder = "imported" if kind == "imported_blueprint" else "blueprint"
     return [
-        issue.translation_placeholders["imported"]
+        issue.translation_placeholders[placeholder]
         for issue in ir.async_get(hass).issues.values()
         if issue.domain == DOMAIN
-        and issue.translation_key == "imported_blueprint"
+        and issue.translation_key == kind
         and issue.translation_placeholders
     ]
 
@@ -65,6 +67,23 @@ def _imported(source_url: str) -> str:
     )
 
 
+def _retired(source_url: str | None = None) -> str:
+    """A retired blueprint, as it was last installed or imported."""
+    source = f"  source_url: {source_url}\n" if source_url else ""
+    return (
+        "blueprint:\n"
+        "  name: Retired\n"
+        "  domain: automation\n"
+        f"{source}"
+        "  input:\n"
+        "    watched: {}\n"
+        "triggers:\n"
+        "  - trigger: state\n"
+        "    entity_id: !input watched\n"
+        "actions: []\n"
+    )
+
+
 def _write(hass: HomeAssistant, path: str, content: str) -> None:
     target = Path(hass.config.path("blueprints/automation", path))
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -72,13 +91,17 @@ def _write(hass: HomeAssistant, path: str, content: str) -> None:
 
 
 def _configure(hass: HomeAssistant, path: str) -> dict:
-    """Write the flip warning on `path` into `configuration.yaml`, which an
-    automation reload reads.
+    """Write an automation on the blueprint at `path` into
+    `configuration.yaml`, which an automation reload reads.
     """
-    inputs = {
-        "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
-        "notify_target": ["notify.phone"],
-    }
+    inputs: dict[str, object] = (
+        {
+            "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
+            "notify_target": ["notify.phone"],
+        }
+        if path.endswith(FLIP)
+        else {"watched": "binary_sensor.rig_safety_monitor_unsafe"}
+    )
     config = {
         AUTOMATION_DOMAIN: [
             {"alias": "Flip warning", "use_blueprint": {"path": path, "input": inputs}}
@@ -186,3 +209,38 @@ async def test_the_repair_clears_once_the_automation_uses_the_managed_copy(
     await hass.async_block_till_done()
 
     assert _repairs(hass) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "content", "raised"),
+    [
+        (f"{MANAGED_FOLDER}/{RETIRED_ABORT}", _retired(), True),
+        (f"dgivens/{RETIRED_ABORT}", _retired(OURS), True),
+        (f"someone/{RETIRED_ABORT}", _retired("https://github.com/someone/x"), False),
+    ],
+    ids=["managed", "imported", "another-repository"],
+)
+async def test_an_automation_on_a_retired_blueprint_raises_a_repair(
+    hass: HomeAssistant, config_entry, rig, path: str, content: str, raised: bool
+) -> None:
+    _write(hass, path, content)
+    await _set_up_automation(hass, path)
+
+    await _set_up(hass, config_entry)
+
+    assert _repairs(hass, "retired_blueprint") == ([path] if raised else [])
+
+
+async def test_the_retired_repair_clears_once_no_automation_uses_it(
+    hass: HomeAssistant, config_entry, rig
+) -> None:
+    retired = f"{MANAGED_FOLDER}/{RETIRED_ABORT}"
+    _write(hass, retired, _retired())
+    await _set_up_automation(hass, retired)
+    await _set_up(hass, config_entry)
+
+    _configure(hass, MANAGED_FLIP)
+    await hass.services.async_call(AUTOMATION_DOMAIN, SERVICE_RELOAD, blocking=True)
+    await hass.async_block_till_done()
+
+    assert _repairs(hass, "retired_blueprint") == []

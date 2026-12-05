@@ -16,10 +16,10 @@ blueprint:
     Waiting is most of what a sequence does — for darkness, for a target's
     start window, for moon separation, for a safety loop — so the quiet arm is
     gated hard. It is silent while the sequence is waiting, for a settling
-    period after a wait ends, while conditions are unsafe (the abort blueprint
-    owns that case), and, unless you turn that off, in daylight. A Wait for
-    Time Span shorter than the quiet period does neither: it paces a retry
-    loop, which is how a stall often looks. Its clock starts when the last of
+    period after a wait ends, while conditions are unsafe (N.I.N.A.'s own
+    safety handling owns that case), and, unless you turn that off, in
+    daylight. A Wait for Time Span shorter than the quiet period does neither:
+    it paces a retry loop, which is how a stall often looks. Its clock starts when the last of
     those opens — for a wait, when the wait ends, not its settle — and not when
     the sequence started: a rig that has only just been let work has not
     stalled.
@@ -94,15 +94,13 @@ blueprint:
           name: Unsafe conditions
           description: >-
             The rig's "Unsafe" sensor — on when conditions are unsafe. A rig
-            holding station under cloud is behaving correctly, and the
-            unsafe-conditions abort blueprint is the one that speaks.
+            holding station under cloud is behaving correctly.
 
             WIRE THIS IF YOUR RIG HAS A SAFETY MONITOR. Leaving it empty is
             correct only on a rig that has none — the entity does not exist
             there, so a required field would make this blueprint impossible to
             save. A rig that HAS a monitor and skips this will be alerted
-            through every weather hold, which is exactly the case the
-            unsafe-conditions abort blueprint already owns.
+            through every weather hold.
           default: []
           selector:
             entity:
@@ -828,7 +826,7 @@ conditions:
           #
           # An unsafe verdict over frozen weather readings may be as stale as
           # they are, so it mutes nothing.
-          - alias: "Conditions are not unsafe — the abort blueprint owns that"
+          - alias: "Conditions are not unsafe — a safety hold is not a stall"
             condition: template
             value_template: >
               {% set monitor = expand(safety_unsafe) | first | default(none) %}

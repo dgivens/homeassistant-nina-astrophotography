@@ -262,15 +262,16 @@ reload.
 
 ## Blueprints
 
-The integration installs twelve blueprints, which you'll find under
+The integration installs nine blueprints, which you'll find under
 **Settings → Automations & Scenes → Blueprints**. Click **Create automation**
 on one and pick your rig's entities; each describes its inputs there.
 
+The blueprints notify. Starting a night, ending it and closing up for unsafe
+conditions are left to N.I.N.A.'s sequencer, which reacts to the safety monitor
+itself and keeps working when Home Assistant does not.
+
 | Blueprint | What it does |
 |---|---|
-| [Session startup](custom_components/nina_astrophotography/blueprints/session_startup.yaml) | At a set time, if the safety monitor reads safe: unpark, optionally open the dome, cool the camera, then load and start a sequence. |
-| [Session shutdown](custom_components/nina_astrophotography/blueprints/session_shutdown.yaml) | At a set time, wait up to two hours for the sequence to finish, then stop it, park, optionally close the dome, and warm the camera. |
-| [Unsafe conditions abort](custom_components/nina_astrophotography/blueprints/weather_abort.yaml) | When the safety monitor reports unsafe or stops reporting: stop the sequence, park, warm the camera and optionally close the dome. Can resume when conditions clear. |
 | [Meridian flip warning](custom_components/nina_astrophotography/blueprints/meridian_flip_warning.yaml) | Notifies before a meridian flip, when it starts, and when it finishes. |
 | [Imaging stall alert](custom_components/nina_astrophotography/blueprints/imaging_stall_alert.yaml) | Notifies when frames stop for a bad reason, such as N.I.N.A. unreachable or the mount parked mid-sequence, and when they resume. [Details](docs/reference.md#the-imaging-stall-alert-blueprint). |
 | [Guiding alert](custom_components/nina_astrophotography/blueprints/guiding_alert.yaml) | Notifies, and optionally runs autofocus, when guiding RMS stays high. |
@@ -286,7 +287,9 @@ on one and pick your rig's entities; each describes its inputs there.
 > and each start of Home Assistant brings them up to the installed release, so
 > every automation built from one picks up its fixes. An input a release has
 > shipped keeps its name, and a new one comes with a default, so your
-> automations keep working across updates.
+> automations keep working across updates. A blueprint a release retires is
+> left in the folder, so an automation on it keeps running, and a repair names
+> each one.
 >
 > An edit to a file in that folder is overwritten by the next update. To change
 > what an automation does, open it and choose **⋮ → Take control**, which turns

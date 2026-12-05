@@ -728,6 +728,10 @@
     "imported_blueprint": {
       "title": "An automation runs an imported copy of a N.I.N.A. blueprint",
       "description": "`{imported}` is a copy of a N.I.N.A. blueprint imported from GitHub, and these automations still use it: {automations}. Nothing updates an imported copy, so they miss every fix made to the blueprint since it was imported.\n\nThe integration installs its own copy, `{managed}`, and updates it with each release. Open each automation, choose **⋮ → Edit in YAML**, change `path: {imported}` to `path: {managed}`, and save. Every input you set carries over.\n\nThen restart Home Assistant: until it restarts, an automation whose blueprint changed only in its description or comments still reports the old copy, so this repair stays open and Home Assistant refuses to delete that copy. After the restart, delete `{imported}` under **Settings → Automations & scenes → Blueprints**."
+    },
+    "retired_blueprint": {
+      "title": "An automation runs a retired N.I.N.A. blueprint",
+      "description": "`{blueprint}` is a N.I.N.A. blueprint that is no longer shipped or maintained, and these automations still use it: {automations}. They keep running on the copy you have, but it gets no further fixes.\n\nStarting a night, ending it and closing up for unsafe conditions are best left to N.I.N.A. itself, which does not depend on Home Assistant staying up: its sequencer can react to the safety monitor, and its dome settings can close the shutter when the monitor reports unsafe. The integration's blueprints only notify.\n\nOnce N.I.N.A. does that job, delete these automations, then delete `{blueprint}` under **Settings → Automations & scenes → Blueprints**."
     }
   }
 }

@@ -824,8 +824,8 @@ async def test_every_remaining_service_reaches_its_own_endpoint(
     hass: HomeAssistant, loaded_entry, rig, service: str, path: str
 ) -> None:
     """The handlers that differ only in the endpoint they send. `dome_close` is
-    the roof: the abort blueprint calls it, and a handler pointed at the wrong
-    path is answered `Success: true`. `dome_open` is refused on this rig's
+    the roof, and a handler pointed at the wrong path is answered
+    `Success: true`. `dome_open` is refused on this rig's
     unsafe monitor, so `test_dome.py` sends it.
     """
     data: dict[str, Any] = {"temperature": -10} if service == "camera_cool" else {}

@@ -51,11 +51,10 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 ## Read this before writing automations
 
 - **`binary_sensor.<instance>_safety_monitor_unsafe` is `on` when it is
-  unsafe.** Trigger an abort on `to: "on"`. An automation triggering on
+  unsafe.** Trigger on `to: "on"`. An automation triggering on
   `"off"` fires when the sky clears.
 - **Don't use weather sensors as a safety source.** Forecast-based sources can
-  report clear skies under cloud. Abort on the safety monitor; use weather
-  only to decide whether to resume.
+  report clear skies under cloud. Rely on the safety monitor.
 - **A disconnected device's entities become `unavailable`, not `off`.**
 - **`mount_slew` takes J2000 coordinates in degrees.** Catalogues give RA in
   hours: multiply by 15. Don't feed it the mount RA sensor, which reports hours
@@ -583,8 +582,7 @@ It fires in three cases:
 | Parked | the mount parks while the sequencer is still running |
 | Quiet | *imaging* has been off for 20 minutes, or no frame has been saved for your longest exposure (default 600 s) plus 30 minutes. Checked every minute. |
 
-Pick the rig's *Reachable* sensor for *rig reachable*, in this blueprint and in
-`weather_abort.yaml`. It is optional so that automations made from the older
+Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older
 blueprints keep loading, but without it a lost rig is reported one outage grace
 period later.
 
@@ -602,7 +600,7 @@ blueprint inputs.
 It also stays quiet in these situations you should know about:
 
 - **While conditions are unsafe.** The rig waiting out bad weather is working
-  correctly, and `weather_abort.yaml` handles that case. If your rig has a
+  correctly, and N.I.N.A.'s own safety handling covers that case. If your rig has a
   safety monitor, fill in the safety input; if you leave it empty you'll get an
   alert during every weather hold.
 - **In daylight,** because `night_only` is on by default. Turn it off for solar
@@ -764,16 +762,13 @@ readings has to check this sensor. Reconnecting the weather source in N.I.N.A.
 clears a driver that stopped reading, such as N.I.N.A.'s OpenWeatherMap client
 after a network error; if the readings still hold, the station or its feed has
 stopped. The weather card shows the freeze in place of a safe verdict and dims
-the readings. The weather readings frozen blueprint notifies; the unsafe
-conditions abort holds its resume while the sensor is on, and the imaging
-stall alert stops letting an unsafe verdict mute it, once you pick the sensor
-in each.
+the readings. The weather readings frozen blueprint notifies, and the imaging
+stall alert stops letting an unsafe verdict mute it once you pick the sensor.
 
 Don't use weather readings to decide it's safe to image. Forecast-based
 sources such as OpenMeteo are gridded forecasts updated every 10 minutes, and
 can report 0% cloud while you're under one. Use
-`binary_sensor.<instance>_safety_monitor_unsafe` to abort. Weather readings are
-fine for holding back a resume after an abort.
+`binary_sensor.<instance>_safety_monitor_unsafe` instead.
 
 ## Flats
 
@@ -1335,8 +1330,7 @@ has none.
 `sensor.<instance>_dome_shutter_status` reads `open`, `closed`, `opening`,
 `closing` or `error`. A driver with no shutter reads `unknown`. A roof-close
 automation should wait for `closed` rather than trust the close command: N.I.N.A.
-answers it before the roof moves. `session_shutdown.yaml` and
-`weather_abort.yaml` do this when you give them the shutter status.
+answers it before the roof moves.
 
 The shutter status also carries N.I.N.A.'s own dome interlocks from your
 profile, which N.I.N.A. enforces whatever Home Assistant does. Each is `true`

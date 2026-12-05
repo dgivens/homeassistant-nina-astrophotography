@@ -42,6 +42,17 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   beside one of their warnings, and the collapsed cards with what they keep
   on screen (#378).
 
+### Removed
+
+- **The session startup, session shutdown and unsafe conditions abort
+  blueprints are no longer shipped.** Starting a night, ending it and closing
+  up for unsafe conditions are best left to N.I.N.A.'s sequencer and its dome
+  settings, which react to the safety monitor without depending on Home
+  Assistant; the integration's blueprints only notify. A copy already
+  installed stays where it is, so an automation built on one keeps running,
+  but it gets no further fixes. A repair names each automation still using
+  one, and clears once none does.
+
 ### Fixed
 
 - **The weather card's Temperature, Dew Point, Rain rate, Sky temp, Cloud

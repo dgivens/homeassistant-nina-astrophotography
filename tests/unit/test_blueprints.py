@@ -151,30 +151,6 @@ def _blueprint(name: str) -> dict:
     return doc
 
 
-def test_the_abort_triggers_on_the_safety_signals_and_nothing_else() -> None:
-    """Four things at once, because they are one decision.
-
-    `on` is UNSAFE — the SAFETY device class — so an abort written `to: "off"`
-    fires when the sky CLEARS. The monitor's own dropout is a second trigger,
-    held 30 s so one missed poll is not an abort, and `from: "on"` because that
-    sensor reads `off` all day: without it every restart in daylight would park
-    the mount. An unreachable rig only notifies, through the Reachable sensor
-    or, without one, the monitor's row going unavailable. And no weather channel
-    triggers any of it — a forecast source reads 0% cloud under cloud.
-    """
-    triggers = _blueprint("weather_abort.yaml")["triggers"]
-
-    assert [
-        (t["id"], t["entity_id"], t.get("from"), t["to"], t.get("for"))
-        for t in triggers
-    ] == [
-        ("unsafe", "safety_unsafe", None, "on", None),
-        ("monitor_lost", "safety_connected", "on", "off", "00:00:30"),
-        ("rig_unreachable", "rig_reachable", None, ["off", "unavailable"], "00:02:00"),
-        ("rig_unreachable", "safety_connected", None, "unavailable", "00:02:00"),
-    ]
-
-
 def test_the_meridian_warning_triggers_on_the_flip_event() -> None:
     """The flip fires somewhere between the reading reaching (Max - Min) and
     reaching zero, and both bounds are per-profile — so N.I.N.A.'s own event is

@@ -9,6 +9,7 @@ one.
 """
 
 import asyncio
+from collections.abc import Callable
 import hashlib
 import logging
 from pathlib import Path
@@ -37,10 +38,17 @@ SHIPPED = frozenset(path.name for path in SHIPPED_DIR.glob("*.yaml"))
 # every managed blueprint's path.
 MANAGED_FOLDER = DOMAIN
 
+# Blueprints no longer shipped. An installed copy is left in place, since
+# deleting it would break the automations built on it; a repair says so instead.
+RETIRED = frozenset(
+    {"session_shutdown.yaml", "session_startup.yaml", "weather_abort.yaml"}
+)
+
 # The repository a copy imported from GitHub names in its `source_url`,
 # whichever ref and host the import used.
 _IMPORTED_FROM = "dgivens/homeassistant-nina-astrophotography/"
-_ISSUE_PREFIX = "imported_blueprint_"
+_IMPORTED = "imported_blueprint"
+_RETIRED = "retired_blueprint"
 
 
 def _install(target: Path, written: list[str]) -> None:
@@ -80,9 +88,10 @@ async def async_install_blueprints(hass: HomeAssistant) -> None:
         await hass.services.async_call(AUTOMATION_DOMAIN, SERVICE_RELOAD)
 
 
-async def async_track_imported_copies(hass: HomeAssistant) -> None:
-    """Raise a repair for each imported copy an automation still uses, now and
-    whenever the automations reload, which is also when one is saved.
+async def async_track_blueprint_users(hass: HomeAssistant) -> None:
+    """Raise a repair for each imported or retired copy an automation still
+    uses, now and whenever the automations reload, which is also when one is
+    saved.
     """
 
     # Serialised, so a check from an earlier reload cannot finish last.
@@ -90,15 +99,16 @@ async def async_track_imported_copies(hass: HomeAssistant) -> None:
 
     async def _check(_: Event | None = None) -> None:
         async with lock:
-            await _async_raise_imported_copy_issues(hass)
+            await _async_raise_blueprint_issues(hass)
 
     hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _check)
     await _check()
 
 
-async def _async_raise_imported_copy_issues(hass: HomeAssistant) -> None:
-    """Raise a repair for each imported copy an automation uses, naming the
-    managed copy to move it onto.
+async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
+    """Raise a repair for each of our blueprints an automation uses that it
+    should not: an imported copy, naming the managed copy to move it onto, or
+    a retired one, managed or imported.
 
     The automation is never rewritten: the user changes its blueprint path.
     Home Assistant keeps an automation whose substituted config is unchanged,
@@ -109,40 +119,61 @@ async def _async_raise_imported_copy_issues(hass: HomeAssistant) -> None:
     users: dict[str, list[str]] = {}
     for entity_id in hass.states.async_entity_ids(AUTOMATION_DOMAIN):
         path = blueprint_in_automation(hass, entity_id)
-        if path is None or path.startswith(f"{MANAGED_FOLDER}/"):
-            continue
-        if Path(path).name in SHIPPED:
+        if path is not None and Path(path).name in SHIPPED | RETIRED:
             users.setdefault(path, []).append(entity_id)
 
     blueprints = async_get_blueprints(hass)
     imported: dict[str, list[str]] = {}
+    retired: dict[str, list[str]] = {}
     for path, entity_ids in users.items():
-        try:
-            blueprint = await blueprints.async_get_blueprint(path)
-        except HomeAssistantError:  # a copy that no longer loads
-            continue
-        if _IMPORTED_FROM in (blueprint.metadata.get("source_url") or ""):
+        managed = path.startswith(f"{MANAGED_FOLDER}/")
+        if not managed:
+            try:
+                blueprint = await blueprints.async_get_blueprint(path)
+            except HomeAssistantError:  # a copy that no longer loads
+                continue
+            if _IMPORTED_FROM not in (blueprint.metadata.get("source_url") or ""):
+                continue
+        if Path(path).name in RETIRED:
+            retired[path] = entity_ids
+        elif not managed:
             imported[path] = entity_ids
 
-    _sync_issues(hass, imported)
+    _sync_issues(
+        hass,
+        _IMPORTED,
+        imported,
+        lambda path: {
+            "imported": path,
+            "managed": f"{MANAGED_FOLDER}/{Path(path).name}",
+        },
+    )
+    _sync_issues(hass, _RETIRED, retired, lambda path: {"blueprint": path})
 
 
 @callback
-def _sync_issues(hass: HomeAssistant, imported: dict[str, list[str]]) -> None:
-    """Make the open imported-copy repairs exactly the ones for `imported`."""
-    wanted = {_issue_id(path): path for path in imported}
+def _sync_issues(
+    hass: HomeAssistant,
+    kind: str,
+    found: dict[str, list[str]],
+    placeholders: Callable[[str], dict[str, str]],
+) -> None:
+    """Make the open repairs of `kind` exactly the ones for `found`, the
+    automations using each blueprint path.
+    """
+    wanted = {_issue_id(kind, path): path for path in found}
     registry = ir.async_get(hass)
     for domain, issue_id in list(registry.issues):
         if (
             domain == DOMAIN
-            and issue_id.startswith(_ISSUE_PREFIX)
+            and issue_id.startswith(f"{kind}_")
             and issue_id not in wanted
         ):
             ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id, path in wanted.items():
         names = [
             state.name if (state := hass.states.get(entity_id)) else entity_id
-            for entity_id in imported[path]
+            for entity_id in found[path]
         ]
         ir.async_create_issue(
             hass,
@@ -150,17 +181,16 @@ def _sync_issues(hass: HomeAssistant, imported: dict[str, list[str]]) -> None:
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="imported_blueprint",
+            translation_key=kind,
             translation_placeholders={
                 "automations": ", ".join(sorted(names)),
-                "imported": path,
-                "managed": f"{MANAGED_FOLDER}/{Path(path).name}",
+                **placeholders(path),
             },
         )
 
 
-def _issue_id(path: str) -> str:
+def _issue_id(kind: str, path: str) -> str:
     """An id per path; a hash, since paths differing only in case or
     punctuation are distinct files.
     """
-    return _ISSUE_PREFIX + hashlib.sha256(path.encode()).hexdigest()[:16]
+    return f"{kind}_" + hashlib.sha256(path.encode()).hexdigest()[:16]

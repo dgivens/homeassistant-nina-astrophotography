@@ -39,7 +39,7 @@ from .api.errors import (
 )
 from .api.models import FlatDeviceModel, NinaEvent
 from .api.v2 import NinaClientV2, NinaEventStream
-from .blueprint_sync import async_install_blueprints, async_track_imported_copies
+from .blueprint_sync import async_install_blueprints, async_track_blueprint_users
 from .const import (
     CAMERA_SETPOINT_RANGE,
     CONF_HOST,
@@ -151,7 +151,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await async_serve_cards(hass)
     await async_register_frontend_resources(hass)
     await async_install_blueprints(hass)
-    await async_track_imported_copies(hass)
+    await async_track_blueprint_users(hass)
     return True
 
 

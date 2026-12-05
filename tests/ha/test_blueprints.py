@@ -6,8 +6,8 @@ bound to nothing, a hardcoded entity id. This checks the part only Home
 Assistant can — that the triggers, conditions and actions are ones it accepts.
 Both input sets are exercised because the defaults are what a user actually
 gets, and an `enabled: !input` branch that is off by default is otherwise never
-built. A blueprint that fails this is inert on the rig, and for the abort
-blueprint that means a roof that never closes.
+built. A blueprint that fails this is inert on the rig: an alert that never
+fires.
 """
 
 from pathlib import Path
@@ -77,21 +77,6 @@ REQUIRED: dict[str, dict[str, object]] = {
         "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
         "notify_target": ["notify.phone"],
     },
-    "session_shutdown.yaml": {
-        "nina_rig": "device-id",
-        "sequence_running": "binary_sensor.rig_sequencer_running",
-        "mount_parked": "binary_sensor.rig_mount_at_park",
-    },
-    "session_startup.yaml": {
-        "nina_rig": "device-id",
-        "safety_unsafe": "binary_sensor.rig_safety_monitor_unsafe",
-    },
-    "weather_abort.yaml": {
-        "nina_rig": "device-id",
-        "safety_unsafe": "binary_sensor.rig_safety_monitor_unsafe",
-        "safety_connected": "binary_sensor.rig_safety_monitor_connected",
-        "mount_parked": "binary_sensor.rig_mount_at_park",
-    },
     "weather_frozen_alert.yaml": {
         "weather_frozen": "binary_sensor.rig_weather_readings_frozen",
         "notify_target": ["notify.phone"],
@@ -143,33 +128,6 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "escalations": 3,
     },
     "meridian_flip_warning.yaml": {},
-    "session_shutdown.yaml": {
-        "close_dome": True,
-        "dome_shutter": ["sensor.rig_dome_shutter_status"],
-        "close_timeout_minutes": 10,
-        "notify_target": ["notify.phone"],
-    },
-    "session_startup.yaml": {
-        "open_dome": True,
-        "sequence_name": "Autumn",
-        "notify_target": ["notify.phone"],
-    },
-    "weather_abort.yaml": {
-        "rig_reachable": ["binary_sensor.rig_reachable"],
-        "weather_frozen": ["binary_sensor.rig_weather_readings_frozen"],
-        "close_dome": True,
-        "dome_shutter": ["sensor.rig_dome_shutter_status"],
-        "close_timeout_minutes": 10,
-        "auto_resume": True,
-        "notify_target": ["notify.phone"],
-        "resume_conditions": [
-            {
-                "condition": "numeric_state",
-                "entity_id": "sensor.rig_weather_wind_speed",
-                "below": 10,
-            },
-        ],
-    },
     "weather_frozen_alert.yaml": {},
 }
 
@@ -275,54 +233,6 @@ RELEASED: dict[str, frozenset[str]] = {
     "meridian_flip_warning.yaml": frozenset(
         {"flip_sensor", "notify_target", "warning_minutes"}
     ),
-    "session_shutdown.yaml": frozenset(
-        {
-            "close_dome",
-            "close_timeout_minutes",
-            "dome_shutter",
-            "mount_parked",
-            "nina_rig",
-            "notify_target",
-            "only_if_sequence_stopped",
-            "sequence_running",
-            "trigger_time",
-            "warming_ramp_minutes",
-        }
-    ),
-    "session_startup.yaml": frozenset(
-        {
-            "camera_target_temp",
-            "cooling_ramp_minutes",
-            "cooling_wait_minutes",
-            "nina_rig",
-            "notify_target",
-            "open_dome",
-            "safety_unsafe",
-            "sequence_name",
-            "trigger_time",
-        }
-    ),
-    "weather_abort.yaml": frozenset(
-        {
-            "auto_resume",
-            "close_dome",
-            "close_timeout_minutes",
-            "dome_shutter",
-            "mount_parked",
-            "nina_rig",
-            "notify_target",
-            "park_mount",
-            "resume_conditions",
-            "resume_delay_minutes",
-            "rig_reachable",
-            "safety_connected",
-            "safety_unsafe",
-            "stop_sequence",
-            "warm_camera",
-            "warming_minutes",
-            "weather_frozen",
-        }
-    ),
     "weather_frozen_alert.yaml": frozenset({"notify_target", "weather_frozen"}),
 }
 
@@ -385,13 +295,6 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
         }
     ),
     "meridian_flip_warning.yaml": frozenset({"flip_sensor", "notify_target"}),
-    "session_shutdown.yaml": frozenset(
-        {"mount_parked", "nina_rig", "sequence_running"}
-    ),
-    "session_startup.yaml": frozenset({"nina_rig", "safety_unsafe"}),
-    "weather_abort.yaml": frozenset(
-        {"mount_parked", "nina_rig", "safety_connected", "safety_unsafe"}
-    ),
     "weather_frozen_alert.yaml": frozenset({"notify_target", "weather_frozen"}),
 }
 

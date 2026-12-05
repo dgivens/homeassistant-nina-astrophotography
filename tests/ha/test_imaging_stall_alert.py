@@ -166,7 +166,7 @@ async def start_sequence(hass: HomeAssistant, clock, when=T0) -> None:
         ({}, "binary_sensor.rig_sequencer_running", "off", False),
         # A target-window wait is hours of nothing.
         ({}, "binary_sensor.rig_scheduler_waiting", "on", False),
-        # A safety hold belongs to the abort blueprint.
+        # A safety hold is N.I.N.A.'s own, not a stall.
         ({}, SAFETY, "on", False),
         # A daytime wait for darkness is the twelve-hour case `night_only` is for.
         ({}, "sun.sun", "above_horizon", False),
