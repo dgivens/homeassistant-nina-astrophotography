@@ -22,7 +22,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   [docs/reference.md](docs/reference.md), along with a table of every card's
   options for YAML. The observatory, weather and autofocus cards are shown
   beside one of their warnings, and the collapsed cards with what they keep
-  on screen.
+  on screen (#378).
 
 ### Fixed
 
