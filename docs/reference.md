@@ -884,6 +884,14 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   group's lights; both HFRs are `null` when none of its lights reported one.
   A target's `hfr_mean` and `hfr_best` span its filters and binnings, so they
   are not comparable across filters.
+- `sensor.<instance>_guider_rms_total` has `image_scale`, the main camera's
+  arcseconds per pixel: 206.265 × pixel size (µm) × binning ÷ focal length
+  (mm). Divide the RMS by it for the RMS in pixels, which is what decides
+  whether stars stay round; about half a pixel is the usual limit. The focal
+  length is the newest light's, or the profile's before the session's first
+  light, and the binning is the camera's current one, since frames don't
+  carry theirs. It is `null` while the camera is disconnected or no focal
+  length is known.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`

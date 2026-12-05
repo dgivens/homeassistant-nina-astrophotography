@@ -124,6 +124,19 @@ const guider = (dump, r, status, minutes, lit = true, running = "on") => {
     .changedAt(new Date(Date.now() - minutes * 60_000));
 };
 
+// `site_configured` guiding at `ra` and `dec`, the total their quadrature sum,
+// on an imaging scale of `scale` ″/px, or none. The corpus guides at 0.41″
+// alone, on the reference rig's 1.551″/px.
+const guiding = (dump, ra, dec, scale) => {
+  const r = rig(dump, UP);
+  const total = "sensor.n_i_n_a_guider_rms_total";
+  const row = dump[UP].states[total];
+  return r
+    .override(total, Math.hypot(ra, dec).toFixed(3), { ...row.attributes, image_scale: scale })
+    .override("sensor.n_i_n_a_guider_rms_ra", ra)
+    .override("sensor.n_i_n_a_guider_rms_declination", dec);
+};
+
 // No `draw` hook: the card has no canvas.
 
 export const scenarios = {
@@ -492,6 +505,20 @@ export const scenarios = {
     hass: (dump) => rig(dump, UP).without("camera_state").build(),
     folded: ["card"],
   },
+
+  // 1.2″ RA and 0.6″ Dec, a 1.34″ total: past half a pixel on the reference
+  // rig, and RA alone past its share of a whole one.
+  guiding_poor: { hass: (dump) => guiding(dump, 1.2, 0.6, 1.551).build() },
+  guiding_poor_folded: {
+    hass: (dump) => guiding(dump, 1.2, 0.6, 1.551).build(),
+    folded: ["guiding"],
+  },
+
+  // The same guiding at 3.5″/px, where it is under half a pixel.
+  guiding_poor_wide_field: { hass: (dump) => guiding(dump, 1.2, 0.6, 3.5).build() },
+
+  // The same with no imaging scale, judged as on a 2″/px rig.
+  guiding_poor_no_scale: { hass: (dump) => guiding(dump, 1.2, 0.6, null).build() },
 
   // Sections folded to their headings: Controls keeps Stop and Park.
   folded_sections: {

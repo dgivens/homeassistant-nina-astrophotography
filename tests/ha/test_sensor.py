@@ -158,6 +158,51 @@ async def test_guide_rms_reads_the_reported_figures_while_guiding(
     assert readings == pytest.approx([0.413, 0.369, 0.184], abs=0.001)
 
 
+@pytest.mark.parametrize(
+    ("rig_state", "image_scale"),
+    [
+        # 206.265 × 3.76 µm ÷ 500 mm.
+        ("imaging_guiding", 1.551),
+        pytest.param("imaging_guiding_binned", 3.102, marks=pytest.mark.synthetic),
+        pytest.param(
+            "imaging_guiding_profile_focal_length_moved",
+            1.551,
+            marks=pytest.mark.synthetic,
+        ),
+        pytest.param("imaging_guiding_camera_down", None, marks=pytest.mark.synthetic),
+    ],
+    ids=["captured", "binned", "frame over profile", "camera down"],
+)
+async def test_guide_rms_carries_the_imaging_scale_it_is_judged_against(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    rig_state: str,
+    image_scale: float | None,
+) -> None:
+    await set_up_at(hass, config_entry, rig, rig_state)
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["image_scale"] == image_scale
+
+
+@pytest.mark.synthetic
+async def test_the_imaging_scale_uses_the_profile_before_the_first_light(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """Guiding starts before the first light is saved, and the guiding section
+    is graded from then on. Outside its session the capture has no lights.
+    """
+    await set_up_at(
+        hass, config_entry, rig, "imaging_guiding_profile_focal_length_moved"
+    )
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["image_scale"] == 0.776
+
+
 async def test_the_sequence_target_is_the_one_the_scheduler_announced(
     hass: HomeAssistant, loaded_entry
 ) -> None:
