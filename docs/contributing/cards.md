@@ -107,11 +107,12 @@ Traps when changing a card:
   entry in `tests/ha/test_entity_resolver.py` — an empty one if all of it
   resolves.
 - **Read an attribute by a literal name**: `row.attributes?.<name>`, a
-  `_attr(<id>, "<name>")` or `_list` call on one line, a destructuring of
-  `row.attributes`, or a local named `…Attributes`. `test_cards.py` checks
-  each name against every attribute `card_states.json` holds, since a card
-  reads them null-safely and a wrong one shows only as no data. A read in any
-  other form — a computed key, a wrapped call — fails
+  `_attr(<id>, "<name>")` or `_list` call with the name straight after the
+  id's `, `, a destructuring of `row.attributes`, or a local named
+  `…Attributes`. `test_cards.py` checks each name against every attribute
+  `card_states.json` holds, since a card reads them null-safely and a wrong one
+  shows only as no data. A read in any other form — a computed key outside the
+  `_attr`/`_list` definitions, a new accessor, the whole map passed on — fails
   `test_every_attribute_read_is_one_this_suite_can_read`; an attribute Home
   Assistant sets rather than the integration goes in `SET_BY_HOME_ASSISTANT`.
 - **A section a viewer can fold is a heading from `nina-collapse.js`**:

@@ -149,16 +149,18 @@ ATTRIBUTE_READS = (
 DESTRUCTURED = re.compile(r"\{([^{}]*)\} = [\w?.]+\.attributes\b")
 # Forms that touch an attribute map but name nothing themselves.
 NAMELESS = (
-    # The accessors' bodies, reading the name their caller passed.
-    re.compile(r"\battributes\??\.?\[(?:attr|attribute)\]|\._attr\(id, attribute\b"),
+    # The whole definitions of `_attr` and `_list`, which read the name their
+    # caller passed. Any other computed key is left for the guard to find.
+    re.compile(r"^  _(?:attr|list)\(id, \w+[^)]*\) \{$[\s\S]*?^  \}$", re.MULTILINE),
     # A local taking the whole map, which the forms above then read.
     re.compile(r"\b\w+Attributes = [^;]*?\.attributes\b"),
-    # A DOM element's attributes, iterated whole.
-    re.compile(r"\.attributes(?=[\])])"),
+    # The observatory's DOM patch, iterating an element's attributes.
+    re.compile(r"\b(?:have|wanted)\.attributes\b"),
 )
 ATTRIBUTE_ACCESS = re.compile(r"\w*[aA]ttributes\b|\._(?:attr|list)\(")
-# Block comments, and line comments that do not start inside a URL.
-COMMENT = re.compile(r"/\*[\s\S]*?\*/|(?:^|(?<=\s))//.*$", re.MULTILINE)
+# Comments that open after whitespace, so neither a URL's `//` nor a `/*` in a
+# string such as `"image/*"` starts one.
+COMMENT = re.compile(r"(?:^|(?<=\s))(?:/\*[\s\S]*?\*/|//.*$)", re.MULTILINE)
 
 # Attributes Home Assistant sets on a row no integration wrote, so no dump of a
 # loaded entry holds them: `restored` marks an entity restored from the
@@ -194,8 +196,12 @@ def test_every_attribute_read_is_one_this_suite_can_read(card: Path) -> None:
     code = _code(card)
     for form in (DESTRUCTURED, *ATTRIBUTE_READS, *NAMELESS):
         code = form.sub("", code)
+    unread = [
+        code[max(0, at.start() - 40) : at.end() + 40]
+        for at in ATTRIBUTE_ACCESS.finditer(code)
+    ]
 
-    assert not ATTRIBUTE_ACCESS.findall(code)
+    assert not unread, f"{card.name} reads attributes these forms miss: {unread}"
 
 
 @pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)
