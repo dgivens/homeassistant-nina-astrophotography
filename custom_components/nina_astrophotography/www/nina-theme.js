@@ -54,18 +54,29 @@ function rgb(hex) {
 let probe;
 
 // The theme's text colour as `[r, g, b]`, or white with no theme. Read off the
-// variable, which the element inherits before its own styles are in place. A
-// canvas context normalises whatever form the theme wrote it in to `#rrggbb`,
-// or to `rgba()` when it is translucent.
+// variable, which the element inherits before its own styles are in place.
+// `fillStyle` reads a colour in legacy sRGB back as `#rrggbb`, or `rgba()` when
+// it is translucent. Any other keeps its own syntax and scale — `oklch()`,
+// `lab()`, the `color(srgb 0.9 0.9 0.9)` a `color-mix()` resolves to — so it
+// is painted onto one pixel and read back as bytes instead — only such a
+// colour, since a browser resisting fingerprinting garbles or refuses the
+// read. A value the canvas cannot parse leaves the white set before it.
 function ink(element) {
   const value = getComputedStyle(element).getPropertyValue("--primary-text-color").trim();
   if (!value) return [255, 255, 255];
-  probe ??= document.createElement("canvas").getContext("2d");
+  if (!probe) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    probe = canvas.getContext("2d", { willReadFrequently: true });
+  }
   probe.fillStyle = "#fff";
   probe.fillStyle = value;
   const colour = probe.fillStyle;
   if (colour.startsWith("#")) return rgb(colour);
-  return colour.match(/[\d.]+/g).slice(0, 3).map(Number);
+  if (colour.startsWith("rgba(")) return colour.match(/[\d.]+/g).slice(0, 3).map(Number);
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillRect(0, 0, 1, 1);
+  return [...probe.getImageData(0, 0, 1, 1).data.subarray(0, 3)];
 }
 
 // Dark text means a light card.

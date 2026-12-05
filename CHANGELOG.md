@@ -4,6 +4,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The cards' charts read a theme's text colour in any CSS colour syntax.**
+  A theme whose `--primary-text-color` is written as `color-mix()`,
+  `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
+  sparklines and wind rose in its own text colour, and a dark theme keeps the
+  cards' pale accents, rather than near-black ink on a dark card (#335).
+
 ## [2.11.0] - 2026-12-04
 
 ### Added
