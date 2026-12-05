@@ -741,7 +741,7 @@ class NinaObservatoryCard extends HTMLElement {
       // to pick one of the pair, these wait for one.
       [
         cooling
-          ? btn("btn-warm", "🌡 Warm Camera")
+          ? btn("btn-warm", "🌡️ Warm Camera")
           : btn("btn-cool", "❄ Cool Camera", "primary", unread(cooling, "camera cooler")),
         guiding
           ? btn("btn-stop-guide", "◼ Stop Guiding", "danger")

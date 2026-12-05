@@ -464,16 +464,16 @@ class NinaWeatherCard extends HTMLElement {
         windDir !== null ? windDir.toFixed(0) + "° " + degToCompass(windDir) : "—"),
     ].filter(Boolean);
     const atmosphere = grid("atmosphere", "Atmosphere", [
-      has(channels.temp) && qcell("🌡", "Temperature", temp, 1, tempC !== null && tempC > L.tempHigh, tempC !== null && tempC < L.tempLow),
+      has(channels.temp) && qcell("🌡️", "Temperature", temp, 1, tempC !== null && tempC > L.tempHigh, tempC !== null && tempC < L.tempLow),
       has(channels.humid) && cell("💧", "Humidity", humid?.toFixed(0) ?? null, "%", humid !== null && humid > L.humidWarn, humid !== null && humid > L.humidDanger),
-      has(channels.dewPt) && qcell("🌫", "Dew Point", dewPt, 1, dewThreat, false),
+      has(channels.dewPt) && qcell("🌫️", "Dew Point", dewPt, 1, dewThreat, false),
       has(channels.press) && qcell("📊", "Pressure", press, 1, false, false, press === null),
     ]);
     const skyConditions = grid("sky", "Sky conditions", [
-      has(channels.cloud) && cell("☁", "Cloud cover", cloud?.toFixed(0) ?? null, "%", cloud !== null && cloud > L.cloudWarn, cloud !== null && cloud > L.cloudDanger, cloud === null),
-      has(channels.rain) && qcell("🌧", "Rain rate", rain, 2, false, rain !== null && rain.value > 0, rain === null),
-      has(channels.skyT) && qcell("🌡", "Sky temp", skyT, 1, false, false, skyT === null),
-      has(channels.seeing) && cell("👁", "Seeing", seeing?.toFixed(1) ?? null, "\"", seeing !== null && seeing > L.seeingWarn, seeing !== null && seeing > L.seeingDanger, seeing === null),
+      has(channels.cloud) && cell("☁️", "Cloud cover", cloud?.toFixed(0) ?? null, "%", cloud !== null && cloud > L.cloudWarn, cloud !== null && cloud > L.cloudDanger, cloud === null),
+      has(channels.rain) && qcell("🌧️", "Rain rate", rain, 2, false, rain !== null && rain.value > 0, rain === null),
+      has(channels.skyT) && qcell("🌡️", "Sky temp", skyT, 1, false, false, skyT === null),
+      has(channels.seeing) && cell("👁️", "Seeing", seeing?.toFixed(1) ?? null, "\"", seeing !== null && seeing > L.seeingWarn, seeing !== null && seeing > L.seeingDanger, seeing === null),
       this._showSkyBrightness && has(channels.skyB) && cell("✨", "Sky brightness", significant(skyB, 3), skyB?.unit ?? "", false, false, skyB === null),
     ]);
     // A station that names itself before any of its channels has a reading:
@@ -497,7 +497,7 @@ class NinaWeatherCard extends HTMLElement {
 
     const dewAlert = `
             <div class="dew-alert">
-              ⚠ Dew alert — ${dewWhere}
+              ⚠️ Dew alert — ${dewWhere}
             </div>`;
 
     const html = `
