@@ -41,6 +41,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   options for YAML. The observatory, weather and autofocus cards are shown
   beside one of their warnings, and the collapsed cards with what they keep
   on screen (#378).
+- **The README's frame statistics screenshot shows each chart's values**: the
+  high and low of the current filter's run, its average, and the latest
+  frame's value (#379).
 
 ### Fixed
 
