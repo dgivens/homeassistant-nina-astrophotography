@@ -138,6 +138,43 @@ def _flip_bounds(data: NinaData) -> Mapping[str, Any]:
     }
 
 
+def _image_scale(data: NinaData) -> float | None:
+    """The imaging camera's arcseconds per pixel, rounded.
+
+    The newest light's focal length is the one in force for it, and the
+    profile's stands in before the session's first light. Frames carry no
+    binning, so it is the camera's current `BinX`. `None` with the camera down.
+    """
+    camera = data.snapshot.camera
+    frame = data.session.last_frame
+    focal_length = (
+        frame.focal_length if frame is not None else None
+    ) or data.profile.focal_length
+    if (
+        camera is None
+        or camera.pixel_size is None
+        or camera.bin_x is None
+        or focal_length is None
+    ):
+        return None
+    scale = derive.image_scale_arcsec_per_px(
+        camera.pixel_size, focal_length, binning=camera.bin_x
+    )
+    return None if scale is None else round(scale, 3)
+
+
+def _rms_scales(data: NinaData) -> Mapping[str, Any]:
+    """`image_scale`, which guide RMS means something against, and
+    `guider_pixel_scale`, the guide camera's arcseconds per pixel, which the
+    guider converts RMS from guide pixels with. Without the latter the RMS
+    figures are not arcseconds.
+    """
+    return {
+        "image_scale": _image_scale(data),
+        "guider_pixel_scale": read_field("guider", "pixel_scale")(data),
+    }
+
+
 def _dome_interlocks(data: NinaData) -> Mapping[str, Any]:
     """N.I.N.A.'s own dome interlocks, from the profile: what it enforces
     whatever Home Assistant does. `None` until the profile is read.
@@ -184,13 +221,15 @@ def _autofocus_run(data: NinaData) -> Mapping[str, Any]:
     its R² counts toward the verdict; a minimum's `used`, whether the focus
     point is built from it. A contrast run's gaussian is used but not judged.
     `fitted_hfr` is carried here because its sensor ships disabled, and a
-    card cannot derive it from `minima`.
+    card cannot derive it from `minima`. `is_hfr` says whether `curve` is HFR
+    in pixels, so a card need not keep its own list of methods.
     """
     report = data.autofocus_report
     if report is None:
         return {}
     return {
         "method": report.method,
+        "is_hfr": report.is_hfr,
         "fitting": report.fitting,
         "autofocuser": report.autofocuser,
         "star_detector": report.star_detector,
@@ -718,6 +757,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         kind="guider",
         # Arcseconds, like `last_image_rms`.
         value=read_field("guider", "rms_total"),
+        attributes=_rms_scales,
     ),
     NinaSensorDescription(
         key="guider_rms_ra",

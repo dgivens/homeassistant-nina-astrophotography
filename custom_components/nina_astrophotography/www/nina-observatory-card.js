@@ -14,10 +14,12 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { THEME, applyTheme } from "./nina-theme.js";
 import {
   displayed, flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, guiderStatus,
-  missing, notGuiding, quantity, safe, sequenceWait, shown, waitCountdown, waitReason,
+  missing, notGuiding, quantity, rmsGrade, rmsLimits, safe, sequenceWait, shown,
+  waitCountdown, waitReason,
 } from "./nina-units.js";
 
 const VERSION = "2.11.0";
@@ -146,43 +148,6 @@ function linkBanner(link, dome) {
       <div class="detail">No answer${time}; it may still be imaging.${shown} ${still}</div>
     </div>
   </div>`;
-}
-
-// Brings `root` in line with `html`, keeping every element whose tag, id and
-// fold are unchanged at its place; an empty root takes every node. A replaced
-// button under the pointer loses its hover and fades back in, which on a card
-// updated every few seconds is a flicker. An element that becomes another
-// control is replaced, never reused: a press or the focus held across an
-// update would otherwise land on Start where the viewer meant Stop.
-function patch(root, html) {
-  const next = document.createElement("template");
-  next.innerHTML = html;
-  morph(root, next.content);
-}
-
-function morph(node, next) {
-  const want = [...next.childNodes];
-  while (node.childNodes.length > want.length) node.lastChild.remove();
-  want.forEach((wanted, i) => {
-    const have = node.childNodes[i];
-    if (!have) {
-      node.appendChild(wanted);
-    } else if (have.nodeName !== wanted.nodeName
-      || (have.nodeType === Node.ELEMENT_NODE
-        && (have.id !== wanted.id || have.dataset.fold !== wanted.dataset.fold))) {
-      have.replaceWith(wanted);
-    } else if (have.nodeType !== Node.ELEMENT_NODE) {
-      if (have.nodeValue !== wanted.nodeValue) have.nodeValue = wanted.nodeValue;
-    } else {
-      for (const { name } of [...have.attributes]) {
-        if (!wanted.hasAttribute(name)) have.removeAttribute(name);
-      }
-      for (const { name, value } of wanted.attributes) {
-        if (have.getAttribute(name) !== value) have.setAttribute(name, value);
-      }
-      morph(have, wanted);
-    }
-  });
 }
 
 function statusDot(on) {
@@ -357,6 +322,9 @@ const STYLE = `
   .rms-fill.warn { background: var(--warn); }
   .rms-fill.danger { background: var(--danger); }
   .rms-value { width: 40px; font-size: 0.65rem; text-align: right; }
+  .rms-total { color: var(--text); }
+  .rms-total.warn { color: var(--warn); }
+  .rms-total.danger { color: var(--danger); }
 
   /* ── Buttons row ── */
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -698,7 +666,8 @@ class NinaObservatoryCard extends HTMLElement {
 
     // NaN rather than 0 when there is no reading: a missing RMS rendered as
     // 0.00" is indistinguishable from perfect guiding.
-    const rmsTotal     = parseFloat(state(h, this._eid("sensor", "guider_rms_total"), ""));
+    const rmsTotalId   = this._eid("sensor", "guider_rms_total");
+    const rmsTotal     = parseFloat(state(h, rmsTotalId, ""));
     const rmsRa        = parseFloat(state(h, this._eid("sensor", "guider_rms_ra"), ""));
     const rmsDec       = parseFloat(
       state(h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination"), ""));
@@ -708,10 +677,11 @@ class NinaObservatoryCard extends HTMLElement {
     const stars        = shown(state(h, this._eid("sensor", "last_image_star_count")));
     const meanAdu      = numState(h, this._eid("sensor", "last_image_mean_adu"), 0);
 
-    // RMS bar widths (max = 4 arcsec = 100%)
-    const rmsMax = 4;
-    const pct = (v) => Math.min((v / rmsMax) * 100, 100).toFixed(1);
-    const rmsClass = (v) => v > 3 ? "danger" : v > 1.5 ? "warn" : "";
+    // A bar is full at the total's danger limit.
+    const rmsLimit = rmsLimits(h, rmsTotalId);
+    const pct = (v) => Math.min((v / rmsLimit.danger) * 100, 100).toFixed(1);
+    const rmsClass = (v) => rmsGrade(v, rmsLimit, true);
+    const totalClass = rmsGrade(rmsTotal, rmsLimit);
 
     const [status, dot] = link.lost ? ["Unreachable", "dot-warn"]
       : link.stale ? ["Not answering", "dot-warn"]
@@ -777,7 +747,7 @@ class NinaObservatoryCard extends HTMLElement {
       // to pick one of the pair, these wait for one.
       [
         cooling
-          ? btn("btn-warm", "🌡 Warm Camera")
+          ? btn("btn-warm", "🌡️ Warm Camera")
           : btn("btn-cool", "❄ Cool Camera", "primary", unread(cooling, "camera cooler")),
         guiding
           ? btn("btn-stop-guide", "◼ Stop Guiding", "danger")
@@ -797,7 +767,7 @@ class NinaObservatoryCard extends HTMLElement {
           </div>`;
 
     // What a folded heading cues: what needs attention in the section it hides
-    // — an RMS bar past its limit, the cooler off mid-session, a guider not
+    // — guide RMS past its limit, the cooler off mid-session, a guider not
     // guiding while lights are saved, a device lost mid-session, or a mount
     // not known parked with the link down.
     // Lost is a row reading `unavailable`, not a missing one: a user may disable
@@ -805,7 +775,7 @@ class NinaObservatoryCard extends HTMLElement {
     const lost = (id) => seqRunning && !quiet && h.states[id]?.state === "unavailable";
     const camLost = lost(this._eid("sensor", "camera_state"));
     const mntLost = lost(parkedId);
-    const worstRms = worst([rmsClass(rmsRa), rmsClass(rmsDec)]);
+    const worstRms = worst([totalClass, rmsClass(rmsRa), rmsClass(rmsDec)]);
     // Guiding stopped, or PHD2 running but not guiding, while lights are saved,
     // which leaves them unguided. Only once it has lasted: PHD2 finds a lost
     // star again, and loops while guiding restarts. A flip and a wait both
@@ -967,10 +937,11 @@ class NinaObservatoryCard extends HTMLElement {
           ${gdrConnected ? section("guiding",
             `Guiding · ${guiding === null ? ""
               : guiding ? `${safe(guiderStatus(state(h, gdrStatusId)))} · `
-              : state(h, gdrStatusId) === "LostLock" ? "Not guiding · " : "Stopped · "}bars full scale 4"`, `
+              : state(h, gdrStatusId) === "LostLock" ? "Not guiding · " : "Stopped · "}bars full scale ${+rmsLimit.danger.toFixed(2)}"`, `
               <div class="guider-meter">
                 <div style="font-size:0.72rem;color:var(--muted);">
-                  Total RMS: <strong style="color:var(--text)">${guided ? `${rmsTotal.toFixed(2)}"` : "—"}</strong>
+                  Total RMS: <strong class="rms-total ${totalClass}">${guided ? `${rmsTotal.toFixed(2)}"` : "—"}</strong>${
+                    guided && rmsLimit.scale ? ` · ${(rmsTotal / rmsLimit.scale).toFixed(2)} px imaging` : ""}
                 </div>
                 ${guided ? `
                   <div class="rms-bars">

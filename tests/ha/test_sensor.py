@@ -158,6 +158,61 @@ async def test_guide_rms_reads_the_reported_figures_while_guiding(
     assert readings == pytest.approx([0.413, 0.369, 0.184], abs=0.001)
 
 
+@pytest.mark.parametrize(
+    ("rig_state", "image_scale"),
+    [
+        # 206.265 × 3.76 µm ÷ 500 mm.
+        ("imaging_guiding", 1.551),
+        pytest.param("imaging_guiding_binned", 3.102, marks=pytest.mark.synthetic),
+        pytest.param(
+            "imaging_guiding_profile_focal_length_moved",
+            1.551,
+            marks=pytest.mark.synthetic,
+        ),
+        pytest.param("imaging_guiding_camera_down", None, marks=pytest.mark.synthetic),
+    ],
+    ids=["captured", "binned", "frame over profile", "camera down"],
+)
+async def test_guide_rms_carries_the_imaging_scale_it_is_judged_against(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    rig_state: str,
+    image_scale: float | None,
+) -> None:
+    await set_up_at(hass, config_entry, rig, rig_state)
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["image_scale"] == image_scale
+
+
+@pytest.mark.synthetic
+async def test_the_imaging_scale_uses_the_profile_before_the_first_light(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """Guiding starts before the first light is saved, and the guiding section
+    is graded from then on. Outside its session the capture has no lights.
+    """
+    await set_up_at(
+        hass, config_entry, rig, "imaging_guiding_profile_focal_length_moved"
+    )
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["image_scale"] == 0.776
+
+
+async def test_guide_rms_carries_the_guide_camera_scale_it_was_converted_by(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """Without it the RMS is not in arcseconds, and a card grades none of it."""
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert attributes["guider_pixel_scale"] == pytest.approx(1.65012)
+
+
 async def test_the_sequence_target_is_the_one_the_scheduler_announced(
     hass: HomeAssistant, loaded_entry
 ) -> None:
@@ -347,6 +402,28 @@ async def test_the_last_autofocus_carries_what_measured_it(
 
     assert attributes["method"] == "STARHFR"
     assert attributes["star_detector"] == "Hocus Focus"
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        (None, True),  # the captured STARHFR run
+        pytest.param("CONTRASTDETECTION", False, marks=pytest.mark.synthetic),
+    ],
+)
+async def test_the_last_autofocus_says_whether_its_curve_is_hfr(
+    hass: HomeAssistant, config_entry, rig, set_up_at, method, expected
+) -> None:
+    """A card charts the curve by this rather than by a list of methods."""
+    if method is not None:
+        rig.goto("imaging_guiding")
+        envelope = rig.states["imaging_guiding"]["/equipment/focuser/last-af"]
+        report = {**envelope["Response"], "Method": method}
+        rig.respond("/equipment/focuser/last-af", {**envelope, "Response": report})
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    attributes = state_of(hass, "sensor.n_i_n_a_focuser_last_autofocus").attributes
+
+    assert attributes["is_hfr"] is expected
 
 
 async def test_the_last_autofocus_publishes_the_curve_a_card_plots(

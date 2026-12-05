@@ -45,6 +45,27 @@ const before = (dump) => {
   });
 };
 
+const LAST_HFR = "sensor.n_i_n_a_last_image_hfr";
+
+// `rigState` with every HFR `factor` times as many pixels, as a finer image
+// scale — a longer focal length, or smaller pixels — measures the same stars.
+// Star counts are kept, which such a scale would move a little; nothing grades
+// them.
+const magnified = (dump, rigState, factor) => {
+  const states = dump[rigState].states;
+  const scaled = (frame) => ({ ...frame, hfr: frame.hfr === null ? null : frame.hfr * factor });
+  const last = Number(states[LAST_HFR].state);
+  return rig(dump, rigState)
+    .override(LAST_HFR, Number.isFinite(last) ? last * factor : states[LAST_HFR].state, {
+      ...states[LAST_HFR].attributes,
+      recent_lights: states[LAST_HFR].attributes.recent_lights.map(scaled),
+    })
+    .override(MEAN_ADU, states[MEAN_ADU].state, {
+      ...states[MEAN_ADU].attributes,
+      recent_frames: states[MEAN_ADU].attributes.recent_frames.map(scaled),
+    });
+};
+
 // No `draw` hook: the ADU range is painted synchronously from `set hass`.
 
 export const scenarios = {
@@ -133,8 +154,83 @@ export const scenarios = {
   },
 
   // Exposing, with lights in the history but none this session: the readings
-  // are the frame's own, and the session totals empty.
+  // are the frame's own, and the session totals empty. Its HFR is green in the
+  // overlay and the stats row alike, held against the ten H lights before it.
   exposing: { hass: (dump) => rig(dump, "site_configured").build() },
+
+  // The newest light gone soft, which no capture holds: its HFR a quarter
+  // above the H lights before it, and a quarter fewer stars found, as faint
+  // ones sink into the noise. Amber in both places, at 1.8 px, which a
+  // long-focal-length rig would call sharp.
+  soft: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const [newest, ...older] = row.attributes.recent_frames;
+      const soft = { ...newest, hfr: newest.hfr * 1.25, stars: Math.round(newest.stars * 0.75) };
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: [soft, ...older] })
+        .build();
+    },
+  },
+
+  // `exposing` as its third H light was saved: two lights before it in the
+  // run are too few to hold it against, so its HFR is uncoloured in both
+  // places.
+  run_starting: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const run = row.attributes.recent_frames.filter((frame) => frame.filter === "H");
+      const { age } = run.at(-3);
+      const frames = row.attributes.recent_frames
+        .filter((frame) => frame.age >= age)
+        .map((frame) => ({ ...frame, age: frame.age - age }));
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, frames[0].mean, { ...row.attributes, recent_frames: frames })
+        .build();
+    },
+  },
+
+  // Focus walking off through the H run, which no capture holds: each light
+  // 3% softer than the one before, with fewer stars found to match. No light
+  // is 15% over the ten before it, but the newest is over 25% softer than the
+  // run's first three, so amber.
+  drifting: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const run = row.attributes.recent_frames.filter((frame) => frame.filter === "H");
+      const frames = row.attributes.recent_frames.map((frame) => {
+        const k = run.length - 1 - run.indexOf(frame);
+        if (k >= run.length) return frame;
+        const factor = 1 + 0.03 * k;
+        return { ...frame, hfr: frame.hfr * factor, stars: Math.round(frame.stars / factor) };
+      });
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: frames })
+        .build();
+    },
+  },
+
+  // Thin cloud over the newest light, which no capture holds: 40% of the
+  // stars found, and the bright ones left a little sharper. Not 5% over the
+  // run, but too few stars to call it sharp, so uncoloured.
+  clouded: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const [newest, ...older] = row.attributes.recent_frames;
+      const clouded = { ...newest, hfr: newest.hfr * 0.95, stars: Math.round(newest.stars * 0.4) };
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: [clouded, ...older] })
+        .build();
+    },
+  },
+
+  // `lights_only`'s night at three times the HFR, as a rig at a third of its
+  // image scale would measure it, which no capture is from: every light over
+  // 4 px, and graded as `lights_only` grades it.
+  long_focal_length: {
+    hass: (dump) => magnified(dump, NIGHT, 3).build(),
+    config: { lights_only: true },
+  },
 
   // The night's flats from a 12- or 14-bit camera that does not scale to 16
   // bits. The ADU bar runs to that camera's full scale, so the whisker, median

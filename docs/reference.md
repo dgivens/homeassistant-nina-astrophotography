@@ -363,6 +363,19 @@ All but the site camera card, which shows no rig:
 |---|---|---|
 | `cover_stuck_after` | `60` | Seconds, 20 to 600, the flat panel's cover may read part-way before the card shows it as stuck. Set it a little longer than your cover takes to open or close, plus 10 s: the cover is read every 10 s. |
 
+Guide RMS is judged against your imaging scale, the arcseconds each pixel of
+the main camera covers, worked out from its pixel size, its binning and the
+telescope's focal length. The total RMS turns orange past half an
+imaging-camera pixel and red past a whole one, and the card prints it in
+imaging-camera pixels too, as "px imaging". That is not the guide-camera
+pixels PHD2 and N.I.N.A. show RMS in. RA or Dec turns orange or red past 1/√2
+of those, since one axis that bad on its own stretches stars. Below 1″ per
+pixel the atmosphere blurs stars more than guiding does, so the limits never
+drop under 0.5″ and 1″. With the camera disconnected, or no focal length in
+the profile, the card uses the limits of a 2″ per pixel rig. While the guider
+reports no pixel scale for its own camera, its RMS is not in arcseconds, and
+the card grades none of it. The bars fill up at the red limit for the total.
+
 ### Image Panel card
 
 | Option | Default | Meaning |
@@ -1005,10 +1018,12 @@ Things to know when reading them:
   HFR improvement threshold. `autofocus_duration` counts
   from the start of the run, earlier attempts included, and
   `autofocus_starting_position` is where the focuser stood before the first.
-- On a `CONTRASTDETECTION` run the HFR sensors read `unknown`, because that
-  method measures contrast rather than star size. So does `autofocus_r2`: N.I.N.A.
-  applies no R² threshold to a contrast run, so a rejected one never reads
-  under the threshold. Positions and duration still work.
+- Under any method but `STARHFR`, such as `CONTRASTDETECTION`, the HFR
+  sensors read `unknown`, because the run measures something the integration
+  cannot read as HFR in pixels. On a contrast run, whose fitting is
+  `GAUSSIAN`, `autofocus_r2` reads `unknown` too: N.I.N.A. applies no R²
+  threshold to a `GAUSSIAN` fitting, so a rejected one never reads under the
+  threshold. Positions and duration still work.
 - **Hocus Focus's Aberration Inspector and saved-run replay** don't announce
   a start. The Inspector's report and its `AUTOFOCUS-FINISHED` count toward
   the previous run, so a successful inspection can clear that run's
@@ -1049,6 +1064,7 @@ points have stopped.
 | Attribute | Meaning |
 |---|---|
 | `method` | `STARHFR` or `CONTRASTDETECTION` |
+| `is_hfr` | `true` when the curve and the HFR sensors are HFR in pixels: a `STARHFR` run, or a report naming no method. Any other method reads `false`, its HFR sensors `unknown` |
 | `fitting` | the curve fitting the run used, such as `TRENDHYPERBOLIC` |
 | `autofocuser` | the autofocus routine that ran, such as `Hocus Focus` |
 | `star_detector` | the star detection that measured the HFRs |
@@ -1082,7 +1098,9 @@ curve:
 ```
 
 - `value` is HFR in pixels for a `STARHFR` run and a contrast score for
-  `CONTRASTDETECTION`. The `method` attribute says which.
+  `CONTRASTDETECTION`. The `is_hfr` attribute says whether it is HFR in
+  pixels; read it rather than a list of methods of your own. N.I.N.A.
+  focuses every method other than `STARHFR` at the curve's maximum.
 - `value` is `null` when that frame measured nothing, usually because the stars
   were too bloated at the end of the sweep. The row is kept so a chart can
   break its line there. Nulls at only one end suggest the sweep is too wide.
@@ -1213,6 +1231,17 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   group's lights; both HFRs are `null` when none of its lights reported one.
   A target's `hfr_mean` and `hfr_best` span its filters and binnings, so they
   are not comparable across filters.
+- `sensor.<instance>_guider_rms_total` has `image_scale`, the main camera's
+  arcseconds per pixel: 206.265 × pixel size (µm) × binning ÷ focal length
+  (mm). Divide the RMS by it for the RMS in imaging-camera pixels, which is
+  what decides whether stars stay round; about half a pixel is the usual
+  limit. These are not the guide-camera pixels PHD2 and N.I.N.A. show RMS in.
+  The focal length is the newest light's, or the profile's before the
+  session's first light, and the binning is the camera's current one, since
+  frames don't carry theirs. It is `null` while the camera is disconnected or
+  no focal length is known. The sensor also has `guider_pixel_scale`, the
+  guide camera's arcseconds per pixel, which the guider converts RMS from
+  guide pixels with; while it is `null` the RMS is not in arcseconds.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`

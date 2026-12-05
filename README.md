@@ -162,7 +162,8 @@ want to set °C as the display unit for the camera temperature entities.
 `custom:nina-observatory-card`. The equipment's state and a summary of the
 current session, with controls to stop the sequence, park the mount, and open
 or close the dome or the flat panel's cover. Each of those asks for
-confirmation first.
+confirmation first. Guide RMS is graded against your imaging scale;
+[the reference](docs/reference.md#observatory-card) explains the limits.
 
 <p>
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card while imaging" width="380">

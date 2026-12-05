@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import statistics
 
 from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS, UNIT_CONVERTERS
 from homeassistant.const import UnitOfTemperature
@@ -556,6 +557,69 @@ def test_the_guiding_heading_names_the_guider_status(status: str, shown: str) ->
     assert _run([["guiderStatus", status]]) == [shown]
 
 
+def _scaled(**scales: float | None) -> dict[str, object]:
+    """The captured total RMS row with only the named scales changed."""
+    row = CARD_STATES["site_configured"]["states"][GUIDER_RMS]
+    attributes = {**row["attributes"], **scales}
+    return {"states": {GUIDER_RMS: {**row, "attributes": attributes}}}
+
+
+@pytest.mark.parametrize(
+    ("scales", "limits"),
+    [
+        # Half a pixel warns, and a whole one is danger.
+        ({}, {"warn": 0.7755, "danger": 1.551, "scale": 1.551, "judged": True}),
+        (
+            {"image_scale": 3.5},
+            {"warn": 1.75, "danger": 3.5, "scale": 3.5, "judged": True},
+        ),
+        # Oversampled, seeing sets the floor.
+        (
+            {"image_scale": 0.5},
+            {"warn": 0.5, "danger": 1, "scale": 0.5, "judged": True},
+        ),
+        # No scale: a 2″/px rig's.
+        (
+            {"image_scale": None},
+            {"warn": 1, "danger": 2, "scale": None, "judged": True},
+        ),
+        # The guider's RMS is not in arcseconds.
+        (
+            {"guider_pixel_scale": None},
+            {"warn": 1, "danger": 2, "scale": None, "judged": False},
+        ),
+    ],
+    ids=["captured", "wide field", "oversampled", "no scale", "no guide scale"],
+)
+def test_guide_rms_limits_follow_the_imaging_scale(
+    scales: dict[str, float | None], limits: dict[str, float | bool | None]
+) -> None:
+    assert _run([["rmsLimits", _scaled(**scales), GUIDER_RMS]]) == [
+        pytest.approx(limits)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rms", "axis", "judged", "grade"),
+    [
+        (1.0, False, True, ""),
+        (1.01, False, True, "warn"),
+        (2.01, False, True, "danger"),
+        # An axis is judged against its 1/√2 share of the total.
+        (0.7, True, True, ""),
+        (0.71, True, True, "warn"),
+        (1.42, True, True, "danger"),
+        (None, False, True, ""),
+        (2.01, False, False, ""),
+    ],
+)
+def test_guide_rms_grades_against_the_limits(
+    rms: float | None, axis: bool, judged: bool, grade: str
+) -> None:
+    limits = {"warn": 1, "danger": 2, "judged": judged}
+    assert _run([["rmsGrade", rms, limits, axis]]) == [grade]
+
+
 @pytest.mark.parametrize(
     ("text", "shown"),
     [
@@ -567,3 +631,203 @@ def test_the_guiding_heading_names_the_guider_status(status: str, shown: str) ->
 )
 def test_rig_text_is_escaped_for_markup(text: str | float, shown: str) -> None:
     assert _run([["safe", text]]) == [shown]
+
+
+FRAMES = "sensor.n_i_n_a_last_image_mean_adu"
+# `site_configured`'s history, oldest first: three B lights of one target and
+# three S lights of NGC 281, then fourteen H lights of it.
+HISTORY: list[dict[str, object]] = sorted(
+    (
+        frame
+        for frame in CARD_STATES["site_configured"]["states"][FRAMES]["attributes"][
+            "recent_frames"
+        ]
+        if frame["image_type"] == "LIGHT"
+    ),
+    key=lambda frame: frame["date"],
+)
+
+
+def _graded(
+    light: dict[str, object], lights: list[dict[str, object]]
+) -> dict[str, object] | None:
+    [graded] = _run([["hfrGrade", light, lights]])
+    assert graded is None or isinstance(graded, dict)
+    return graded
+
+
+def _judged(
+    light: dict[str, object], lights: list[dict[str, object]]
+) -> tuple[object, object] | None:
+    """The grade and what set it."""
+    graded = _graded(light, lights)
+    return None if graded is None else (graded["grade"], graded["why"])
+
+
+def _hfr(light: dict[str, object], factor: float) -> dict[str, object]:
+    hfr = light["hfr"]
+    assert isinstance(hfr, float)
+    return {**light, "hfr": hfr * factor}
+
+
+@pytest.mark.parametrize(
+    ("factor", "judged"),
+    [
+        (1.0, ("good", None)),
+        pytest.param(1.05, ("good", None), marks=pytest.mark.synthetic),
+        pytest.param(1.1, ("", None), marks=pytest.mark.synthetic),
+        pytest.param(1.25, ("warn", "soft"), marks=pytest.mark.synthetic),
+    ],
+)
+def test_a_light_is_graded_against_the_lights_before_it_in_its_run(
+    factor: float, judged: tuple[str, str | None]
+) -> None:
+    newest = _hfr(HISTORY[-1], factor)
+    assert _judged(newest, [*HISTORY[:-1], newest]) == judged
+
+
+def test_the_baseline_is_the_median_of_the_ten_lights_before() -> None:
+    graded = _graded(HISTORY[-1], HISTORY)
+    assert graded is not None
+    before = [light["hfr"] for light in HISTORY[-11:-1]]
+    assert graded["baseline"] == pytest.approx(statistics.median(before))  # type: ignore[type-var]
+    assert graded["count"] == 10
+
+
+def test_a_light_listed_twice_is_counted_once() -> None:
+    graded = _graded(HISTORY[-1], [*HISTORY, *HISTORY])
+    assert graded is not None
+    assert graded["count"] == 10
+
+
+def test_a_light_that_has_left_the_list_is_still_graded() -> None:
+    assert _judged(HISTORY[-1], HISTORY[:-1]) == ("good", None)
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize("scale", [0.4, 3.0])
+@pytest.mark.parametrize("factor", [1.0, 1.1, 1.25])
+def test_a_grade_does_not_depend_on_the_image_scale(
+    scale: float, factor: float
+) -> None:
+    scaled = [_hfr(light, scale) for light in HISTORY]
+    assert _judged(_hfr(scaled[-1], factor), scaled[:-1]) == _judged(
+        _hfr(HISTORY[-1], factor), HISTORY[:-1]
+    )
+
+
+def test_a_light_with_two_before_it_in_its_run_is_not_graded() -> None:
+    third = [light for light in HISTORY if light["filter"] == "H"][2]
+    graded = _graded(third, HISTORY)
+    assert graded == {"grade": "", "why": "few", "count": 2}
+
+
+def _light(
+    minute: int,
+    hfr: float | None = 1.44,
+    *,
+    stars: int | None = 4000,
+    target: str = "NGC 281",
+    filter_name: str = "H",
+    exposure: float = 600.0,
+) -> dict[str, object]:
+    return {
+        "date": f"2026-09-05T01:{minute:02d}:00-05:00",
+        "target": target,
+        "filter": filter_name,
+        "exposure": exposure,
+        "hfr": hfr,
+        "stars": stars,
+    }
+
+
+def _run_of(*runs: tuple[int, dict[str, object]]) -> list[dict[str, object]]:
+    """Lights a minute apart: `count` of each `_light` variation in turn."""
+    lights: list[dict[str, object]] = []
+    for count, variation in runs:
+        for _ in range(count):
+            lights.append(_light(len(lights), **variation))  # type: ignore[arg-type]
+    return lights
+
+
+SOFT = 1.8
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("before", "judged"),
+    [
+        (_run_of((2, {}), (5, {"filter_name": "S"})), ("", "few")),
+        (_run_of((2, {}), (5, {"exposure": 300.0})), ("", "few")),
+        (_run_of((5, {}), (2, {"target": "M 31"}), (2, {})), ("", "few")),
+        (_run_of((4, {}), (1, {"hfr": 3.0})), ("warn", "soft")),
+        (
+            _run_of((3, {"hfr": 1.7}), (15, {"hfr": 1.0}), (10, {"hfr": 1.7})),
+            ("", None),
+        ),
+    ],
+    ids=[
+        "other filters do not count",
+        "other exposures do not count",
+        "a target returned to starts its run again",
+        "one spoilt light does not move the median",
+        "only the newest ten count",
+    ],
+)
+def test_a_run_is_the_lights_since_the_target_changed_of_one_filter_and_exposure(
+    before: list[dict[str, object]], judged: tuple[str, str | None]
+) -> None:
+    light = _light(59, SOFT)
+    assert _judged(light, [*before, light]) == judged
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("before", "hfr", "judged"),
+    [
+        # Graded on whole percent, as printed: 1.05 and 1.15 of 2.0.
+        (_run_of((3, {"hfr": 2.0})), 2.1, ("good", None)),
+        (_run_of((3, {"hfr": 2.0})), 2.3, ("", None)),
+        (_run_of((3, {"hfr": 2.0})), 2.32, ("warn", "soft")),
+        # A slow rise: under 15% over the ten before, over 25% since the start.
+        (_run_of((3, {"hfr": 2.0}), (10, {"hfr": 2.3})), 2.5, ("", None)),
+        (_run_of((3, {"hfr": 2.0}), (10, {"hfr": 2.3})), 2.52, ("warn", "drift")),
+    ],
+    ids=["5% over", "15% over", "16% over", "25% drift", "26% drift"],
+)
+def test_a_light_is_soft_over_15_percent_or_drifted_over_25(
+    before: list[dict[str, object]], hfr: float, judged: tuple[str, str | None]
+) -> None:
+    light = _light(59, hfr)
+    assert _judged(light, [*before, light]) == judged
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("stars", "judged"),
+    [(2000, ("good", None)), (1999, ("", "stars")), (None, ("good", None))],
+    ids=["half the stars", "under half", "no star count"],
+)
+def test_a_sharp_light_with_under_half_the_stars_is_not_called_sharp(
+    stars: int | None, judged: tuple[str, str | None]
+) -> None:
+    light = _light(59, 1.3, stars=stars)
+    assert _judged(light, [*_run_of((5, {})), light]) == judged
+
+
+@pytest.mark.synthetic
+def test_lights_after_a_light_do_not_grade_it() -> None:
+    light = _light(0, SOFT)
+    after = [_light(minute) for minute in range(1, 11)]
+    assert _judged(light, [light, *after]) == ("", "few")
+
+
+def test_a_frame_with_no_hfr_is_not_graded() -> None:
+    flat = next(
+        frame
+        for frame in CARD_STATES["dawn_flats"]["states"][FRAMES]["attributes"][
+            "recent_frames"
+        ]
+        if frame["image_type"] == "FLAT"
+    )
+    assert _graded(flat, HISTORY) is None

@@ -8,10 +8,28 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Added
 
+- **The observatory card judges guide RMS against the imaging scale** (#340).
+  The total RMS warns past half a pixel of the main camera and is in danger
+  past a whole one, never under 0.5″ and 1″, where seeing dominates; RA and
+  Dec are judged against 1/√2 of those, and the total is printed in
+  imaging-camera pixels too. The imaging scale comes from the new
+  `image_scale` attribute of the guide RMS total sensor, in arcseconds per
+  pixel. Without one, the card judges as for a 2″ per pixel rig. The sensor's
+  new `guider_pixel_scale` attribute is the guide camera's; while the guider
+  reports none, its RMS is not in arcseconds and the card grades none of it.
 - **The card harness's scenarios take `reconfigure`**, later configs handed to
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
+- **The unit suite checks every attribute name a card reads** against the
+  attributes the integration's entities publish in `card_states.json` (#347),
+  so a misspelt name in a card, or an attribute renamed in Python, fails a
+  test rather than showing as no data. A read in a form the check cannot parse
+  fails too.
+- **The card harness's scenarios take `attached`**, for a card that paints
+  only on an element attached to a page, as the sky map does (#338). The
+  `draw` hook, which no card needs, is gone: `ops.mjs` logs the paints a
+  card's own frames make.
 
 ### Changed
 
@@ -26,6 +44,23 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The weather card's Temperature, Dew Point, Rain rate, Sky temp, Cloud
+  cover and Seeing icons draw as colour emoji on every device**, as do its dew
+  alert's ⚠️ and the observatory card's Warm Camera 🌡️. Each carries the
+  emoji variation selector its character needs; without it, a browser whose
+  text fonts lack 🌡, 🌫, 🌧 or 👁 shows an empty box (#377).
+- **The autofocus card takes whether a run measured HFR from the
+  integration** rather than keeping its own list of methods, so the two cannot
+  disagree (#334). `sensor.<instance>_focuser_last_autofocus` carries an
+  `is_hfr` attribute, true for a `STARHFR` run; a method value the
+  integration does not recognise is charted as a score sought at its maximum,
+  never as HFR in pixels beside HFR readings left `unknown`.
+- **The sky map paints only when what it shows changes** (#338): when the
+  mount reports, the card is unfolded or its options change, rather than at the
+  display's frame rate for as long as it is on a dashboard. The meridian's
+  flip warning pulses at about ten frames a second while it shows, and not at
+  all on a folded, detached or hidden card. Where the viewer asks for reduced
+  motion it holds steady.
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
@@ -34,6 +69,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The frame statistics card's exposure box shows a sub-second or
   fractional exposure as it was taken** (#333), to three significant figures:
   a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
+- **The weather and frame statistics cards redraw only when something they
+  show changes** (#337). A state change elsewhere in Home Assistant leaves
+  them as they are, so the UNSAFE banner pulses without stuttering, a hovered
+  chip stays highlighted, text can be selected, and a wall tablet stops
+  repainting unchanged charts. A change they do show is applied in place, and
+  the frame statistics charts redraw when the card is resized.
 - **The autofocus card's "ago" text keeps time** (#331). The run's age in the
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however
@@ -56,6 +97,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   new size onto the old one, a shorter trail drops its oldest positions, and
   another rig's mount starts a fresh trail. Readings held through a lost link
   stay held through any edit but a change of rig.
+- **The image panel colours a light's HFR against the lights before it, and
+  the same way in the overlay and the stats row** (#339), never against a
+  fixed number of pixels, so a long focal length and a short refractor are
+  graded alike. A light is green up to 5% above the median HFR of up to ten
+  lights before it of the same target, filter and exposure, unless it found
+  under half their stars. It is amber more than 15% above that median, or
+  more than 25% above the first three lights of the run, which catches focus
+  drifting slowly. It is uncoloured between those, and until three such
+  lights have been taken. Hovering the HFR says what it was held against.
 - **The observatory card's filter and the weather card's station name print
   exactly as the rig reports them** (#326). A filter named in the profile, or
   a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,

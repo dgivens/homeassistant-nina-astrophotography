@@ -875,6 +875,14 @@ STATES: dict[str, State] = {
     # `State` at all.
     "guider_lost_lock": _with_readings(_IMAGING_GUIDING, "Guider", State="LostLock"),
     "guider_stopped": _with_readings(_IMAGING_GUIDING, "Guider", State="Stopped"),
+    # `imaging_guiding` with the camera binned 2x2, with the camera down, and
+    # with the profile's focal length moved away from the frames'. Synthetic in
+    # `BinX`, the derived camera block, and `FocalLength` alone.
+    "imaging_guiding_binned": _with_readings(_IMAGING_GUIDING, "Camera", BinX=2),
+    "imaging_guiding_camera_down": disconnect(_IMAGING_GUIDING, "Camera"),
+    "imaging_guiding_profile_focal_length_moved": _with_profile(
+        _IMAGING_GUIDING, "TelescopeSettings", FocalLength=1000
+    ),
     # `imaging_guiding` once its exposure has ended and before the frame is
     # saved: the count has not moved. Synthetic in the camera's `IsExposing`
     # and `CameraState` alone, set to what the same rig reads idle.

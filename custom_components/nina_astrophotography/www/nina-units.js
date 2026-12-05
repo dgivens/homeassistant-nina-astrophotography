@@ -1,8 +1,8 @@
 /**
  * Readings in the unit Home Assistant shows them in, the meridian flip window
  * read from them and the flip under way, a sequence wait, a guider not
- * guiding, the camera's ADU full scale, and text off the rig made safe to
- * print.
+ * guiding, the camera's ADU full scale, a light's sharpness against its run,
+ * and text off the rig made safe to print.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  *
@@ -327,6 +327,51 @@ export function notGuiding(hass, { status, rms, guider, lights }, grace, now = D
   };
 }
 
+// Total guide RMS against the imaging scale, in pixels: stars stay round up to
+// half a pixel, and a whole one visibly bloats them.
+const RMS_PX = { warn: 0.5, danger: 1 };
+// Below 1″/px seeing hides guiding error, so the limits stop falling there:
+// split evenly between the axes, 0.5″ total RMS widens a 2.5″ FWHM star by
+// about 5%, and 1″ by about 20%.
+const RMS_FLOOR = { warn: 0.5, danger: 1 };
+// With no scale to judge by, a typical rig's 2″/px.
+const RMS_TYPICAL_SCALE = 2;
+
+/**
+ * The total RMS, in arcseconds, past which guiding warns and is in danger, from
+ * the imaging scale the total RMS row `id` carries as `image_scale`. `scale` is
+ * that, or `null` where it is unknown and a typical rig's limits stand in.
+ *
+ * `judged` is false where the row's `guider_pixel_scale` is unknown: the guider
+ * converts RMS from guide pixels by it, so without it the figures are not
+ * arcseconds, and neither a grade nor `scale` applies.
+ */
+export function rmsLimits(hass, id) {
+  const rmsAttributes = hass.states[id]?.attributes ?? {};
+  const judged = parseFloat(rmsAttributes.guider_pixel_scale) > 0;
+  const read = parseFloat(rmsAttributes.image_scale);
+  const scale = judged && read > 0 ? read : null;
+  const assumed = scale ?? RMS_TYPICAL_SCALE;
+  return {
+    warn: Math.max(RMS_PX.warn * assumed, RMS_FLOOR.warn),
+    danger: Math.max(RMS_PX.danger * assumed, RMS_FLOOR.danger),
+    scale,
+    judged,
+  };
+}
+
+/**
+ * `"danger"`, `"warn"` or `""` for an RMS against `rmsLimits`, and always `""`
+ * where they are not `judged`. An `axis` is judged against its share of the
+ * total, `1/√2` of it, which two equal axes reach together: one axis past it
+ * alone elongates stars.
+ */
+export function rmsGrade(rms, { warn, danger, judged }, axis = false) {
+  if (!judged) return "";
+  const share = axis ? Math.SQRT1_2 : 1;
+  return rms > danger * share ? "danger" : rms > warn * share ? "warn" : "";
+}
+
 /** The guider status as the Guiding heading names it: "Active", "Lost lock". */
 export function guiderStatus(status) {
   return { Guiding: "Active", LostLock: "Lost lock" }[status] ?? status;
@@ -349,6 +394,99 @@ export function aduFullScale(maxima) {
   const known = maxima.filter((v) => Number.isFinite(v) && v > 0);
   const depth = known.length ? Math.ceil(Math.log2(Math.max(...known) + 1)) : 16;
   return 2 ** (ADC_BITS.find((bits) => depth <= bits) ?? 16) - 1;
+}
+
+// The lights an HFR is held against, and the fewest that make a baseline,
+// which is also how many lights from the run's start make its anchor.
+const HFR_BASELINE = 10;
+const HFR_BASELINE_MIN = 3;
+// Whole percent over the baseline: at most this is sharp, above that soft.
+// HFR scatters 3–8% from one light to the next with seeing and guiding.
+const HFR_SHARP = 5;
+const HFR_SOFT = 15;
+// Whole percent over the anchor that is soft however slowly it came: a
+// rolling median trails a steady rise by half its window, so focus drifting
+// with temperature, or dew forming, never clears HFR_SOFT against it.
+// Beyond the 15% a single light may jump, since seeing also wanders over a
+// run.
+const HFR_DRIFT = 25;
+// A light with under this share of its baseline's stars is not called sharp:
+// cloud or haze leaves only bright stars, whose HFR can read low.
+const HFR_STARS = 0.5;
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+const percentOver = (value, reference) => Math.round((value / reference - 1) * 100);
+
+/**
+ * How sharp a light is against the lights taken before it in its run, or
+ * `null` for a light with no HFR. `grade` is `good`, `warn` or empty, and
+ * `why` says what set it:
+ *
+ * - `few`: under three lights before it in its run, so ungraded. `count` is
+ *   how many.
+ * - `soft`: `change`, the whole percent over `baseline`, the median HFR of
+ *   the `count` lights before it (up to ten), is over 15.
+ * - `drift`: `drift`, the whole percent over `anchor`, the median of the
+ *   run's first three lights, is over 25.
+ * - `stars`: at most 5% over, but `stars`, its share of the baseline lights'
+ *   median star count, is under half, so not called sharp.
+ * - `null`: graded on `change` alone, green at most 5% over.
+ *
+ * Grades on whole percent, as the card prints them. Never against a fixed
+ * number of pixels: HFR in pixels follows the image scale and binning as much
+ * as focus and seeing, so a sharp light on a long focal length measures more
+ * than a soft one on a short refractor.
+ *
+ * The run is as the frame statistics card reads one, less gain and offset,
+ * which do not move HFR: the lights since the last change of target that
+ * share the light's filter and exposure. Filters focus and see differently,
+ * and a target's altitude sets its seeing. So a target visited in short
+ * blocks, as Target Scheduler and a mosaic do, may never be graded. Binning
+ * is not reported, so a change of it within a run reads as a change of
+ * focus. The median, so one light a cloud or a gust spoilt does not move it.
+ *
+ * `lights` in any order, duplicates allowed, each with the `date`, `target`,
+ * `filter`, `exposure`, `hfr` and `stars` of `recent_lights` or
+ * `recent_frames`; `light` is found among them by its `date`, and need not be
+ * one.
+ */
+export function hfrGrade(light, lights) {
+  const hfr = light?.hfr;
+  if (!(Number.isFinite(hfr) && hfr > 0)) return null;
+  const byDate = new Map(lights.map((l) => [l.date, l]));
+  byDate.set(light.date, light);
+  const ordered = [...byDate.values()]
+    .map((l) => ({ l, at: Date.parse(l.date) }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ l }) => l);
+  const at = ordered.indexOf(light);
+  let start = at;
+  while (start > 0 && ordered[start - 1].target === light.target) start--;
+  const run = ordered.slice(start, at)
+    .filter((l) => l.filter === light.filter && l.exposure === light.exposure
+      && Number.isFinite(l.hfr) && l.hfr > 0);
+  if (run.length < HFR_BASELINE_MIN) return { grade: "", why: "few", count: run.length };
+
+  const recent = run.slice(-HFR_BASELINE);
+  const baseline = median(recent.map((l) => l.hfr));
+  const anchor = median(run.slice(0, HFR_BASELINE_MIN).map((l) => l.hfr));
+  const change = percentOver(hfr, baseline);
+  const drift = percentOver(hfr, anchor);
+  const counted = recent.map((l) => l.stars).filter((s) => Number.isFinite(s) && s > 0);
+  const stars = Number.isFinite(light.stars) && counted.length
+    ? light.stars / median(counted) : null;
+  const why = change > HFR_SOFT ? "soft"
+    : drift > HFR_DRIFT ? "drift"
+    : change <= HFR_SHARP && stars !== null && stars < HFR_STARS ? "stars"
+    : null;
+  const grade = why === "soft" || why === "drift" ? "warn"
+    : why === null && change <= HFR_SHARP ? "good" : "";
+  return { grade, why, count: recent.length, baseline, change, anchor, drift, stars };
 }
 
 /**

@@ -33,6 +33,7 @@
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { patch } from "./nina-patch.js";
 import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
@@ -247,6 +248,7 @@ class NinaWeatherCard extends HTMLElement {
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
+    this._html = undefined;
   }
 
   set hass(hass) {
@@ -462,16 +464,16 @@ class NinaWeatherCard extends HTMLElement {
         windDir !== null ? windDir.toFixed(0) + "° " + degToCompass(windDir) : "—"),
     ].filter(Boolean);
     const atmosphere = grid("atmosphere", "Atmosphere", [
-      has(channels.temp) && qcell("🌡", "Temperature", temp, 1, tempC !== null && tempC > L.tempHigh, tempC !== null && tempC < L.tempLow),
+      has(channels.temp) && qcell("🌡️", "Temperature", temp, 1, tempC !== null && tempC > L.tempHigh, tempC !== null && tempC < L.tempLow),
       has(channels.humid) && cell("💧", "Humidity", humid?.toFixed(0) ?? null, "%", humid !== null && humid > L.humidWarn, humid !== null && humid > L.humidDanger),
-      has(channels.dewPt) && qcell("🌫", "Dew Point", dewPt, 1, dewThreat, false),
+      has(channels.dewPt) && qcell("🌫️", "Dew Point", dewPt, 1, dewThreat, false),
       has(channels.press) && qcell("📊", "Pressure", press, 1, false, false, press === null),
     ]);
     const skyConditions = grid("sky", "Sky conditions", [
-      has(channels.cloud) && cell("☁", "Cloud cover", cloud?.toFixed(0) ?? null, "%", cloud !== null && cloud > L.cloudWarn, cloud !== null && cloud > L.cloudDanger, cloud === null),
-      has(channels.rain) && qcell("🌧", "Rain rate", rain, 2, false, rain !== null && rain.value > 0, rain === null),
-      has(channels.skyT) && qcell("🌡", "Sky temp", skyT, 1, false, false, skyT === null),
-      has(channels.seeing) && cell("👁", "Seeing", seeing?.toFixed(1) ?? null, "\"", seeing !== null && seeing > L.seeingWarn, seeing !== null && seeing > L.seeingDanger, seeing === null),
+      has(channels.cloud) && cell("☁️", "Cloud cover", cloud?.toFixed(0) ?? null, "%", cloud !== null && cloud > L.cloudWarn, cloud !== null && cloud > L.cloudDanger, cloud === null),
+      has(channels.rain) && qcell("🌧️", "Rain rate", rain, 2, false, rain !== null && rain.value > 0, rain === null),
+      has(channels.skyT) && qcell("🌡️", "Sky temp", skyT, 1, false, false, skyT === null),
+      has(channels.seeing) && cell("👁️", "Seeing", seeing?.toFixed(1) ?? null, "\"", seeing !== null && seeing > L.seeingWarn, seeing !== null && seeing > L.seeingDanger, seeing === null),
       this._showSkyBrightness && has(channels.skyB) && cell("✨", "Sky brightness", significant(skyB, 3), skyB?.unit ?? "", false, false, skyB === null),
     ]);
     // A station that names itself before any of its channels has a reading:
@@ -495,7 +497,7 @@ class NinaWeatherCard extends HTMLElement {
 
     const dewAlert = `
             <div class="dew-alert">
-              ⚠ Dew alert — ${dewWhere}
+              ⚠️ Dew alert — ${dewWhere}
             </div>`;
 
     const html = `
@@ -580,10 +582,18 @@ class NinaWeatherCard extends HTMLElement {
       </ha-card>
     `;
 
-    this._collapse.keepFocus(() => { this.shadowRoot.innerHTML = html; });
+    // All the rose draws from: the direction and the speed unrounded, which
+    // the markup prints rounded, and the theme's colours, which a canvas
+    // cannot style.
+    const rose = [windDir, windMs, windLevel, palette(this)];
+    const drawn = JSON.stringify(rose);
+    if (html === this._html && drawn === this._drawn) return;
+    this._html = html;
+    this._drawn = drawn;
+    this._collapse.keepFocus(() => patch(this.shadowRoot, html));
 
-    if (wxConnected && windDir !== null && fold.open("card") && fold.open("wind")) {
-      requestAnimationFrame(() => this._drawWindRose(windDir, windMs));
+    if (wxConnected && fold.open("card") && fold.open("wind")) {
+      requestAnimationFrame(() => this._drawWindRose(...rose));
     }
   }
 
@@ -594,14 +604,15 @@ class NinaWeatherCard extends HTMLElement {
       : speed > this._limits.windWarn ? "warn" : null;
   }
 
-  // `speed` in m/s, whatever unit the sensor is shown in.
-  _drawWindRose(dir, speed) {
+  // `speed` in m/s, whatever unit the sensor is shown in, and `level` its
+  // `_windLevel`. No direction leaves the rose blank.
+  _drawWindRose(dir, speed, level, theme) {
     const canvas = this.shadowRoot.getElementById("wind-rose-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    const theme = palette(this);
     const W = 64, H = 64, cx = 32, cy = 32, r = 26;
     ctx.clearRect(0, 0, W, H);
+    if (dir === null) return;
 
     // Background circle
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -633,7 +644,6 @@ class NinaWeatherCard extends HTMLElement {
     const startX = cx - Math.cos(arrowRad) * arrowLen;
     const startY = cy - Math.sin(arrowRad) * arrowLen;
 
-    const level = this._windLevel(speed);
     const color = level === "danger" ? theme.danger : level === "warn" ? theme.warn : theme.accent2;
 
     // Arrow shaft

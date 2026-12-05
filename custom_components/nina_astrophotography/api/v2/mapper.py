@@ -1134,9 +1134,9 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
     """The newest autofocus report, or `None` where the rig has never run one.
 
     `r_squared` is the worst R² among the judged curves, and `None` where
-    there are none or all of those read `"NaN"`. A
-    CONTRASTDETECTION run's focus points are a contrast score, not pixels, so
-    the HFR fields are dropped; positions stay.
+    there are none or all of those read `"NaN"`. Only a STARHFR run's focus
+    points are pixels: under any other method, CONTRASTDETECTION's contrast
+    score among them, the HFR fields are dropped; positions stay.
 
     Fitted positions, `CalculatedFocusPoint`'s and the `Intersections`', are
     rounded: Hocus Focus reports a hyperbola's minimum unrounded, then moves
@@ -1145,7 +1145,7 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
     """
     if not wire:
         return None
-    method = _text(wire, "Method")
+    method = _text(wire, "Method") or None
     is_hfr = method is None or method.upper() in _HFR_METHODS
     squares = wire.get("RSquares")
     judged = _judged_curves(wire)
@@ -1164,6 +1164,7 @@ def map_last_autofocus(wire: dict) -> AutoFocusReport | None:
         filter_name=_text(wire, "Filter") or None,
         temperature=_number(wire, "Temperature"),
         method=method,
+        is_hfr=is_hfr,
         fitting=_text(wire, "Fitting"),
         autofocuser=_text(wire, "AutoFocuserName"),
         star_detector=_text(wire, "StarDetectorName"),

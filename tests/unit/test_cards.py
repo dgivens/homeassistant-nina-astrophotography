@@ -9,7 +9,8 @@ Source checks only: these read the card files as text. A card names an entity
 either by templating its configured prefix onto a suffix, or by asking the
 registry for a `translation_key` (`_eid`); both are checked here against the
 committed entity list. `tests/ha/test_entity_resolver.py` covers the resolver
-itself, against a live registry.
+itself, against a live registry. The attribute names a card reads are checked
+against `card_states.json`, the states the integration publishes.
 """
 
 from functools import cache
@@ -131,6 +132,95 @@ def test_every_registry_lookup_names_a_real_key_and_a_real_entity(card: Path) ->
             wrong.append(f"{domain}.{INSTANCE}_{suffix} is not an entity")
 
     assert not wrong, f"{card.name}: {wrong}"
+
+
+# The forms a card reads an attribute by name in, each capturing the name.
+ATTRIBUTE_READS = (
+    # `row.attributes?.slews_at`, or through a local holding the map:
+    # `verdictAttributes.r_squared_threshold`.
+    re.compile(r"[aA]ttributes\??\.([a-z_]\w*)"),
+    # `"r_squared_threshold" in verdictAttributes`
+    re.compile(r'"([a-z_]\w*)" in \w*Attributes\b'),
+    # A card's own accessor, its first argument holding at most one call:
+    # `this._attr(this._eid("sensor", "session_avg_hfr"), "by_filter", {})`.
+    re.compile(r'\._(?:attr|list)\((?:[^(),]|\([^()]*\))+, "([a-z_]\w*)"'),
+)
+# `const { kind = null, ends_at } = row.attributes ?? {}`: one read per binding.
+DESTRUCTURED = re.compile(r"\{([^{}]*)\} = [\w?.]+\.attributes\b")
+# Forms that touch an attribute map but name nothing themselves.
+NAMELESS = (
+    # The whole definitions of `_attr` and `_list`, which read the name their
+    # caller passed. Any other computed key is left for the guard to find.
+    re.compile(r"^  _(?:attr|list)\(id, \w+[^)]*\) \{$[\s\S]*?^  \}$", re.MULTILINE),
+    # A local taking the whole map, which the forms above then read.
+    re.compile(r"\b\w+Attributes = [^;]*?\.attributes\b"),
+    # `nina-patch.js`, iterating a DOM element's attributes.
+    re.compile(r"\b(?:have|wanted)\.attributes\b"),
+)
+ATTRIBUTE_ACCESS = re.compile(r"\w*[aA]ttributes\b|\._(?:attr|list)\(")
+# Comments that open after whitespace, so neither a URL's `//` nor a `/*` in a
+# string such as `"image/*"` starts one.
+COMMENT = re.compile(r"(?:^|(?<=\s))(?:/\*[\s\S]*?\*/|//.*$)", re.MULTILINE)
+
+# Attributes Home Assistant sets on a row no integration wrote, so no dump of a
+# loaded entry holds them: `restored` marks an entity restored from the
+# registry before its integration has set it up.
+SET_BY_HOME_ASSISTANT = {"restored"}
+
+
+def _code(card: Path) -> str:
+    return COMMENT.sub("", card.read_text(encoding="utf-8"))
+
+
+@cache
+def _published_attributes() -> frozenset[str]:
+    """Every attribute name on any entity in any dump the cards are run against."""
+    dumps = json.loads(
+        (ROOT / "tests" / "ha" / "snapshots" / "card_states.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    return frozenset(
+        name
+        for dump in dumps.values()
+        for row in dump["states"].values()
+        for name in row["attributes"]
+    )
+
+
+@pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)
+def test_every_attribute_read_is_one_this_suite_can_read(card: Path) -> None:
+    """The test below checks only the names these forms capture, so a read in
+    any other form would go unchecked.
+    """
+    code = _code(card)
+    for form in (DESTRUCTURED, *ATTRIBUTE_READS, *NAMELESS):
+        code = form.sub("", code)
+    unread = [
+        code[max(0, at.start() - 40) : at.end() + 40]
+        for at in ATTRIBUTE_ACCESS.finditer(code)
+    ]
+
+    assert not unread, f"{card.name} reads attributes these forms miss: {unread}"
+
+
+@pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)
+def test_no_card_reads_an_attribute_no_entity_publishes(card: Path) -> None:
+    """A card reads attributes null-safely, so a misspelt or renamed one shows
+    as no data rather than an error.
+
+    Existence only: a name is checked against every entity in every dump, not
+    against the entity the card reads it from.
+    """
+    code = _code(card)
+    read = {
+        re.split("[=:]", binding)[0].strip()
+        for bindings in DESTRUCTURED.findall(code)
+        for binding in bindings.split(",")
+    }.union(*(form.findall(code) for form in ATTRIBUTE_READS))
+    unknown = read - _published_attributes() - SET_BY_HOME_ASSISTANT
+
+    assert not unknown, f"{card.name} reads unpublished attributes: {sorted(unknown)}"
 
 
 @pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)

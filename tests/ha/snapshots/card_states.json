@@ -4401,6 +4401,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -4449,6 +4450,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -7649,6 +7652,7 @@
      "fitted_hfr": 1.0417072119141864,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -7697,6 +7701,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -9393,6 +9399,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 5.72958,
+     "image_scale": 1.001,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -11167,6 +11175,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 5.72958,
+     "image_scale": 1.001,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -12941,6 +12951,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 5.72958,
+     "image_scale": 1.001,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -16460,6 +16472,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 5.72958,
+     "image_scale": 1.001,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -18234,6 +18248,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 5.72958,
+     "image_scale": 1.001,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -19801,6 +19817,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -19849,6 +19866,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -21659,6 +21678,7 @@
      "fitted_hfr": 1.0932570683996303,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -21707,6 +21727,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -23594,6 +23616,7 @@
      "fitted_hfr": 1.308648604969676,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 9,
      "method": "STARHFR",
      "minima": [
@@ -23642,6 +23665,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -25180,6 +25205,7 @@
      "fitted_hfr": 0.8259080729284278,
      "fitting": "TRENDPARABOLIC",
      "friendly_name": "N.I.N.A. Focuser Last autofocus",
+     "is_hfr": true,
      "measured_points": 10,
      "method": "STARHFR",
      "minima": [
@@ -25228,6 +25254,8 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guider_pixel_scale": 1.65012,
+     "image_scale": 1.551,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
