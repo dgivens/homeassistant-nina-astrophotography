@@ -220,10 +220,11 @@ flags the focuser's temperature once it drifts far enough from the run's.
 ### Frame Statistics
 
 `custom:nina-frame-stats-card`. HFR, star count and ADU trends for the
-session's frames, with a per-filter breakdown. Press a filter to see its
-statistics.
+session's frames, with a per-filter breakdown. Each chart marks the high and
+low of the current filter's run, its average, and the latest frame's value.
+Press a filter to see its statistics.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card over a night of five filters: HFR, star count and mean ADU charts, each with its high and low, the S run's average, and the latest value" width="400">
 
 ### Sky Map
 
