@@ -206,6 +206,7 @@ class NinaSkyMapCard extends HTMLElement {
     this._lastAz  = null;
     this._frame = null;
     this._pulse = null;
+    this._onMotion = () => this._paint();
     this._dpr = window.devicePixelRatio || 1;
     this._collapse = new Collapse(this, "nina-sky-map-card", () => this._applyFolds());
   }
@@ -238,10 +239,13 @@ class NinaSkyMapCard extends HTMLElement {
   }
 
   connectedCallback() {
+    // Turned off mid-warning, reduced motion restarts the pulse at once.
+    REDUCED_MOTION?.addEventListener("change", this._onMotion);
     this._paint();
   }
 
   disconnectedCallback() {
+    REDUCED_MOTION?.removeEventListener("change", this._onMotion);
     cancelAnimationFrame(this._frame);
     clearTimeout(this._pulse);
     this._frame = null;
@@ -483,17 +487,16 @@ class NinaSkyMapCard extends HTMLElement {
   _onCanvasHover(e) {}
 
   // Paints on the next animation frame, once however often it is asked before
-  // then. A hidden page fires no frames, so neither paints nor pulses.
+  // then. A hidden page fires no frames, so neither paints nor pulses; a
+  // detached card paints nothing until `connectedCallback` asks again.
   _paint() {
-    if (this._frame !== null) return;
+    if (this._frame !== null || !this.isConnected) return;
     this._frame = requestAnimationFrame(() => {
       this._frame = null;
       clearTimeout(this._pulse);
       this._pulse = null;
       if (!this._ctx || !this._hass || !this._collapse.open("card")) return;
-      const warning = this._drawFrame();
-      // A detached card stops pulsing, and a folded one returned above.
-      if (warning && this.isConnected && !REDUCED_MOTION?.matches) {
+      if (this._drawFrame() && !REDUCED_MOTION?.matches) {
         this._pulse = setTimeout(() => this._paint(), PULSE_MS);
       }
     });

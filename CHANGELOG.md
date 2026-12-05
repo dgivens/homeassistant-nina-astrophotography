@@ -12,15 +12,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   a card it has already rendered, as the card editor does. `ops.mjs` logs and
   draws each, and `render.html` applies them too, so a config change can be
   looked at in a browser (#330).
+- **The card harness's scenarios take `attached`**, for a card that paints
+  only on an element attached to a page, as the sky map does (#338). The
+  `draw` hook, which no card needs, is gone: `ops.mjs` logs the paints a
+  card's own frames make.
 
 ### Fixed
 
 - **The sky map paints only when what it shows changes** (#338): when the
   mount reports, the card is unfolded or its options change, rather than at the
   display's frame rate for as long as it is on a dashboard. The meridian's
-  flip warning pulses at ten frames a second while it shows, and not at all on
-  a folded, detached or hidden card. Where the viewer asks for reduced motion
-  it holds steady.
+  flip warning pulses at about ten frames a second while it shows, and not at
+  all on a folded, detached or hidden card. Where the viewer asks for reduced
+  motion it holds steady.
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,

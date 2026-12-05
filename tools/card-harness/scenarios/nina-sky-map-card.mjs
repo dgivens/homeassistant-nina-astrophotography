@@ -10,7 +10,11 @@ import { flipScenarios, rig } from "../hass.mjs";
 const FLIP = "sensor.n_i_n_a_mount_time_to_meridian_flip";
 const CAMERA = "sensor.n_i_n_a_camera_gain";
 
-export const scenarios = {
+// The map paints only on an element attached to a page, so every one is.
+const attached = (all) =>
+  Object.fromEntries(Object.entries(all).map(([name, s]) => [name, { attached: true, ...s }]));
+
+export const scenarios = attached({
   // Every id resolved, and the rig reporting where it is.
   tracking: { hass: (dump) => rig(dump, "site_configured").build() },
 
@@ -96,4 +100,4 @@ export const scenarios = {
       },
     }),
   },
-};
+});
