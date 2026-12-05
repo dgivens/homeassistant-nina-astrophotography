@@ -135,8 +135,11 @@ Traps when changing a card:
   hover several times a second on a busy one. Build the whole markup on every
   `hass` — that is what keeps registry, unit, theme, lost-link and clock-time
   changes on screen — and compare it with the last written. A canvas draws
-  what the markup does not print, so its inputs join that comparison, and a
-  theme change (`applyTheme` returning true) clears it. The patch keeps every
+  what the markup does not print, so it is drawn from one plain key that joins
+  that comparison, and **a draw reads only what its key holds** — the frame
+  statistics card's `_plot`, the weather card's rose arguments. Key a canvas
+  on `palette(this)`, whose `text` follows the theme's actual text colour;
+  `applyTheme` reports only a flip between light and dark. The patch keeps every
   element whose tag, id, fold and `data-focus` are unchanged, so the button
   under the pointer keeps its hover through an update; an element that becomes
   another control is replaced, so a press or the focus never carries from Stop

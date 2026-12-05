@@ -6,12 +6,18 @@
  * instance, so a card compares the markup it built with the last it wrote and
  * patches only when they differ.
  *
+ * Every attribute ends as the markup has it, so state a card sets from script,
+ * such as an image's `src` or a loading class, is undone by the next patch:
+ * this suits a card whose markup holds all it shows.
+ *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  */
 
 /**
  * Brings `root` in line with `html`, keeping every element whose tag, id, fold
  * and `data-focus` are unchanged at its place; an empty root takes every node.
+ * `data-fold` and `data-focus` are `nina-collapse.js`'s: a section's heading,
+ * and the key its `keepFocus` finds a replaced control by.
  * A kept element keeps its hover and its running animation, where a replaced
  * one would lose them on every update. An element that becomes another control
  * is replaced, never reused: a press or the focus held across an update would
