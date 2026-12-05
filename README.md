@@ -164,7 +164,10 @@ current session, with controls to stop the sequence, park the mount, and open
 or close the dome or the flat panel's cover. Each of those asks for
 confirmation first.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card" width="400">
+<p>
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card while imaging" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory-warning.png" alt="Observatory card with the Flat Panel chip red for a cover stuck part-way, and Open and Close Flat Cover both offered" width="380">
+</p>
 
 ### Image Panel
 
@@ -197,7 +200,10 @@ picture for the entity's more-info dialog, where a camera's live stream plays.
 warnings for dew, temperature, wind, humidity, cloud cover and seeing. Which
 readings appear depends on what N.I.N.A.'s weather source reports.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card" width="400">
+<p>
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card with conditions safe" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather-unsafe.png" alt="Weather card reporting unsafe conditions, with humidity and dew point outlined as warnings" width="380">
+</p>
 
 ### Autofocus
 
@@ -205,7 +211,10 @@ readings appear depends on what N.I.N.A.'s weather source reports.
 curves, the final position, and whether the fit passed your R² threshold. It
 flags the focuser's temperature once it drifts far enough from the run's.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card" width="400">
+<p>
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus-rejected.png" alt="Autofocus card warning that the last run was rejected for a fit below the profile's R² threshold" width="380">
+</p>
 
 ### Frame Statistics
 
@@ -233,6 +242,8 @@ A collapsed card still shows what needs attention, such as an unsafe status on
 the Weather & Safety card or a sequence wait's countdown on the Observatory
 card. A collapsed section's heading shows an orange or red dot while something
 it hides is in a warning or danger state, such as wind over your limit.
+
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/collapsed.png" alt="Three collapsed cards: the observatory showing a disconnected camera with Stop Sequence and Park, the weather card's unsafe banner, and the autofocus card's rejected run" width="400">
 
 What you collapse is remembered by the browser, not by your Home Assistant
 user: a phone and a wall tablet can differ, and a private window forgets on

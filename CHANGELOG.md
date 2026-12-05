@@ -20,7 +20,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   what they watch. The actions and their fields, the events, the data updates
   and the list of things to know before writing automations are in
   [docs/reference.md](docs/reference.md), along with a table of every card's
-  options for YAML.
+  options for YAML. The observatory, weather and autofocus cards are shown
+  beside one of their warnings, and the collapsed cards with what they keep
+  on screen.
 
 ### Fixed
 
