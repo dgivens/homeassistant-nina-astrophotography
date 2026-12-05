@@ -2,11 +2,13 @@
 
 The byte-for-byte check below is only to prove `URL_PREFIX` and `WWW_DIR`
 actually point at each other. What's ours beyond that: which files are
-exposed and how they are cached, that registering them is idempotent, that it
-degrades gracefully without lovelace, and that a failure in it can't take the
-rest of the integration down with it.
+exposed, under which version and how they are cached, that registering them is
+idempotent and moves an upgrade's saved resources, that it degrades gracefully
+without lovelace, and that a failure in it can't take the rest of the
+integration down with it.
 """
 
+import json
 import re
 
 from homeassistant.config_entries import ConfigEntryState
@@ -17,13 +19,16 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.nina_astrophotography.const import CONF_HOST, CONF_PORT, DOMAIN
 from custom_components.nina_astrophotography.frontend import (
     CARD_FILENAMES,
-    CARD_URLS,
     URL_PREFIX,
     WWW_DIR,
     async_register_frontend_resources,
+    card_urls,
 )
 
 FRONTEND_LOGGER = "custom_components.nina_astrophotography.frontend"
+VERSION = json.loads((WWW_DIR.parent / "manifest.json").read_text())["version"]
+CARD_URLS = card_urls(VERSION)
+SERVED = f"{URL_PREFIX}/{VERSION}"
 
 
 @pytest.fixture
@@ -34,17 +39,6 @@ async def lovelace_entry(hass, config_entry, rig) -> None:
     ordering `after_dependencies` buys us on a real instance.
     """
     assert await async_setup_component(hass, "lovelace", {})
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-
-
-@pytest.fixture
-async def yaml_lovelace_entry(hass, config_entry, rig) -> None:
-    """The entry set up on an instance whose dashboards are YAML-managed."""
-    assert await async_setup_component(
-        hass, "lovelace", {"lovelace": {"resource_mode": "yaml", "resources": []}}
-    )
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -80,7 +74,7 @@ async def test_a_card_is_served_byte_for_byte_at_its_url(
     hass, loaded_entry, hass_client
 ) -> None:
     client = await hass_client()
-    resp = await client.get(f"{URL_PREFIX}/nina-observatory-card.js")
+    resp = await client.get(f"{SERVED}/nina-observatory-card.js")
     assert resp.status == 200
     assert "javascript" in resp.content_type
     assert await resp.read() == (WWW_DIR / "nina-observatory-card.js").read_bytes()
@@ -102,7 +96,7 @@ async def test_whatever_a_card_imports_is_served_at_that_path(
 
     client = await hass_client()
     for filename in imported:
-        resp = await client.get(f"{URL_PREFIX}/{filename}")
+        resp = await client.get(f"{SERVED}/{filename}")
         assert resp.status == 200, filename
         assert "javascript" in resp.content_type
 
@@ -110,19 +104,43 @@ async def test_whatever_a_card_imports_is_served_at_that_path(
 async def test_every_file_is_revalidated_on_each_load(
     hass, loaded_entry, hass_client
 ) -> None:
-    """A browser that reuses a cached file can run a new card with an old
-    module, and the card then fails to load.
+    """Without Home Assistant's service worker, the header is what keeps a
+    file changed without a version bump from running stale.
     """
     client = await hass_client()
-    for path in WWW_DIR.iterdir():
-        resp = await client.get(f"{URL_PREFIX}/{path.name}")
-        assert resp.headers["Cache-Control"] == "no-cache", path.name
+    for prefix in (SERVED, URL_PREFIX):
+        for path in WWW_DIR.iterdir():
+            resp = await client.get(f"{prefix}/{path.name}")
+            assert resp.headers["Cache-Control"] == "no-cache", resp.url
 
 
 async def test_only_files_in_www_are_served(hass, loaded_entry, hass_client) -> None:
     client = await hass_client()
-    resp = await client.get(f"{URL_PREFIX}/frontend.py")
+    resp = await client.get(f"{SERVED}/frontend.py")
     assert resp.status == 404
+
+
+async def test_another_versions_path_is_not_served(
+    hass, loaded_entry, hass_client
+) -> None:
+    """Home Assistant's service worker caches by URL whatever the headers say,
+    so a URL answered with another release's files would hand those files out
+    after the next upgrade.
+    """
+    client = await hass_client()
+    resp = await client.get(f"{URL_PREFIX}/0.0.0/nina-observatory-card.js")
+    assert resp.status == 404
+
+
+async def test_the_unversioned_path_serves_the_same_files(
+    hass, loaded_entry, hass_client
+) -> None:
+    """A resource added by hand in YAML names this path, and must keep
+    working across an upgrade.
+    """
+    client = await hass_client()
+    resp = await client.get(f"{URL_PREFIX}/nina-observatory-card.js")
+    assert await resp.read() == (WWW_DIR / "nina-observatory-card.js").read_bytes()
 
 
 async def test_a_registration_failure_does_not_sink_the_integration(
@@ -208,6 +226,44 @@ async def test_a_card_no_longer_shipped_loses_its_resource(
     assert STALE_URL not in _resource_urls(hass)
 
 
+@pytest.mark.parametrize(
+    "previous",
+    [URL_PREFIX, f"{URL_PREFIX}/2.10.0"],
+    ids=["unversioned", "previous-version"],
+)
+async def test_an_upgrade_moves_each_saved_card_to_this_versions_url(
+    hass, hass_storage, config_entry, rig, previous: str
+) -> None:
+    saved = [f"{previous}/{filename}" for filename in CARD_FILENAMES]
+
+    await _set_up_with_saved_resources(hass, hass_storage, config_entry, saved)
+
+    assert {
+        item["id"]: item["url"]
+        for item in hass.data["lovelace"].resources.async_items()
+    } == {f"saved{i}": url for i, url in enumerate(CARD_URLS)}
+
+
+@pytest.mark.parametrize(
+    "saved",
+    [
+        [f"{URL_PREFIX}/2.10.0/{CARD_FILENAMES[0]}", CARD_URLS[0]],
+        [
+            f"{URL_PREFIX}/{CARD_FILENAMES[0]}",
+            f"{URL_PREFIX}/2.10.0/{CARD_FILENAMES[0]}",
+        ],
+    ],
+    ids=["beside-this-version", "two-old-versions"],
+)
+async def test_a_card_saved_under_two_urls_keeps_one_resource(
+    hass, hass_storage, config_entry, rig, saved: list[str]
+) -> None:
+    """Two resources at one URL would define the card's custom element twice."""
+    await _set_up_with_saved_resources(hass, hass_storage, config_entry, saved)
+
+    assert sorted(_resource_urls(hass)) == sorted(CARD_URLS)
+
+
 async def test_resources_that_are_not_stale_cards_are_kept(
     hass, hass_storage, config_entry, rig
 ) -> None:
@@ -218,16 +274,20 @@ async def test_resources_that_are_not_stale_cards_are_kept(
     assert set(kept) <= set(_resource_urls(hass))
 
 
-async def test_yaml_managed_stale_resources_are_named_for_the_operator(
-    hass, config_entry, rig, caplog
-) -> None:
+async def _set_up_with_yaml_resources(hass, config_entry, urls) -> None:
+    """Set up on an instance whose dashboard resources are YAML-managed.
+
+    Inline rather than a fixture: `caplog` has to be active before setup runs,
+    and a fixture dependency executes before the test body regardless of
+    parameter order.
+    """
     assert await async_setup_component(
         hass,
         "lovelace",
         {
             "lovelace": {
                 "resource_mode": "yaml",
-                "resources": [{"url": STALE_URL, "type": "module"}],
+                "resources": [{"url": url, "type": "module"} for url in urls],
             }
         },
     )
@@ -235,38 +295,54 @@ async def test_yaml_managed_stale_resources_are_named_for_the_operator(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    assert any(
-        STALE_URL in record.getMessage()
+
+def _warnings(caplog) -> list[str]:
+    return [
+        record.getMessage()
         for record in caplog.records
         if record.levelname == "WARNING" and record.name == FRONTEND_LOGGER
-    )
+    ]
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [STALE_URL, f"{URL_PREFIX}/0.0.0/nina-observatory-card.js"],
+    ids=["retired-card", "other-version"],
+)
+async def test_yaml_managed_stale_resources_are_named_for_the_operator(
+    hass, config_entry, rig, caplog, stale: str
+) -> None:
+    await _set_up_with_yaml_resources(hass, config_entry, [stale])
+
+    assert any(stale in warning for warning in _warnings(caplog))
 
 
 async def test_yaml_managed_resources_are_left_to_the_operator(
     hass, config_entry, rig, caplog
 ) -> None:
     """A YAML-mode collection has no create: the resources live in the
-    operator's file, so the cards are named in one warning instead.
-
-    Set up inline rather than through `yaml_lovelace_entry`: `caplog` has to
-    be active before setup runs, and a fixture dependency executes before the
-    test body regardless of parameter order.
+    operator's file, so the cards are named in one warning instead — at the
+    unversioned URL, which needs no edit after an upgrade.
     """
-    assert await async_setup_component(
-        hass, "lovelace", {"lovelace": {"resource_mode": "yaml", "resources": []}}
-    )
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
+    await _set_up_with_yaml_resources(hass, config_entry, [])
 
     assert _resource_urls(hass) == []
-    warnings = [
-        record.getMessage()
-        for record in caplog.records
-        if record.levelname == "WARNING" and record.name == FRONTEND_LOGGER
-    ]
+    warnings = _warnings(caplog)
     assert len(warnings) == 1
-    assert all(url in warnings[0] for url in CARD_URLS)
+    assert all(f"{URL_PREFIX}/{name}" in warnings[0] for name in CARD_FILENAMES)
+
+
+@pytest.mark.parametrize(
+    "urls",
+    [[f"{URL_PREFIX}/{name}" for name in CARD_FILENAMES], CARD_URLS],
+    ids=["unversioned", "this-version"],
+)
+async def test_yaml_managed_cards_at_a_served_url_need_no_change(
+    hass, config_entry, rig, caplog, urls
+) -> None:
+    await _set_up_with_yaml_resources(hass, config_entry, urls)
+
+    assert _warnings(caplog) == []
 
 
 def test_every_shipped_card_file_is_in_card_filenames() -> None:

@@ -11,9 +11,10 @@
  * renamed device, or ids generated under a different area (see the README's
  * troubleshooting section). `translation_key` survives both.
  *
- * `frontend.py` serves this with no cache headers and no version query, so a
- * card and this module can skew across an upgrade — as any two cards already
- * can.
+ * `frontend.py` serves every file in `www/` under the integration's version,
+ * and a card imports this relatively, so a card registered at its version's
+ * URL runs against the same release's copy. A card added by hand at the
+ * unversioned URL can still meet a copy cached from the previous release.
  */
 
 const DOMAIN = "nina_astrophotography";

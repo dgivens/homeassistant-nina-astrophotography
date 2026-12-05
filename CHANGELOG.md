@@ -4,6 +4,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The cards run the installed release on the first load after an upgrade**
+  where Home Assistant is opened over HTTPS, whose service worker answers from
+  its own cache first whatever the cache headers say (#327). Each card and the
+  modules it imports are served under the integration's version,
+  `/nina_astrophotography_static/<version>/`, and the dashboard resources the
+  integration registered move to it on start. Resources managed in YAML at the
+  unversioned URL keep working, but can still run the previous release on the
+  first load after an upgrade; a refresh picks up the new one.
+
 ## [2.11.0] - 2026-12-04
 
 ### Added
