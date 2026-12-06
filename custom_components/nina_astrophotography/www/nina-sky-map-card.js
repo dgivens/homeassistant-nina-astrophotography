@@ -20,15 +20,13 @@
  *   prefix: n_i_n_a     # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
   flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, missing,
 } from "./nina-units.js";
 import { THEME, applyTheme } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 const DEFAULT_TRAIL_LENGTH = 60;
 const DEFAULT_MAP_SIZE = 320;
@@ -860,23 +858,8 @@ function decToString(dec) {
   return `${sign}${d}° ${m.toString().padStart(2,"0")}′ ${s.toString().padStart(2,"0")}″`;
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-sky-map-card")) {
-  customElements.define("nina-sky-map-card", NinaSkyMapCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-sky-map-card",
+registerCard("nina-sky-map-card", NinaSkyMapCard, {
   name: "N.I.N.A. Sky Map Card",
   description: "Live all-sky stereographic map showing telescope pointing, star field, and meridian.",
   preview: true,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-SKY-MAP-CARD %c v${VERSION} `,
-  "background:#0d1b2e;color:#5bcfcf;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;border:1px solid #5bcfcf",
-  "background:#5bcfcf;color:#0d1b2e;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

@@ -41,6 +41,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   options for YAML. The observatory, weather and autofocus cards are shown
   beside one of their warnings, and the collapsed cards with what they keep
   on screen (#378).
+- **The cards' version is defined once**, in `nina-card-config.js`, and a
+  unit test holds it to `manifest.json`'s, so a release bumps one card file
+  rather than eight (#353). Every card registers itself through the same
+  `registerCard()`, and logs its version to the browser console in one
+  colour scheme.
 
 ### Removed
 

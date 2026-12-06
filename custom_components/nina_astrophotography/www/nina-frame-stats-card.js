@@ -12,14 +12,12 @@
  *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
 import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 // A filter keeps its colour from night to night, whichever others the session
 // used: the chips are the charts' legend, and an imager reads R as red. The
@@ -944,23 +942,8 @@ class NinaFrameStatsCard extends HTMLElement {
   static getStubConfig() { return {}; }
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-frame-stats-card")) {
-  customElements.define("nina-frame-stats-card", NinaFrameStatsCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-frame-stats-card",
+registerCard("nina-frame-stats-card", NinaFrameStatsCard, {
   name: "N.I.N.A. Frame Statistics Card",
   description: "Live per-frame HFR trend, star count, ADU, and filter breakdown.",
   preview: true,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-FRAME-STATS-CARD %c v${VERSION} `,
-  "background:#5bcfcf;color:#1c1c2e;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px",
-  "background:#1c1c2e;color:#5bcfcf;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

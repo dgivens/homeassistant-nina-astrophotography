@@ -35,14 +35,12 @@
  * "Conditions safe" banner over them gives way to the warning.
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
 import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 const STYLE = `
   ${THEME}
@@ -792,23 +790,8 @@ class NinaWeatherCard extends HTMLElement {
   static getStubConfig() { return {}; }
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-weather-card")) {
-  customElements.define("nina-weather-card", NinaWeatherCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-weather-card",
+registerCard("nina-weather-card", NinaWeatherCard, {
   name: "N.I.N.A. Weather & Safety Card",
   description: "Live weather station readings and safety monitor status from N.I.N.A.",
   preview: true,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-WEATHER-CARD %c v${VERSION} `,
-  "background:#0d1b2e;color:#5bcfcf;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;border:1px solid #5bcfcf",
-  "background:#5bcfcf;color:#0d1b2e;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

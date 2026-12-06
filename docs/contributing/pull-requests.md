@@ -30,7 +30,8 @@
   The one exception is a PR that changes only docs written for contributors,
   such as `docs/contributing/` and `docs/feature-ideas.md`: it has no entry.
 - **A release** bumps `version` in `manifest.json`, `pyproject.toml` and
-  `uv.lock` and each card's `VERSION`, and dates its CHANGELOG section, then
+  `uv.lock` and the cards' `VERSION` in `www/nina-card-config.js`, which a
+  unit test holds to the manifest's, and dates its CHANGELOG section, then
   tags `v<version>` on `main` and publishes a GitHub release from it — HACS
   offers releases, not commits. Title the release with the tag itself: HACS
   heads each release in Home Assistant's update dialog with the tag, and

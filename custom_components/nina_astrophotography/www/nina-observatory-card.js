@@ -11,7 +11,7 @@
  *   cover_stuck_after: 60   # seconds a flat cover may read part-way, 20–600
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -21,8 +21,6 @@ import {
   missing, notGuiding, quantity, rmsGrade, rmsLimits, safe, sequenceWait, shown,
   waitCountdown, waitReason,
 } from "./nina-units.js";
-
-const VERSION = "2.11.0";
 
 // Home Assistant has no per-press confirmation for a custom card's own
 // buttons, and a mis-tap on any of these costs the rest of the night — or, for
@@ -1083,23 +1081,8 @@ function imgStat(label, value, unit = "") {
   </div>`;
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-observatory-card")) {
-  customElements.define("nina-observatory-card", NinaObservatoryCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-observatory-card",
+registerCard("nina-observatory-card", NinaObservatoryCard, {
   name: "N.I.N.A. Observatory Card",
   description: "Full session dashboard for N.I.N.A. astrophotography software.",
   preview: true,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-OBSERVATORY-CARD %c v${VERSION} `,
-  "background:#7b8de8;color:#fff;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px",
-  "background:#1c1c2e;color:#7b8de8;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);
