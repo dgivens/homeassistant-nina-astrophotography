@@ -35,7 +35,7 @@
 import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
-import { safe } from "./nina-units.js";
+import { ago, linkBadge, safe, stateOf } from "./nina-units.js";
 import { CARD_STYLE, ON_IMAGE, applyTheme } from "./nina-theme.js";
 
 const DEFAULT_QUALITY = 85;
@@ -86,18 +86,6 @@ function chipCount(stack) {
   if (Number.isFinite(stack.count)) return String(stack.count);
   const rgb = channels(stack);
   return rgb ? rgb.map((n) => (Number.isFinite(n) ? n : "–")).join("|") : "";
-}
-
-function ageText(iso) {
-  const ms = Date.now() - Date.parse(iso);
-  if (!Number.isFinite(ms)) return null;
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours >= 24) return `${Math.floor(hours / 24)} d ago`;
-  const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min ago` : `${hours} h ago`;
 }
 
 const STYLE = `
@@ -661,7 +649,7 @@ class NinaLivestackCard extends HTMLElement {
       overlay.innerHTML = "";
       return;
     }
-    const pills = [stack.filter, countText(stack), ageText(stack.updated)]
+    const pills = [stack.filter, countText(stack), ago(Date.parse(stack.updated))]
       .filter((text) => text)
       .map((text) => `<span class="pill"><span class="dot"></span>${safe(text)}</span>`);
     overlay.innerHTML = `<div class="overlay-left">${pills.join("")}</div>`
@@ -669,7 +657,7 @@ class NinaLivestackCard extends HTMLElement {
   }
 
   _running() {
-    const state = this._hass?.states?.[this._switchEntity()]?.state;
+    const state = stateOf(this._hass, this._switchEntity());
     return state === "on" ? true : state === "off" ? false : null;
   }
 
@@ -679,20 +667,10 @@ class NinaLivestackCard extends HTMLElement {
     const toggle = this.shadowRoot?.getElementById("toggle");
     if (!badge) return;
     const running = this._running();
-    const unreachable = this._link.lost && !this._link.stale;
 
-    let text = null;
-    let tone = "";
-    if (this._link.stale) {
-      const since = this._link.since
-        ? ` since ${new Date(this._link.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-        : "";
-      text = `No answer${since}`;
-      tone = "warn";
-    } else if (unreachable) {
-      text = "N.I.N.A. unreachable";
-      tone = "warn";
-    } else if (running !== null) {
+    let text = linkBadge(this._link);
+    let tone = text ? "warn" : "";
+    if (!text && running !== null) {
       text = running ? "Stacking" : "Stopped";
       tone = running ? "" : "idle";
     }

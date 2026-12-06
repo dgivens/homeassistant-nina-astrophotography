@@ -61,7 +61,9 @@
 import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
-import { aduFullScale, clock, hfrGrade, quantityIn, safe, shown } from "./nina-units.js";
+import {
+  aduFullScale, attrOf, clock, hfrGrade, linkBadge, quantityIn, reads, safe, shown, stateOf,
+} from "./nina-units.js";
 import { CARD_STYLE, ON_IMAGE, applyTheme, palette } from "./nina-theme.js";
 
 const DEFAULT_QUALITY = 85;
@@ -459,8 +461,6 @@ class NinaImagePanelCard extends HTMLElement {
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._hass = link.hass;
     this._link = link;
-    // Nothing to show at all: the link was lost before this card saw it up.
-    this._unreachable = link.lost && !link.stale;
     this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
     this._update();
     if (rethemed) this._drawAduRange();
@@ -541,10 +541,6 @@ class NinaImagePanelCard extends HTMLElement {
     }
   }
 
-  _s(id, fallback = null) {
-    const e = this._hass?.states?.[id];
-    return e ? e.state : fallback;
-  }
   // A duration in `unit`, whichever unit the sensor is shown in; 0 for none.
   _duration(id, unit) { return quantityIn(this._hass, id, unit) || 0; }
 
@@ -581,14 +577,9 @@ class NinaImagePanelCard extends HTMLElement {
   // `_recentFrames()`.
   _position(frame, i) { return this._lightsOnly ? i : frame.age; }
 
-  _attr(id, attr, fallback = null) {
-    const e = this._hass?.states?.[id];
-    return e?.attributes?.[attr] ?? fallback;
-  }
-
   // Newest first and bounded (session.py's `recent_frames`): the newest frames
   // of any type, then the newest lights.
-  _allFrames() { return this._attr(this._entityId(), "recent_frames", []); }
+  _allFrames() { return attrOf(this._hass, this._entityId(), "recent_frames", []); }
 
   // All of `recent_frames`, or its lights alone.
   _recentFrames() {
@@ -978,7 +969,7 @@ class NinaImagePanelCard extends HTMLElement {
     // The full scale from every frame the card holds, not only the one on
     // screen: a flat or a dark may saturate nothing, and the session's lights
     // outlast a calibration run.
-    const lights = this._attr(this._eid("sensor", "last_image_hfr"), "recent_lights", []);
+    const lights = attrOf(this._hass, this._eid("sensor", "last_image_hfr"), "recent_lights", []);
     const fullScale = aduFullScale(
       [frame, ...this._allFrames(), ...lights].map((f) => f.max));
     // In 16-bit units, so a frame sits where the same exposure would on a
@@ -1087,7 +1078,7 @@ class NinaImagePanelCard extends HTMLElement {
   // A frame of another type is not held against lights.
   _hfrGrade(frame) {
     if (frame.image_type && frame.image_type !== "LIGHT") return null;
-    const session = this._attr(this._eid("sensor", "last_image_hfr"), "recent_lights", []);
+    const session = attrOf(this._hass, this._eid("sensor", "last_image_hfr"), "recent_lights", []);
     const history = this._allFrames().filter((f) => f.image_type === "LIGHT");
     return hfrGrade(frame, [...session, ...history]);
   }
@@ -1155,32 +1146,27 @@ class NinaImagePanelCard extends HTMLElement {
 
     // Lights, not frames: the count sensor's state includes the calibration
     // frames, and the integration time beside it is lights only.
-    const count   = shown(this._attr(this._eid("sensor", "session_image_count"), "light_count"));
+    const count   = shown(
+      attrOf(this._hass, this._eid("sensor", "session_image_count"), "light_count"));
     const intTime = this._duration(this._eid("sensor", "session_integration_time"), "h");
-    const exposing = this._s(
+    const exposing = stateOf(this._hass,
       this._eid("binary_sensor", "camera_is_exposing", "camera_exposing")) === "on";
     // A disconnected camera makes its entities unavailable rather than
-    // publishing an off state.
-    const cameraState = this._s(this._eid("sensor", "camera_state"));
-    const connected = cameraState !== null && cameraState !== "unavailable";
+    // publishing an off state, and one reading `unknown` has not answered.
+    const connected = reads(this._hass, this._eid("sensor", "camera_state"));
     const { target, filter } = this._frame();
     const index = this._index();
     // Autofocus exposes too, for seconds at a time and nothing it saves.
-    const autofocusing = this._s(
+    const autofocusing = stateOf(this._hass,
       this._eid("binary_sensor", "autofocus_running", "focuser_autofocus_running")) === "on";
     // Held readings are not current: the exposure may have ended since.
     const live = exposing && !autofocusing && !this._link.stale;
     const left = live ? this._exposureLeft() : null;
 
     // Before the camera: a lost link makes it unavailable too.
-    if (this._link.stale) {
-      const since = this._link.since
-        ? ` since ${new Date(this._link.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-        : "";
-      badge.textContent = `No answer${since}`;
-      badge.className   = "badge warn";
-    } else if (this._unreachable) {
-      badge.textContent = "N.I.N.A. unreachable";
+    const lost = linkBadge(this._link);
+    if (lost) {
+      badge.textContent = lost;
       badge.className   = "badge warn";
     } else if (!connected) {
       badge.textContent = "Disconnected";

@@ -39,7 +39,10 @@ import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-c
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
-import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
+import {
+  attrOf, displayed, interval, inUnit, missing, numberOf, quantity, safe, significant, since,
+  sinceDated, stateOf,
+} from "./nina-units.js";
 import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 const STYLE = `
@@ -203,22 +206,6 @@ function levelColor(level) {
   return level === "danger" ? "var(--danger)" : level === "warn" ? "var(--warn)" : "var(--text)";
 }
 
-// " since HH:MM", or nothing without a time.
-function since(ms) {
-  return ms
-    ? ` since ${new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "";
-}
-
-// `since()`, with the date when it was not today: a freeze can last days.
-function sinceDated(ms) {
-  if (!ms) return "";
-  const at = new Date(ms);
-  if (at.toDateString() === new Date(Date.now()).toDateString()) return since(ms);
-  const day = at.toLocaleDateString([], { month: "short", day: "numeric" });
-  return ` since ${day}, ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-}
-
 class NinaWeatherCard extends HTMLElement {
   constructor() {
     super();
@@ -269,16 +256,6 @@ class NinaWeatherCard extends HTMLElement {
     return this._rig.id(domain, key, slug);
   }
 
-  _s(id, fb = null) {
-    const e = this._shown?.states?.[id];
-    return e ? e.state : fb;
-  }
-  _f(id, fb = null) {
-    const v = parseFloat(this._s(id));
-    return isNaN(v) ? fb : v;
-  }
-  _q(id) { return quantity(this._shown, id); }
-
   _render() {
     if (!this._hass) return;
     const link = this._view.read(this._hass, this._rig);
@@ -288,17 +265,17 @@ class NinaWeatherCard extends HTMLElement {
     const unreachable = link.lost && !link.stale;
 
     // Safety monitor
-    const safetyLinkRow = this._shown.states?.[this._eid("binary_sensor", "safety_monitor_connected")];
-    const safetyConnected = safetyLinkRow?.state === "on";
+    const safetyConnected =
+      stateOf(this._shown, this._eid("binary_sensor", "safety_monitor_connected")) === "on";
     // `on` means UNSAFE. Three states, not two: `unknown` is no reading yet,
     // and must not render as "safe".
-    const unsafeState = this._s(
+    const unsafeState = stateOf(this._shown,
       this._eid("binary_sensor", "safety_unsafe", "safety_monitor_unsafe"));
     const isUnsafe = unsafeState === "on";
     const isSafe   = safetyConnected && unsafeState === "off";
 
     // The source is diagnostic and may be disabled, so nothing else depends on it.
-    const source = this._s(this._eid("sensor", "weather_source"));
+    const source = stateOf(this._shown, this._eid("sensor", "weather_source"));
     const sourceLive = !missing(source);
     const channels = {
       temp: this._eid("sensor", "temperature", "weather_temperature"),
@@ -319,27 +296,28 @@ class NinaWeatherCard extends HTMLElement {
     // `unknown` means a missed poll, not a gone station; a restored row is
     // always `unavailable`.
     const wxConnected = !unreachable && (sourceLive || Object.values(channels).some((id) => {
-      const state = this._s(id);
+      const state = stateOf(this._shown, id);
       return state !== null && state !== "unavailable";
     }));
     const wxName  = wxConnected && sourceLive ? source : "Weather station";
     // Every reading unchanged for the integration's window, though connected.
-    const frozenRow = this._shown.states?.[this._eid("binary_sensor", "weather_frozen", "weather_readings_frozen")];
-    const frozen = wxConnected && frozenRow?.state === "on";
-    const frozenSince = frozen ? Date.parse(frozenRow.attributes?.frozen_since) || null : null;
-    const temp    = this._q(channels.temp);
-    const humid   = this._f(channels.humid);
-    const dewPt   = this._q(channels.dewPt);
-    const windSpd = this._q(channels.windSpd);
-    const windDir = this._f(channels.windDir);
-    const windGst = this._q(channels.windGst);
-    const press   = this._q(channels.press);
-    const cloud   = this._f(channels.cloud);
-    const rain    = this._q(channels.rain);
-    const skyQ    = this._f(channels.skyQ);
-    const skyB    = this._q(channels.skyB);
-    const skyT    = this._q(channels.skyT);
-    const seeing  = this._f(channels.seeing);
+    const frozenId = this._eid("binary_sensor", "weather_frozen", "weather_readings_frozen");
+    const frozen = wxConnected && stateOf(this._shown, frozenId) === "on";
+    const frozenSince = frozen
+      ? Date.parse(attrOf(this._shown, frozenId, "frozen_since")) || null : null;
+    const temp    = quantity(this._shown, channels.temp);
+    const humid   = numberOf(this._shown, channels.humid);
+    const dewPt   = quantity(this._shown, channels.dewPt);
+    const windSpd = quantity(this._shown, channels.windSpd);
+    const windDir = numberOf(this._shown, channels.windDir);
+    const windGst = quantity(this._shown, channels.windGst);
+    const press   = quantity(this._shown, channels.press);
+    const cloud   = numberOf(this._shown, channels.cloud);
+    const rain    = quantity(this._shown, channels.rain);
+    const skyQ    = numberOf(this._shown, channels.skyQ);
+    const skyB    = quantity(this._shown, channels.skyB);
+    const skyT    = quantity(this._shown, channels.skyT);
+    const seeing  = numberOf(this._shown, channels.seeing);
 
     const tempC  = inUnit(temp, "°C");
     const dewC   = inUnit(dewPt, "°C");

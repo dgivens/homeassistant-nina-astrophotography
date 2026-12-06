@@ -18,8 +18,8 @@ import { patch } from "./nina-patch.js";
 import { CARD_STYLE, applyTheme } from "./nina-theme.js";
 import {
   displayed, flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, guiderStatus,
-  missing, notGuiding, quantity, rmsGrade, rmsLimits, safe, sequenceWait, shown,
-  waitCountdown, waitReason,
+  missing, notGuiding, numberOf, quantity, reads, rmsGrade, rmsLimits, safe, sequenceWait,
+  shown, since, stateOf, trackingOn, waitCountdown, waitReason,
 } from "./nina-units.js";
 
 // Home Assistant has no per-press confirmation for a custom card's own
@@ -83,32 +83,14 @@ const GUIDER_CHIP = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function state(hass, entity_id, fallback = "—") {
-  const e = hass.states[entity_id];
-  return e ? e.state : fallback;
-}
-
 function isOn(hass, entity_id) {
-  return state(hass, entity_id) === "on";
-}
-
-// A disconnected device makes its entities unavailable, so availability is
-// "connected". Probe an entity that ships enabled, or it reads as permanently
-// disconnected. `unknown` also counts as disconnected.
-function available(hass, entity_id) {
-  return !missing(hass.states[entity_id]?.state);
+  return stateOf(hass, entity_id) === "on";
 }
 
 // On, off, or null when there is no state to read: a device that is down, a
 // disabled row, a row Home Assistant has no value for.
 function onOff(hass, entity_id) {
-  return available(hass, entity_id) ? isOn(hass, entity_id) : null;
-}
-
-// `Stopped` is one of the mount's own tracking rates, and the one guider status
-// that is not guiding.
-function notStopped(hass, entity_id) {
-  return available(hass, entity_id) ? state(hass, entity_id) !== "Stopped" : null;
+  return reads(hass, entity_id) ? isOn(hass, entity_id) : null;
 }
 
 // Why a control is disabled when no state says which of its pair applies.
@@ -117,8 +99,8 @@ function unread(value, device) {
 }
 
 function numState(hass, entity_id, decimals = 1, fallback = "—") {
-  const v = parseFloat(state(hass, entity_id, NaN));
-  return isNaN(v) ? fallback : v.toFixed(decimals);
+  const v = numberOf(hass, entity_id);
+  return v === null ? fallback : v.toFixed(decimals);
 }
 
 // A reading printed in the unit Home Assistant converted it to, and with no
@@ -131,9 +113,7 @@ function measured(hass, entity_id, decimals = 1) {
 // No data is not a stopped rig. A close goes to N.I.N.A., not the roof, so with
 // no reply there is no telling whether it reached it.
 function linkBanner(link, dome) {
-  const time = link.since
-    ? ` since ${new Date(link.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "";
+  const time = since(link.since);
   const shown = link.stale ? " Showing its last readings." : "";
   const still = dome
     ? "Stop, park and close still send — check that the roof closed."
@@ -493,19 +473,19 @@ class NinaObservatoryCard extends HTMLElement {
     const waitEnds = wait?.left == null ? "" : ` · ${
       wait.atMost ? "by" : wait.approx ? "until about" : "until"} ${
       new Date(wait.ends).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    const camConnected = available(h, this._eid("sensor", "camera_state"));
-    const mntConnected = available(h, this._eid("sensor", "mount_right_ascension"));
-    const focConnected = available(h, this._eid("number", "focuser_position"));
-    const fwConnected  = available(h, this._eid("select", "filter", "filter_wheel_filter"));
+    const camConnected = reads(h, this._eid("sensor", "camera_state"));
+    const mntConnected = reads(h, this._eid("sensor", "mount_right_ascension"));
+    const focConnected = reads(h, this._eid("number", "focuser_position"));
+    const fwConnected  = reads(h, this._eid("select", "filter", "filter_wheel_filter"));
     const gdrStatusId  = this._eid("sensor", "guider_status");
-    const gdrConnected = available(h, gdrStatusId);
+    const gdrConnected = reads(h, gdrStatusId);
     const rotatorId    = this._eid("number", "rotator_position");
-    const rotConnected = available(h, rotatorId);
+    const rotConnected = reads(h, rotatorId);
     // Probed on the shutter status, which every dome has, roll-off roofs
     // included. `unknown` is still a dome: a shutter not known closed keeps
     // Close.
     const shutterId    = this._eid("sensor", "dome_shutter_status");
-    const domeConnected = !!h.states[shutterId] && state(h, shutterId) !== "unavailable";
+    const domeConnected = !!h.states[shutterId] && stateOf(h, shutterId) !== "unavailable";
     // Each button exists only on a driver that can do it. Any row, even
     // `unavailable`: Close Dome must survive a lost link.
     const canOpen      = !!h.states[this._eid("button", "dome_open")];
@@ -515,21 +495,21 @@ class NinaObservatoryCard extends HTMLElement {
     // so a prefix that does not match the instance loses it; the status sensor
     // it is derived from resolves.
     const guiderId     = this._eid("switch", "guider");
-    const guiding      = onOff(h, guiderId) ?? notStopped(h, gdrStatusId);
+    const guiding      = onOff(h, guiderId) ?? trackingOn(h, gdrStatusId);
     const cooling      = onOff(h, this._eid("switch", "camera_cooler"));
     const parkedId     = this._eid("binary_sensor", "mount_at_park");
     // No state reads as unparked on purpose: Park is an emergency control, and
     // a parked mount sent it again does nothing.
     const parked       = isOn(h, parkedId);
-    const tracking     = notStopped(h, this._eid("select", "mount_tracking_rate"));
+    const tracking     = trackingOn(h, this._eid("select", "mount_tracking_rate"));
     // Anything but `closed` is a roof to close: opening, open, closing, or a
     // shutter in error, which a retried close is the answer to.
-    const shutter      = state(h, shutterId);
+    const shutter      = stateOf(h, shutterId);
     const domeShut     = shutter === "closed";
     // A monitor that is not reporting is not a safe reading; no monitor at all
     // leaves Open to N.I.N.A.
     const unsafeId     = this._eid("binary_sensor", "safety_unsafe", "safety_monitor_unsafe");
-    const notSafe      = !!h.states[unsafeId] && state(h, unsafeId) !== "off";
+    const notSafe      = !!h.states[unsafeId] && stateOf(h, unsafeId) !== "off";
     // A park remembered from before N.I.N.A. went quiet is not a current one.
     this._mountUnparked = quiet || !parked;
     this._seqRunning = seqRunning;
@@ -543,15 +523,15 @@ class NinaObservatoryCard extends HTMLElement {
     const flatLightId  = this._eid("light", "flat_panel_light");
     const flatLevelId  = this._eid("number", "flat_panel_brightness");
     const flatRows     = [coverId, flatLightId, flatLevelId];
-    const coverStateUp = available(h, coverStateId);
-    const flatConnected = flatRows.some((id) => available(h, id))
+    const coverStateUp = reads(h, coverStateId);
+    const flatConnected = flatRows.some((id) => reads(h, id))
       || (coverStateUp && flatRows.every((id) => !h.states[id]));
     // Something reports the cover: the panel, or a fault held while it is down.
     const coverReported = flatConnected || coverStateUp;
     // The sensor names a cover stuck part-way, which the switch reads as
     // `unknown`; the switch stands in where the sensor is disabled.
-    const coverRead    = h.states[coverStateId] ? state(h, coverStateId)
-      : { on: "Open", off: "Closed" }[state(h, coverId)];
+    const coverRead    = h.states[coverStateId] ? stateOf(h, coverStateId)
+      : { on: "Open", off: "Closed" }[stateOf(h, coverId)];
     const coverState   = missing(coverRead) ? "Unknown" : coverRead;
     const atRest       = (s) => s === "Open" || s === "Closed";
     const seen         = this._cover;
@@ -603,7 +583,7 @@ class NinaObservatoryCard extends HTMLElement {
     // The switch exists only on a panel that can move its cover, and reads
     // `unknown` for one part-way, which is when it needs a button most.
     const canCover     = flatConnected && !!h.states[coverId]
-      && state(h, coverId) !== "unavailable";
+      && stateOf(h, coverId) !== "unavailable";
     const flatLit      = onOff(h, flatLightId);
     const flatLevel    = numState(h, flatLevelId, 0);
     const flatMax      = h.states[flatLevelId]?.attributes?.max;
@@ -620,17 +600,17 @@ class NinaObservatoryCard extends HTMLElement {
     // A fault outlives the panel disconnecting; the chip says it is down.
     const flatChip     = flatConnected ? "Flat Panel" : "Flat Panel disconnected";
 
-    const target       = state(h, this._eid("sensor", "sequence_target"), "No target");
+    const target       = stateOf(h, this._eid("sensor", "sequence_target"), "No target");
     // Ships disabled and reads `unknown` on a Target Scheduler rig; a bar at 0%
     // would claim a count the rig never published, so the bar is omitted.
-    const progress     = parseFloat(state(h, this._eid("sensor", "sequence_progress"), ""));
-    const frameCount   = shown(state(h, frameCountId, "0"));
+    const progress     = numberOf(h, this._eid("sensor", "sequence_progress")) ?? NaN;
+    const frameCount   = shown(stateOf(h, frameCountId, "0"));
 
     const camTemp      = measured(h, this._eid("sensor", "camera_temperature"));
     const camTargTemp  = measured(h, this._eid("number", "camera_target_temperature"));
     const coolerPwr    = numState(h, this._eid("sensor", "camera_cooler_power"), 0);
-    const camGain      = shown(state(h, this._eid("sensor", "camera_gain")));
-    const camFilter    = shown(state(h, this._eid("select", "filter", "filter_wheel_filter")));
+    const camGain      = shown(stateOf(h, this._eid("sensor", "camera_gain")));
+    const camFilter    = shown(stateOf(h, this._eid("select", "filter", "filter_wheel_filter")));
 
     const mntRa        = numState(h, this._eid("sensor", "mount_right_ascension"), 4);
     const mntDec       = numState(h, this._eid("sensor", "mount_declination"), 3);
@@ -641,7 +621,7 @@ class NinaObservatoryCard extends HTMLElement {
     const flipId       = this._eid("binary_sensor", "mount_meridian_flip");
     const flipping     = flipUnderway(h, flipId, tracking);
 
-    const focPos       = shown(state(h, this._eid("number", "focuser_position")));
+    const focPos       = shown(stateOf(h, this._eid("number", "focuser_position")));
     const focTemp      = measured(h, this._eid("sensor", "focuser_temperature"));
 
     // Unsynced, N.I.N.A. reports the mechanical angle as the sky angle.
@@ -652,14 +632,14 @@ class NinaObservatoryCard extends HTMLElement {
     // NaN rather than 0 when there is no reading: a missing RMS rendered as
     // 0.00" is indistinguishable from perfect guiding.
     const rmsTotalId   = this._eid("sensor", "guider_rms_total");
-    const rmsTotal     = parseFloat(state(h, rmsTotalId, ""));
-    const rmsRa        = parseFloat(state(h, this._eid("sensor", "guider_rms_ra"), ""));
-    const rmsDec       = parseFloat(
-      state(h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination"), ""));
+    const rmsTotal     = numberOf(h, rmsTotalId) ?? NaN;
+    const rmsRa        = numberOf(h, this._eid("sensor", "guider_rms_ra")) ?? NaN;
+    const rmsDec       = numberOf(
+      h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination")) ?? NaN;
     const guided       = Number.isFinite(rmsTotal);
 
     const hfr          = numState(h, this._eid("sensor", "last_image_hfr"), 2);
-    const stars        = shown(state(h, this._eid("sensor", "last_image_star_count")));
+    const stars        = shown(stateOf(h, this._eid("sensor", "last_image_star_count")));
     const meanAdu      = numState(h, this._eid("sensor", "last_image_mean_adu"), 0);
 
     // A bar is full at the total's danger limit.
@@ -674,7 +654,7 @@ class NinaObservatoryCard extends HTMLElement {
       : wait ? [waitCountdown(wait), "dot-on"]
       : seqRunning ? ["Session active", "dot-on"] : ["Standby", "dot-off"];
     // The park row, not the RA probe, which a user may disable.
-    const mountStatus = !available(h, parkedId) ? ""
+    const mountStatus = !reads(h, parkedId) ? ""
       : parked ? " · Parked" : tracking ? " · Tracking" : " · Idle";
 
     // `off` is why the button is disabled, or empty for a live one.
@@ -921,8 +901,8 @@ class NinaObservatoryCard extends HTMLElement {
 
           ${gdrConnected ? section("guiding",
             `Guiding · ${guiding === null ? ""
-              : guiding ? `${safe(guiderStatus(state(h, gdrStatusId)))} · `
-              : state(h, gdrStatusId) === "LostLock" ? "Not guiding · " : "Stopped · "}bars full scale ${+rmsLimit.danger.toFixed(2)}"`, `
+              : guiding ? `${safe(guiderStatus(stateOf(h, gdrStatusId)))} · `
+              : stateOf(h, gdrStatusId) === "LostLock" ? "Not guiding · " : "Stopped · "}bars full scale ${+rmsLimit.danger.toFixed(2)}"`, `
               <div class="guider-meter">
                 <div style="font-size:0.72rem;color:var(--muted);">
                   Total RMS: <strong class="rms-total ${totalClass}">${guided ? `${rmsTotal.toFixed(2)}"` : "—"}</strong>${

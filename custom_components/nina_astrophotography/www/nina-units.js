@@ -1,8 +1,9 @@
 /**
- * Readings in the unit Home Assistant shows them in, the meridian flip window
- * read from them and the flip under way, a sequence wait, a guider not
- * guiding, the camera's ADU full scale, a light's sharpness against its run,
- * and text off the rig made safe to print.
+ * A row's state, attributes and number, readings in the unit Home Assistant
+ * shows them in, the meridian flip window read from them and the flip under
+ * way, a sequence wait, times as text, a guider not guiding, the camera's ADU
+ * full scale, a light's sharpness against its run, and text off the rig made
+ * safe to print.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  *
@@ -27,6 +28,46 @@ export function missing(value) {
 /** A reading to print, dashed when there is none. */
 export function shown(value) {
   return missing(value) ? "—" : value;
+}
+
+/**
+ * The state of row `id`, or `fallback` only when Home Assistant holds no row:
+ * `unknown` and `unavailable` come back as they are, so test the result with
+ * `missing()` or print it through `shown()`.
+ */
+export function stateOf(hass, id, fallback = null) {
+  const row = hass?.states?.[id];
+  return row ? row.state : fallback;
+}
+
+/** Attribute `name` of row `id`, or `fallback` where either is absent or null. */
+export function attrOf(hass, id, name, fallback = null) {
+  return hass?.states?.[id]?.attributes?.[name] ?? fallback;
+}
+
+/** The state of row `id` as a finite number, or `null` for none. */
+export function numberOf(hass, id) {
+  const value = parseFloat(hass?.states?.[id]?.state);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Whether row `id` has a reading, which is how a card tells a device
+ * connected: a device that is down makes its rows `unavailable`. `unknown`
+ * counts as none too, since it is no evidence the device answered. So does a
+ * row that is absent, as a disabled one is: probe a row that ships enabled.
+ */
+export function reads(hass, id) {
+  return !missing(hass?.states?.[id]?.state);
+}
+
+/**
+ * Whether a mount tracks, from its tracking rate, or a guider guides, from its
+ * status: `Stopped` is one of the mount's own rates, and the guider status
+ * that is not guiding. `null` where `reads()` finds no reading.
+ */
+export function trackingOn(hass, id) {
+  return reads(hass, id) ? stateOf(hass, id) !== "Stopped" : null;
 }
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -206,6 +247,49 @@ export function clock(seconds) {
   return hours > 0
     ? `${hours}:${pad(minutes)}:${pad(whole % 60)}`
     : `${minutes}:${pad(whole % 60)}`;
+}
+
+// `21:04` in the viewer's locale.
+const hhmm = (at) => at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** " since 21:04" for epoch ms `ms`, or nothing without a time. */
+export function since(ms) {
+  return ms ? ` since ${hhmm(new Date(ms))}` : "";
+}
+
+/** `since()`, with the date when it was not today: a freeze can last days. */
+export function sinceDated(ms) {
+  if (!ms) return "";
+  const at = new Date(ms);
+  if (at.toDateString() === new Date(Date.now()).toDateString()) return since(ms);
+  return ` since ${at.toLocaleDateString([], { month: "short", day: "numeric" })}, ${hhmm(at)}`;
+}
+
+/**
+ * How long ago epoch ms `ms` was, in whole units counted down: "just now"
+ * under a minute, "12 min ago", "1 h 30 min ago", "2 h ago", "3 d ago". `null`
+ * for no time. A time ahead of `now`, from a rig clock running fast, is "just
+ * now".
+ */
+export function ago(ms, now = Date.now()) {
+  if (!Number.isFinite(ms)) return null;
+  const minutes = Math.floor((now - ms) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return `${Math.floor(hours / 24)} d ago`;
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min ago` : `${hours} h ago`;
+}
+
+/**
+ * The badge a card heads its readings with while N.I.N.A. is not answering:
+ * "No answer since 21:04" over the readings `LinkView` holds, "N.I.N.A.
+ * unreachable" with none to hold, or `null` while the link is up.
+ */
+export function linkBadge(link) {
+  if (link.stale) return `No answer${since(link.since)}`;
+  return link.lost ? "N.I.N.A. unreachable" : null;
 }
 
 /**

@@ -5,12 +5,16 @@ cards: `nina-entity-resolver.js`, `nina-card-config.js` (the release's
 `VERSION`, `registerCard()`, which every card ends with, the prefix,
 `numberOption()` for a numeric option, and the visual editor's
 `getConfigForm()` schema), `nina-collapse.js` (the headings a
-viewer folds, remembered per browser), `nina-units.js` (`missing()` and
+viewer folds, remembered per browser), `nina-units.js` (`stateOf()`,
+`attrOf()` and `numberOf()` to read a row, `reads()` and `trackingOn()` for a
+device connected and a mount tracking, `missing()` and
 `shown()` for a state with no reading, readings in the unit HA shows them in,
 the meridian flip window and `flipUnderway()`, `sequenceWait()` and its
-countdown, `clock()` for a time left, a guider not guiding, guide RMS limits
-from the imaging scale, the camera's ADU full scale, a light's HFR graded
-against its run, and `safe()` for any rig text bound for `innerHTML`),
+countdown, `clock()` for a time left, `since()`, `sinceDated()` and `ago()`
+for a time past, `linkBadge()` for a card's lost-link badge, a guider not
+guiding, guide RMS limits from the imaging scale, the camera's ADU full
+scale, a light's HFR graded against its run, and `safe()` for any rig text
+bound for `innerHTML`),
 `nina-theme.js` (the
 colours, on a dark theme or a light one, and `CARD_STYLE`, the frame every
 card's stylesheet starts with) and `nina-patch.js` (a re-render
@@ -90,13 +94,18 @@ Traps when changing a card:
   convert it to the published unit only to meet a threshold. The
   `site_configured_us_customary` dump is HA's own conversion to render against.
 
-- A card's `_s`/`_f`/`_state` fallback applies only when the entity is
-  **missing**, not when it reads `unavailable` or `unknown` — so a down driver
-  renders as the literal text `unavailable`, and `_f` turns it into `0`.
-  Test a state with `missing()` from `nina-units.js`, or print it through
-  `shown()`, which dashes it; every card that reads the rig does. The image
-  panel's `_f` reads are safe only because it prints each one solely above
-  zero.
+- **Read a row through `nina-units.js`**, not a card's own accessor:
+  `stateOf()`'s fallback applies only when the entity is **missing**, not
+  when it reads `unavailable` or `unknown` — so a down driver renders as the
+  literal text `unavailable`. Test a state with `missing()`, or print it
+  through `shown()`, which dashes it; every card that reads the rig does.
+  `numberOf()` is `null` for no number, so a card picks its own stand-in.
+- **A device is connected when `reads()` finds a reading on a row that ships
+  enabled**, and `unknown` counts as none, the same as `unavailable`: it is no
+  evidence the device answered. A card that departs from it says why beside
+  its own check: the observatory keeps Close Dome for a shutter reading
+  `unknown` and its cover button for a cover switch part-way, and the weather
+  card counts a channel reading `unknown` as a station still there.
 - **The link to N.I.N.A. is `linkState`** (`nina-entity-resolver.js`, whose
   docstrings carry the rules) — never a card's own check of a few rows. Decide
   it before the camera or the station: a lost link makes every reading

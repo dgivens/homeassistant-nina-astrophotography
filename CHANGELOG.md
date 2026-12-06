@@ -154,6 +154,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   subtitle, and in a hung run's banner, is rewritten every 30 seconds while
   the card is on screen, and at once when a dashboard shows it again, however
   long the rig has reported nothing new.
+- **The cards agree on what a reading means and how long ago something
+  was** (#354). The cards read their rows through one set of helpers, which
+  count a device reading `unknown` as not connected, as they do one reading
+  `unavailable`: the image panel's badge reads Disconnected for a camera
+  whose state is `unknown`, as the observatory and sky map do. Every age is in
+  whole units counted down, the autofocus card's included: "just now",
+  "40 min ago", "1 h 30 min ago", "4 d ago".
 - **The cards run the installed release on the first load after an upgrade**
   where Home Assistant is opened over HTTPS, whose service worker answers from
   its own cache first whatever the cache headers say (#327). Each card and the

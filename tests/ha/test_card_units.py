@@ -831,3 +831,69 @@ def test_a_frame_with_no_hfr_is_not_graded() -> None:
         if frame["image_type"] == "FLAT"
     )
     assert _graded(flat, HISTORY) is None
+
+
+@pytest.mark.parametrize(
+    ("state", "has"),
+    [
+        ("on", True),
+        ("Stopped", True),
+        ("unknown", False),
+        ("unavailable", False),
+        (None, False),
+    ],
+    ids=["on", "Stopped", "unknown", "unavailable", "no row"],
+)
+def test_a_row_reads_only_with_a_reading(state: str | None, has: bool) -> None:
+    """The rule a card's connected check follows unless it says why: `unknown`
+    is no more evidence a device answered than `unavailable` is.
+    """
+    hass = {"states": {} if state is None else {"sensor.x": {"state": state}}}
+    assert _run([["reads", hass, "sensor.x"]]) == [has]
+
+
+@pytest.mark.parametrize(
+    ("state", "on"),
+    [("Sidereal", True), ("Stopped", False), ("unknown", None)],
+)
+def test_tracking_is_any_rate_but_stopped(state: str, on: bool | None) -> None:
+    hass = {"states": {"select.rate": {"state": state}}}
+    assert _run([["trackingOn", hass, "select.rate"]]) == [on]
+
+
+NOW = 1_700_000_000_000
+
+
+@pytest.mark.parametrize(
+    ("seconds", "shown"),
+    [
+        (59, "just now"),
+        (60, "1 min ago"),
+        (59 * 60 + 59, "59 min ago"),
+        (90 * 60, "1 h 30 min ago"),
+        (2 * 3600 + 59, "2 h ago"),
+        (47 * 3600, "1 d ago"),
+        (-120, "just now"),
+    ],
+)
+def test_an_age_counts_whole_units_down(seconds: int, shown: str) -> None:
+    assert _run([["ago", NOW - seconds * 1000, NOW]]) == [shown]
+
+
+def test_no_time_has_no_age() -> None:
+    assert _run([["ago", None, NOW]]) == [None]
+
+
+@pytest.mark.parametrize(
+    ("link", "badge"),
+    [
+        ({"lost": False, "stale": False, "since": None}, None),
+        ({"lost": True, "stale": False, "since": None}, "N.I.N.A. unreachable"),
+        ({"lost": True, "stale": True, "since": None}, "No answer"),
+    ],
+    ids=["up", "lost with nothing held", "readings held"],
+)
+def test_a_lost_link_badges_the_card(
+    link: dict[str, object], badge: str | None
+) -> None:
+    assert _run([["linkBadge", link]]) == [badge]
