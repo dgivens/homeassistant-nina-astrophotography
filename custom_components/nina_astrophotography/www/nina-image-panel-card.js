@@ -369,7 +369,6 @@ class NinaImagePanelCard extends HTMLElement {
     this._loading = null; // the load in flight, as {frame, picked}
     this._queued = null;
     this._kindPending = false;  // Lights only pressed with `recent_frames` empty
-    this._hasImage = false;
     this._rendered = false;
     this._stripKey = null;
     this._tiles = new Map();  // strip tiles by frame date
@@ -506,7 +505,7 @@ class NinaImagePanelCard extends HTMLElement {
       // An emptied list is not a save, so the same newest coming back loads
       // nothing.
       this._newest = newest.date;
-      if (this._config.refresh_on_save || !this._hasImage) this._load(newest);
+      if (this._config.refresh_on_save || this._shown === null) this._load(newest);
     }
 
     // The ADU range too: before a frame loads, it describes the newest.
@@ -724,7 +723,7 @@ class NinaImagePanelCard extends HTMLElement {
     this._applyFolds();
 
     this.shadowRoot.getElementById("img-wrap").addEventListener("click", () => {
-      if (this._hasImage) this._openModal().catch(() => {});
+      if (this._shown !== null) this._openModal().catch(() => {});
     });
     this.shadowRoot.getElementById("modal").addEventListener("click", e => {
       if (e.target !== this.shadowRoot.getElementById("modal-img")) this._closeModal();
@@ -764,7 +763,6 @@ class NinaImagePanelCard extends HTMLElement {
     const shows = (frame) => !!frame && this._showsKind(frame);
     if (this._shown && !shows(this._shown)) {
       this._shown = null;
-      this._hasImage = false;
       const img = this.shadowRoot?.getElementById("main-img");
       if (img) img.style.display = "none";
       this.shadowRoot?.getElementById("spinner")?.classList.add("active");
@@ -847,7 +845,6 @@ class NinaImagePanelCard extends HTMLElement {
       // Only now: a failed or pending load leaves the previous frame on screen,
       // and everything describing it must stay on it too.
       this._shown = frame;
-      this._hasImage = true;
       settle();
       noImg && (noImg.style.display = "none");
       img.style.display = "block";
@@ -856,7 +853,6 @@ class NinaImagePanelCard extends HTMLElement {
       // A strip click leaves the frame shown; the newest failing clears it.
       if (!picked) {
         this._shown = null;
-        this._hasImage = false;
         img.style.display = "none";
         noImg && (noImg.style.display = "flex");
       }
