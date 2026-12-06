@@ -62,14 +62,17 @@ class RenderCache:
         if (task := self._fetching.get(key)) is None:
             task = asyncio.create_task(fetch())
             self._fetching[key] = task
-            # Before any shield's, so it runs first: the key is free again
+            # Before any waiter's, so it runs first: the key is free again
             # before a waiter resumes.
             task.add_done_callback(partial(self._settle, key))
-        return await asyncio.shield(task)
+        # Not `await task`, nor `shield`: cancelling a waiter must not cancel
+        # the fetch, and a shield reports a failure its gone waiter missed.
+        await asyncio.wait((task,))
+        return task.result()
 
     def _settle(self, key: Hashable, task: asyncio.Task[bytes]) -> None:
-        # `exception()` also marks a failure retrieved, which a shield whose
-        # waiter has gone does not, and asyncio would report it.
+        # `exception()` marks a failure retrieved, so one every waiter left
+        # before is not reported.
         del self._fetching[key]
         if not task.cancelled() and task.exception() is None:
             self._keep(key, task.result())
