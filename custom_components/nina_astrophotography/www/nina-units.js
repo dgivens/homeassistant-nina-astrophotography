@@ -411,34 +411,36 @@ export function notGuiding(hass, { status, rms, guider, lights }, grace, now = D
   };
 }
 
-// Total guide RMS against the imaging scale, in pixels: stars stay round up to
-// half a pixel, and a whole one visibly bloats them.
-const RMS_PX = { warn: 0.5, danger: 1 };
-// Below 1″/px seeing hides guiding error, so the limits stop falling there:
-// split evenly between the axes, 0.5″ total RMS widens a 2.5″ FWHM star by
-// about 5%, and 1″ by about 20%.
-const RMS_FLOOR = { warn: 0.5, danger: 1 };
+// The card's own warning, a glanceable grade below the published danger limit:
+// stars stay round up to half a pixel of the imaging camera, and below 1″/px
+// seeing hides guiding error, so it stops falling at 0.5″. Split evenly between
+// the axes, 0.5″ total RMS widens a 2.5″ FWHM star by about 5%.
+const RMS_WARN_PX = 0.5;
+const RMS_WARN_FLOOR = 0.5;
 // With no scale to judge by, a typical rig's 2″/px.
 const RMS_TYPICAL_SCALE = 2;
 
 /**
- * The total RMS, in arcseconds, past which guiding warns and is in danger, from
- * the imaging scale the total RMS row `id` carries as `image_scale`. `scale` is
- * that, or `null` where it is unknown and a typical rig's limits stand in.
+ * The total RMS, in arcseconds, past which guiding warns and is in danger. The
+ * danger limit is the one the total RMS row `id` publishes as `rms_danger`, a
+ * whole pixel of the imaging scale it carries as `image_scale`; the warning is
+ * half that pixel. `scale` is that, or `null` where it is unknown and a typical
+ * rig's limits stand in.
  *
  * `judged` is false where the row's `guider_pixel_scale` is unknown: the guider
  * converts RMS from guide pixels by it, so without it the figures are not
- * arcseconds, and neither a grade nor `scale` applies.
+ * arcseconds, neither a grade nor `scale` applies, and the row publishes no
+ * danger limit. A typical rig's then only sizes the bars.
  */
 export function rmsLimits(hass, id) {
   const rmsAttributes = hass.states[id]?.attributes ?? {};
   const judged = parseFloat(rmsAttributes.guider_pixel_scale) > 0;
   const read = parseFloat(rmsAttributes.image_scale);
   const scale = judged && read > 0 ? read : null;
-  const assumed = scale ?? RMS_TYPICAL_SCALE;
+  const published = parseFloat(rmsAttributes.rms_danger);
   return {
-    warn: Math.max(RMS_PX.warn * assumed, RMS_FLOOR.warn),
-    danger: Math.max(RMS_PX.danger * assumed, RMS_FLOOR.danger),
+    warn: Math.max(RMS_WARN_PX * (scale ?? RMS_TYPICAL_SCALE), RMS_WARN_FLOOR),
+    danger: published > 0 ? published : RMS_TYPICAL_SCALE,
     scale,
     judged,
   };
