@@ -67,6 +67,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The frame statistics card's ADU chart plots each light's median ADU, the
+  sky background** (#344). The mean is pulled up by stars, hot pixels and
+  bright cores and moves with star count, so passing cirrus, which dims the
+  stars as it brightens the sky, can leave it flat while the median rises. The
+  chart is headed "Median ADU (sky background)", and a light without a median
+  is left out of it rather than drawn at its mean. Each light in
+  `recent_lights` on `sensor.<instance>_last_image_hfr` carries its `median`.
 - **Every card reads its numeric options the same way** (#328). A number
   given as text counts, a number outside the option's range is taken as the
   nearest end of it, and an empty value or one that is not a number is the

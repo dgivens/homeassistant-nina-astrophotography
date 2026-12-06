@@ -201,6 +201,17 @@ async def test_recent_lights_carry_each_lights_max(
     assert {light["max"] for light in lights} == {65535}
 
 
+async def test_recent_lights_carry_each_lights_median(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, advance
+) -> None:
+    """The card charts the median as the sky background: stars and hot pixels
+    pull the mean above it.
+    """
+    await advance("dawn_flats")
+    newest = state_of(hass, LAST_IMAGE_HFR).attributes["recent_lights"][-1]
+    assert newest["median"] == 542.0
+
+
 @pytest.mark.parametrize(("field", "value"), [("gain", 100), ("offset", 50)])
 async def test_recent_lights_carry_each_lights_camera_settings(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, advance, field: str, value: int

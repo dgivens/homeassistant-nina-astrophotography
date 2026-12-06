@@ -179,7 +179,7 @@ export function unscaled(dump, rigState, factor) {
     max: Math.floor(frame.max / factor),
   });
   const lights = states[LAST_HFR].attributes.recent_lights.map(
-    (light) => scaled(light, ["mean"]));
+    (light) => scaled(light, ["mean", "median"]));
   const frames = states[LAST_MEAN_ADU].attributes.recent_frames.map(
     (frame) => scaled(frame, ["mean", "median", "min"]));
   // `unknown` with no light this session stays as it is.

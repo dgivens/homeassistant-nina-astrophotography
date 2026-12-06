@@ -330,6 +330,22 @@ export const scenarios = {
     },
   },
 
+  // Synthetic: the newest light with no median, as a frame whose median
+  // N.I.N.A. sent as "NaN" has. The ADU chart reads a dash for it, level with
+  // the light before, rather than plotting it at zero or at its mean.
+  unmeasured_median: {
+    hass: (dump) => withLights(dump, (lights) => lights.map(
+      (light, i) => (i === lights.length - 1 ? { ...light, median: null } : light))).build(),
+  },
+
+  // Synthetic: no light carrying a median at all, as a `recent_lights`
+  // published without one: the ADU chart is left empty, and the other two
+  // draw as in `session`.
+  no_median: {
+    hass: (dump) => withLights(dump, (lights) => lights.map(
+      ({ median: _, ...light }) => light)).build(),
+  },
+
   // Synthetic: every S light given the newest's star count, so the run is
   // level and the star chart prints its high alone.
   level_run: { hass: (dump) => withLights(dump, (lights) => lights.map(

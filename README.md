@@ -230,7 +230,7 @@ back to where the run started.
 
 ### Frame Statistics
 
-`custom:nina-frame-stats-card`. HFR, star count and ADU trends for the
+`custom:nina-frame-stats-card`. HFR, star count and median ADU trends for the
 session's frames, with a per-filter breakdown. Each chart marks the high and
 low of the current filter's run, its average, and the latest frame's value.
 Press a filter to see its statistics.
