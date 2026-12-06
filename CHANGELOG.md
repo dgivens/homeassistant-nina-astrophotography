@@ -69,6 +69,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   one does. A sky map `latitude` left empty projects the star field from
   N.I.N.A.'s site, then Home Assistant's location, rather than the equator,
   and so does one outside -90 to 90.
+- **The weather card grades wind gusts** (#341), against the new `gust_warn`
+  and `gust_danger` options, 10 and 15 m/s by default, which the visual
+  editor offers beside the wind limits. Each wind row is coloured by its own
+  grade, and the Wind heading, the wind rose's arrow and a folded card's
+  banner take the worse of the speed's and the gust's, so a modest mean with
+  strong gusts is flagged. A station with no gust reading
+  is graded by its speed alone.
 - **The sky map, autofocus and frame statistics cards tell a lost link to
   N.I.N.A. from a mount that is off or a rig with nothing to report** (#329).
   As the other cards do, they dim their last readings from the first missed

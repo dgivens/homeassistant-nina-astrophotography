@@ -28,6 +28,8 @@ const TEMPERATURE = "sensor.n_i_n_a_weather_temperature";
 const HUMIDITY = "sensor.n_i_n_a_weather_humidity";
 const DEW_POINT = "sensor.n_i_n_a_weather_dew_point";
 const SOURCE = "sensor.n_i_n_a_weather_source";
+const SPEED = "sensor.n_i_n_a_weather_wind_speed";
+const GUST = "sensor.n_i_n_a_weather_wind_gust";
 
 // Limits the captured station crosses as it stands, so the scenarios using them
 // invent no reading. It reads 27.1 °C over a 20.5 °C dew point, a 6.6 °C
@@ -41,6 +43,15 @@ const TIGHT = {
   wind_warn: 0.5,
   wind_danger: 0.6,
 };
+
+// `state`'s station with its mean wind and gust replaced, each row's own
+// attributes kept, both in the unit that state shows them in.
+function gusty(dump, state, speed, gust) {
+  const states = dump[state].states;
+  return rig(dump, state)
+    .override(SPEED, speed, { ...states[SPEED].attributes })
+    .override(GUST, gust, { ...states[GUST].attributes });
+}
 
 // No `draw` hook: the wind rose is painted from the frame the render queues,
 // which the runner fires. `_drawWindRose` takes the direction and the speed as
@@ -162,6 +173,49 @@ export const scenarios = {
   // every cell and the arrow must colour as `limits` does — the 11.9 °F margin
   // is 6.6 °C, inside 7, and 1.57 mph is 0.7 m/s.
   limits_us_customary: { hass: (dump) => rig(dump, US).build(), config: TIGHT },
+
+  // Gusts past their warning under a mean inside its limit: the gust row, the
+  // Wind heading and the arrow warn, while the speed row stays plain. Both
+  // readings are invented, as a pair: no capture is that windy, and a 13 m/s
+  // gust beside the captured 0.7 m/s mean is a gust factor no station reports.
+  // A 7.0 m/s mean gusting to 13.0 m/s, 25.2 and 46.8 km/h, is a factor of
+  // 1.9: gusty, as over broken terrain. The direction is as captured.
+  gusty: {
+    hass: (dump) => gusty(dump, UP, 25.2, 46.8).build(),
+  },
+
+  // `gusty` on a US customary instance, 15.66 and 29.08 mph: the limits stay
+  // in m/s, so it must colour as `gusty` does.
+  gusty_us_customary: {
+    hass: (dump) => gusty(dump, US, 15.66, 29.08).build(),
+  },
+
+  // `gusty` with the gust unread: graded by the mean alone, so nothing warns.
+  gusty_gust_unread: {
+    hass: (dump) => gusty(dump, UP, 25.2, 46.8).override(GUST, "unknown").build(),
+  },
+
+  // `gusty` with the Wind section folded: its heading cues the gust's warning.
+  gusty_folded: {
+    hass: (dump) => gusty(dump, UP, 25.2, 46.8).build(),
+    folded: ["wind"],
+  },
+
+  // `gusty` folded to its header, with the captured 27.1 °C no longer warm, so
+  // the gust is the only warning the header can be cueing.
+  gusty_card_folded: {
+    hass: (dump) => gusty(dump, UP, 25.2, 46.8).build(),
+    config: { temperature_high: 30 },
+    folded: ["card"],
+  },
+
+  // The captured station against gust limits it crosses, 1.4 m/s of gust over
+  // a 0.7 m/s mean, so nothing is invented: the gust in danger, the speed
+  // within its default limits.
+  gust_limits: {
+    hass: (dump) => rig(dump, UP).build(),
+    config: { gust_warn: 1, gust_danger: 1.2 },
+  },
 
   // `TIGHT` as YAML can hand it over, as strings, with two limits cleared the
   // way the editor clears one. Must draw what `limits` does, the cleared
