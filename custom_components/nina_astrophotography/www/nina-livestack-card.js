@@ -154,7 +154,6 @@ const STYLE = `
     background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn);
     border-color: color-mix(in srgb, var(--warn) 30%, transparent);
   }
-  .badge[hidden], .toggle[hidden], .row[hidden] { display: none; }
   .toggle {
     grid-area: 1 / 2; align-self: center; margin: 1px 0 0 10px;
     font: inherit; font-size: 0.7rem; font-weight: 600;
