@@ -9,8 +9,9 @@
  *
  * No picture's bytes are in the corpus, so in `ops.mjs` every load fails and
  * the card says so; `render.html` shows `serve.mjs`'s sample star field, or
- * the failure with `&images=fail`. What `ops.mjs` reaches is everything around
- * the picture.
+ * the failure with `&images=fail`. `pictured` is the exception there: its
+ * picture is a file in the repo, which loads either way. What `ops.mjs`
+ * reaches is everything around the picture.
  */
 
 import { rig } from "../hass.mjs";

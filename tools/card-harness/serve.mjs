@@ -17,11 +17,14 @@
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, extname, join, normalize, sep } from "node:path";
+import { dirname, extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PORT = Number(process.argv[2] ?? 8901);
+// Loopback alone does not stop DNS rebinding: a page under another name could
+// otherwise read the repo through this server.
+const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 
 // ES modules load only under a JavaScript type.
 const TYPES = {
@@ -76,10 +79,10 @@ function send(response, status, type, body) {
 }
 
 const server = createServer(async (request, response) => {
-  const url = new URL(request.url, "http://harness");
+  if (!HOSTS.has(request.headers.host)) return send(response, 403, "text/plain", "unknown host\n");
   let path;
   try {
-    path = decodeURIComponent(url.pathname);
+    path = decodeURIComponent(new URL(request.url, "http://harness").pathname);
   } catch {
     return send(response, 400, "text/plain", "bad path\n");
   }
@@ -91,7 +94,7 @@ const server = createServer(async (request, response) => {
     return send(response, 200, "image/svg+xml", SAMPLE);
   }
 
-  const file = normalize(join(ROOT, path));
+  const file = join(ROOT, path);
   if (!file.startsWith(ROOT + sep)) return send(response, 403, "text/plain", "outside the repo\n");
   try {
     const body = await readFile(file);
