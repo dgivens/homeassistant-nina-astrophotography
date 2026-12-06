@@ -115,7 +115,8 @@ class NinaImageProxyView(HomeAssistantView):
             if date is None:
                 image_bytes = await fetch()
             else:
-                # Not `frame_index`: with a date, any age finds the same frame.
+                # Not `frame_index`: with a date the frame is the same whatever the
+                # age; only whether it is found depends on it.
                 key = ("image", date, width, quality, auto_prepare, thumbnail)
                 image_bytes = await runtime.renders.get(key, fetch)
         except NinaNoImageError, NinaCommandError:

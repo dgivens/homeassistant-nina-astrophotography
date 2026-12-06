@@ -5,6 +5,8 @@ this holds what a request racing a fetch gets.
 """
 
 import asyncio
+import contextlib
+import gc
 
 from nina_astrophotography.render_cache import RenderCache, width_bucket
 import pytest
@@ -58,6 +60,33 @@ async def test_a_request_cancelled_leaves_the_fetch_to_the_others() -> None:
     first.cancel()
     release.set()
     assert await second == b"frame"
+
+
+async def test_a_fetch_failing_after_every_request_left_is_not_reported() -> None:
+    """A rig off the network fails each fetch only at the timeout, often after
+    the card asking has gone; asyncio reports an exception nothing retrieved.
+    """
+    cache = RenderCache()
+    release = asyncio.Event()
+    reported: list[dict] = []
+    asyncio.get_running_loop().set_exception_handler(
+        lambda _loop, context: reported.append(context)
+    )
+
+    async def unreachable() -> bytes:
+        await release.wait()
+        raise ConnectionError("rig unreachable")
+
+    waiting = asyncio.create_task(cache.get("frame", unreachable))
+    await asyncio.sleep(0)
+    waiting.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await waiting
+    release.set()
+    for _ in range(3):
+        await asyncio.sleep(0)
+    gc.collect()
+    assert reported == []
 
 
 @pytest.mark.parametrize(

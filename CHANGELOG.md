@@ -59,7 +59,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   date or the live stack's last update, and lets requests that arrive while
   a render is on its way share it. A render that fails is asked for again.
   A request for a frame by age alone, with no date, is rendered every time.
-  The browser still caches nothing.
+  The browser caches nothing.
 
 ### Removed
 

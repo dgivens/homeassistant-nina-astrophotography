@@ -8,6 +8,7 @@ renders a JPEG per request on the imaging PC.
 import asyncio
 from collections import OrderedDict
 from collections.abc import Callable, Coroutine, Hashable
+from functools import partial
 from typing import Any
 
 MAX_RENDERS = 32
@@ -58,20 +59,20 @@ class RenderCache:
         if (render := self._kept.get(key)) is not None:
             self._kept.move_to_end(key)
             return render
-        task = self._fetching.get(key)
-        if task is None:
-            task = asyncio.create_task(self._fetch(key, fetch))
+        if (task := self._fetching.get(key)) is None:
+            task = asyncio.create_task(fetch())
             self._fetching[key] = task
+            # Before any shield's, so it runs first: the key is free again
+            # before a waiter resumes.
+            task.add_done_callback(partial(self._settle, key))
         return await asyncio.shield(task)
 
-    async def _fetch(self, key: Hashable, fetch: Fetch) -> bytes:
-        # Inside the task, so the key is free again before any waiter resumes.
-        try:
-            render = await fetch()
-        finally:
-            del self._fetching[key]
-        self._keep(key, render)
-        return render
+    def _settle(self, key: Hashable, task: asyncio.Task[bytes]) -> None:
+        # `exception()` also marks a failure retrieved, which a shield whose
+        # waiter has gone does not, and asyncio would report it.
+        del self._fetching[key]
+        if not task.cancelled() and task.exception() is None:
+            self._keep(key, task.result())
 
     def _keep(self, key: Hashable, render: bytes) -> None:
         if len(render) > self._max_bytes:

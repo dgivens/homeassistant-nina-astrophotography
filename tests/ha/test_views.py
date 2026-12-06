@@ -12,7 +12,6 @@ bytes at its own newest index only, so a case that reads the body stubs
 `/image/0` for itself.
 """
 
-import asyncio
 from urllib.parse import quote
 
 import pytest
@@ -288,37 +287,6 @@ def _serve_newest(rig, image: object = JPEG) -> str:
     rig.respond("/image-history?index=4", ok([newest]))
     rig.respond("/image/4", image)
     return date
-
-
-class _HeldJpeg(FakeResponse):
-    """A JPEG the rig sends once `release` is set."""
-
-    def __init__(self) -> None:
-        super().__init__(FRAME, content_type="image/jpeg")
-        self.release = asyncio.Event()
-
-    async def read(self):
-        await self.release.wait()
-        return await super().read()
-
-
-async def test_requests_racing_for_a_frame_share_one_render(
-    hass, loaded_entry, rig, hass_client
-) -> None:
-    held = _HeldJpeg()
-    url = f"{IMAGE}/0?date={_serve_newest(rig, held)}&width=600"
-    client = await hass_client()
-    first = asyncio.create_task(client.get(url))
-    async with asyncio.timeout(5):
-        while not rig.reads("/image/4"):
-            await asyncio.sleep(0)
-    rest = [asyncio.create_task(client.get(url)) for _ in range(2)]
-    # Long enough for the other requests to reach the proxy.
-    await asyncio.sleep(0.1)
-    held.release.set()
-    bodies = [await resp.read() for resp in await asyncio.gather(first, *rest)]
-    assert bodies == [FRAME] * 3
-    assert rig.reads("/image/4") == 1
 
 
 @pytest.mark.parametrize(
