@@ -1,6 +1,7 @@
 /**
- * Configuration shared by every card: the fallback prefix and the visual
- * editor's form, which Home Assistant renders from `getConfigForm()`.
+ * Configuration shared by every card: the fallback prefix, numeric options,
+ * and the visual editor's form, which Home Assistant renders from
+ * `getConfigForm()`.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  */
@@ -8,6 +9,27 @@
 // Builds an entity id the registry cannot resolve: the slugified instance
 // name, so `prefix:` is set for a renamed instance or a second rig.
 export const DEFAULT_PREFIX = "n_i_n_a";
+
+/**
+ * A numeric option as YAML or the editor hands it: a number or a string of
+ * one. Absent, `null`, blank or not a number reads as `fallback`, as the
+ * editor sends a cleared field as `undefined`. A number outside `min`–`max`,
+ * infinity included, is held to the nearest end, or with `clamp: false` reads
+ * as `fallback` too. `integer` rounds it first.
+ */
+export function numberOption(
+  value,
+  { min = -Infinity, max = Infinity, fallback = null, integer = false, clamp = true } = {},
+) {
+  const text = typeof value === "string" ? value.trim() : value;
+  // `Number` reads `null`, `""` and `true` as numbers.
+  if (text === "" || (typeof text !== "number" && typeof text !== "string")) return fallback;
+  let n = Number(text);
+  if (Number.isNaN(n)) return fallback;
+  if (integer) n = Math.round(n);
+  if (n >= min && n <= max) return n;
+  return clamp ? Math.min(Math.max(n, min), max) : fallback;
+}
 
 const RIG = {
   name: "device_id",

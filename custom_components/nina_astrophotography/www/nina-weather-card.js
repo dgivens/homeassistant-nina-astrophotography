@@ -32,7 +32,7 @@
  * "Conditions safe" banner over them gives way to the warning.
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -195,14 +195,7 @@ const LIMITS = {
   seeing_warn: 3,
   seeing_danger: 5,
 };
-
-// Coerced, because YAML hands back a string as readily as a number, and `null`
-// for a key left empty. `Number` reads `null` and a blank string as 0.
-function limit(value, fallback) {
-  const text = typeof value === "string" ? value.trim() : value;
-  const n = text === null || text === "" ? NaN : Number(text);
-  return Number.isFinite(n) ? n : fallback;
-}
+const PERCENT = { min: 0, max: 100 };
 
 // " since HH:MM", or nothing without a time.
 function since(ms) {
@@ -232,17 +225,18 @@ class NinaWeatherCard extends HTMLElement {
     const cfg = config || {};
     this._config = cfg;
     this._limits = {
-      dewMargin: limit(cfg.dew_margin, LIMITS.dew_margin),
-      tempHigh: limit(cfg.temperature_high, LIMITS.temperature_high),
-      tempLow: limit(cfg.temperature_low, LIMITS.temperature_low),
-      humidWarn: limit(cfg.humidity_warn, LIMITS.humidity_warn),
-      humidDanger: limit(cfg.humidity_danger, LIMITS.humidity_danger),
-      windWarn: limit(cfg.wind_warn, LIMITS.wind_warn),
-      windDanger: limit(cfg.wind_danger, LIMITS.wind_danger),
-      cloudWarn: limit(cfg.cloud_warn, LIMITS.cloud_warn),
-      cloudDanger: limit(cfg.cloud_danger, LIMITS.cloud_danger),
-      seeingWarn: limit(cfg.seeing_warn, LIMITS.seeing_warn),
-      seeingDanger: limit(cfg.seeing_danger, LIMITS.seeing_danger),
+      // Each held to the range its editor field offers.
+      dewMargin: numberOption(cfg.dew_margin, { min: 0, fallback: LIMITS.dew_margin }),
+      tempHigh: numberOption(cfg.temperature_high, { fallback: LIMITS.temperature_high }),
+      tempLow: numberOption(cfg.temperature_low, { fallback: LIMITS.temperature_low }),
+      humidWarn: numberOption(cfg.humidity_warn, { ...PERCENT, fallback: LIMITS.humidity_warn }),
+      humidDanger: numberOption(cfg.humidity_danger, { ...PERCENT, fallback: LIMITS.humidity_danger }),
+      windWarn: numberOption(cfg.wind_warn, { min: 0, fallback: LIMITS.wind_warn }),
+      windDanger: numberOption(cfg.wind_danger, { min: 0, fallback: LIMITS.wind_danger }),
+      cloudWarn: numberOption(cfg.cloud_warn, { ...PERCENT, fallback: LIMITS.cloud_warn }),
+      cloudDanger: numberOption(cfg.cloud_danger, { ...PERCENT, fallback: LIMITS.cloud_danger }),
+      seeingWarn: numberOption(cfg.seeing_warn, { min: 0, fallback: LIMITS.seeing_warn }),
+      seeingDanger: numberOption(cfg.seeing_danger, { min: 0, fallback: LIMITS.seeing_danger }),
     };
     // Off only when set false: the editor sends a cleared toggle as `undefined`.
     this._showSkyBrightness = cfg.show_sky_brightness !== false;
@@ -673,7 +667,7 @@ class NinaWeatherCard extends HTMLElement {
     const number = (unit, extra = {}) => ({
       selector: { number: { step: "any", mode: "box", unit_of_measurement: unit, ...extra } },
     });
-    const percent = number("%", { min: 0, max: 100 });
+    const percent = number("%", PERCENT);
     // Nameless, so each limit stays a top-level key instead of nesting under it.
     const pair = (schema) => ({ type: "grid", name: "", schema });
     return configForm([

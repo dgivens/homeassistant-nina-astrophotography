@@ -31,6 +31,20 @@ export const scenarios = attached({
     hass: (dump) => rig(dump, "site_configured").without("site_latitude").build(),
   },
 
+  // `latitude:` left empty in YAML, and one no place has: both are the rig's
+  // site, so each must draw what `tracking` does.
+  latitude_empty: { hass: (dump) => rig(dump, "site_configured").build(), config: { latitude: null } },
+  latitude_impossible: {
+    hass: (dump) => rig(dump, "site_configured").build(),
+    config: { latitude: 385 },
+  },
+
+  // The override as YAML text, which must draw what `templated` does.
+  latitude_as_text: {
+    hass: (dump) => rig(dump, "site_configured").unresolvable().build(),
+    config: { latitude: "31.5478" },
+  },
+
   // Neither, which is a dashboard with no location configured at all.
   no_latitude: {
     hass: (dump) =>

@@ -345,7 +345,10 @@ and autofocus timeouts. It misses some errors; see
 ## Card options
 
 Every option below is in the card's visual editor, with its default. In YAML,
-set only the ones you want to change.
+set only the ones you want to change. A number outside an option's range is
+taken as the nearest end of it, and a value that is not a number, such as an
+empty one, as the default. The sky map's `latitude` is the exception: outside
+-90 to 90 it is ignored.
 
 ### Options every card takes
 
@@ -401,12 +404,13 @@ the card grades none of it. The bars fill up at the red limit for the total.
 |---|---|---|
 | `cameras` | — (required) | A list of cameras, each with an `entity` (a camera or image entity), and optionally a `name` for its chip and caption, and a `url` shown as an **Open** link over the picture. |
 | `title` | `Site Cameras` | The card's title. |
-| `refresh_interval` | `10` | Seconds between a camera's pictures, 2 or more. An image entity updates when its picture does. |
+| `refresh_interval` | `10` | Seconds between a camera's pictures, 2 to 3600. An image entity updates when its picture does. |
 
 ### Weather & Safety card
 
 The limits a reading is coloured by are in °C, m/s, % and arcsec, whatever unit
-Home Assistant shows the reading in.
+Home Assistant shows the reading in. Every limit but the temperatures is 0 or
+more, and humidity and cloud are at most 100.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -425,7 +429,7 @@ cell.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `temperature_delta` | your sequence's **AF After Temperature Change** trigger, else `2` | How many °C, 0.1 to 10, the focuser may drift from the last run's temperature before the card flags it. |
+| `temperature_delta` | your sequence's **AF After Temperature Change** trigger, else `2` | How many °C, 0.1 to 10, the focuser may drift from the last run's temperature before the card flags it. 0 or less is the default, like an empty value. |
 
 ### Frame Statistics card
 
@@ -435,9 +439,9 @@ No options of its own.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `trail_length` | `60` | Past pointing positions to draw, one per poll: 60 is about 10 minutes. |
+| `trail_length` | `60` | Past pointing positions to draw, one per poll, 0 or more: 60 is about 10 minutes. |
 | `map_size` | `320` | The map's width and height in px, 200 to 800. |
-| `latitude` | the site N.I.N.A. reports | Override the site latitude, north positive. Moves only the star field. |
+| `latitude` | the site N.I.N.A. reports, else Home Assistant's location | Override the site latitude, north positive. Moves only the star field. A value outside -90 to 90 is ignored, like an empty one. |
 
 ### Dashboard resources in YAML
 

@@ -21,7 +21,7 @@
  *       url: https://…        # a link shown over the picture
  */
 
-import { standaloneForm } from "./nina-card-config.js";
+import { numberOption, standaloneForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { safe } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme } from "./nina-theme.js";
@@ -31,6 +31,8 @@ const VERSION = "2.11.0";
 const DEFAULT_TITLE = "Site Cameras";
 const DEFAULT_REFRESH_SECONDS = 10;
 const MIN_REFRESH_SECONDS = 2;
+// The editor's range; a timer past 2³¹ ms fires at once.
+const MAX_REFRESH_SECONDS = 3600;
 
 const GONE = new Set(["unavailable", "unknown"]);
 
@@ -212,11 +214,14 @@ class NinaSiteCameraCard extends HTMLElement {
   }
 
   setConfig(config) {
-    const seconds = Number(config.refresh_interval ?? DEFAULT_REFRESH_SECONDS);
     const listed = Array.isArray(config.cameras) ? config.cameras : [];
     this._config = {
       title: config.title || DEFAULT_TITLE,
-      refresh_interval: seconds >= MIN_REFRESH_SECONDS ? seconds : DEFAULT_REFRESH_SECONDS,
+      refresh_interval: numberOption(config.refresh_interval, {
+        min: MIN_REFRESH_SECONDS,
+        max: MAX_REFRESH_SECONDS,
+        fallback: DEFAULT_REFRESH_SECONDS,
+      }),
       cameras: listed
         .filter((camera) => camera?.entity)
         .map(({ entity, name, url }) => ({ entity: String(entity), name: name || null, url: webLink(url) })),
@@ -556,7 +561,10 @@ class NinaSiteCameraCard extends HTMLElement {
           + "updates when its picture does.",
         default: DEFAULT_REFRESH_SECONDS,
         selector: {
-          number: { min: MIN_REFRESH_SECONDS, max: 3600, mode: "box", unit_of_measurement: "s" },
+          number: {
+            min: MIN_REFRESH_SECONDS, max: MAX_REFRESH_SECONDS,
+            mode: "box", unit_of_measurement: "s",
+          },
         },
       },
     ]);

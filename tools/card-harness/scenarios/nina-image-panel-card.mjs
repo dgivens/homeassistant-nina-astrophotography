@@ -109,6 +109,13 @@ export const scenarios = {
     reconfigure: [{}],
   },
 
+  // Past their ranges: the frame is fetched at quality 100, which the proxy
+  // serves, and the strip holds one tile.
+  past_range: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    config: { quality: 150, strip_count: -3 },
+  },
+
   // The strip shortened in the editor: its first three tiles kept, and no
   // thumbnail fetched.
   strip_shortened: {

@@ -32,7 +32,7 @@
  *   quality: 85             # JPEG quality 1-100 (default 85)
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { safe } from "./nina-units.js";
@@ -329,11 +329,12 @@ class NinaLivestackCard extends HTMLElement {
 
   setConfig(config) {
     const previous = this._config;
-    const quality = Number(config.quality ?? DEFAULT_QUALITY);
     this._config = {
       follow_latest: config.follow_latest ?? true,
       show_controls: config.show_controls ?? true,
-      quality: quality >= 1 && quality <= 100 ? Math.round(quality) : DEFAULT_QUALITY,
+      quality: numberOption(config.quality, {
+        min: 1, max: 100, integer: true, fallback: DEFAULT_QUALITY,
+      }),
       prefix: config.prefix || DEFAULT_PREFIX,
       device_id: config.device_id,
     };
