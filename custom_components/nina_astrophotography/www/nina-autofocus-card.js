@@ -157,7 +157,7 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 14px 18px 10px;
     border-bottom: 1px solid var(--card-border);
-    background: rgba(91,207,207,0.08);
+    background: color-mix(in srgb, var(--accent2) 8%, transparent);
   }
   .header .title { font-size: 1.05rem; font-weight: 600; }
   .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
@@ -166,8 +166,8 @@ const STYLE = `
   .banner {
     display: flex; align-items: center; gap: 10px;
     border-radius: 10px; padding: 10px 12px;
-    background: rgba(231,111,81,0.12);
-    border: 1px solid rgba(231,111,81,0.45);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
     font-size: 0.78rem;
   }
   .banner .what { font-weight: 700; }
@@ -186,8 +186,8 @@ const STYLE = `
   .stat-box .value { font-size: 1.05rem; font-weight: 700; }
   .stat-box .value .unit { font-size: 0.7rem; font-weight: 400; color: var(--muted); }
   .stat-box .sub { font-size: 0.65rem; color: var(--muted); }
-  .stat-box.drifted { border-color: rgba(244,162,97,0.45); }
-  .stat-box.rejected { border-color: rgba(231,111,81,0.5); }
+  .stat-box.drifted { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+  .stat-box.rejected { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
 
   .chart-section { display: flex; flex-direction: column; gap: 4px; }
   .chart-label { font-size: 0.62rem; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
@@ -617,11 +617,11 @@ class NinaAutofocusCard extends HTMLElement {
         </div>`}
 
       <div class="meta">
-        ${blind ? `<span class="chip" style="border-color:rgba(231,111,81,0.45)">
+        ${blind ? `<span class="chip" style="border-color:color-mix(in srgb, var(--danger) 45%, transparent)">
           <span class="k">Measured nothing</span> ${blind} ${blind === 1 ? "position" : "positions"}</span>` : ""}
-        ${atEdge && !outside ? `<span class="chip" style="border-color:rgba(244,162,97,0.45)">
+        ${atEdge && !outside ? `<span class="chip" style="border-color:color-mix(in srgb, var(--warn) 45%, transparent)">
           <span class="k">Focus at the edge of the sweep</span> widen the range</span>` : ""}
-        ${lonely ? `<span class="chip" style="border-color:rgba(244,162,97,0.45)">
+        ${lonely ? `<span class="chip" style="border-color:color-mix(in srgb, var(--warn) 45%, transparent)">
           <span class="k">No spread to report</span> ${lonely} ${lonely === 1 ? "position" : "positions"}</span>` : ""}
         <span class="chip"><span class="k">Points</span> ${shown(run.measured)} of ${run.curve.length}</span>
         <span class="chip"><span class="k">Took</span> ${duration(run.duration)}</span>

@@ -160,19 +160,19 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;
     border-bottom: 1px solid var(--border);
-    background: rgba(123,141,232,0.07);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   .header .title { font-size: 1rem; font-weight: 600; flex: 1; }
   .header .sub { font-size: 0.68rem; color: var(--muted); margin-top: 1px; }
   .header .badge {
     font-size: 0.65rem; font-weight: 700; letter-spacing: .4px;
     padding: 3px 8px; border-radius: 20px;
-    background: rgba(91,207,207,0.15); color: var(--accent2);
-    border: 1px solid rgba(91,207,207,0.3);
+    background: color-mix(in srgb, var(--accent2) 15%, transparent); color: var(--accent2);
+    border: 1px solid color-mix(in srgb, var(--accent2) 30%, transparent);
   }
   /* Readings N.I.N.A. has not confirmed since it stopped answering */
   ha-card.stale .overlay, ha-card.stale .stats-row { opacity: 0.5; }
-  .header .badge.warn { background: rgba(244,162,97,0.15); color: var(--warn); border-color: rgba(244,162,97,0.3); }
+  .header .badge.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
 
   /* Over the frame, which is dark whatever the theme. */
   .img-wrap, .modal-bg, .strip-thumb .strip-filter, .strip-thumb .strip-type { ${ON_IMAGE} }

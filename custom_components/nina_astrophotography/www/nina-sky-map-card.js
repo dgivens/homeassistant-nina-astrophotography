@@ -141,7 +141,7 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;
     border-bottom: 1px solid var(--border);
-    background: rgba(123,141,232,0.07);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   .header .title { font-size: 1rem; font-weight: 600; flex: 1; }
   .header .sub { font-size: 0.68rem; color: var(--muted); margin-top: 1px; }

@@ -83,6 +83,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
   sparklines and wind rose in its own text colour, and a dark theme keeps the
   cards' pale accents, rather than near-black ink on a dark card (#335).
+- **The autofocus, frame statistics, image panel, observatory, weather and
+  sky map cards tint in the light theme's darker accents** (#336). Their
+  header washes, badges, alert boxes, status borders and buttons mix the
+  card's accent variables, as the live stack and site camera do, so a light
+  theme draws them in the same darker blue, teal, orange, red and green as the
+  text they frame; a dark theme draws them unchanged. The unit suite fails a
+  card that spells an accent as an `rgb()` or `rgba()` literal, outside the
+  sky map's drawing of its sky.
 - **The frame statistics card's exposure box shows a sub-second or
   fractional exposure as it was taken** (#333), to three significant figures:
   a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
