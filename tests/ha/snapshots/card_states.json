@@ -1190,6 +1190,7 @@
        "mean": 525.547224000569,
        "median": 520.0,
        "offset": 50,
+       "rms": 0.42,
        "stars": 4847,
        "target": "Lobster & Bubble"
       },
@@ -1203,6 +1204,7 @@
        "mean": 801.3449311059233,
        "median": 749.0,
        "offset": 50,
+       "rms": 0.57,
        "stars": 12594,
        "target": "Wizard Nebula"
       },
@@ -1216,6 +1218,7 @@
        "mean": 792.538065514298,
        "median": 740.0,
        "offset": 50,
+       "rms": 0.58,
        "stars": 12278,
        "target": "Wizard Nebula"
       },
@@ -1229,6 +1232,7 @@
        "mean": 785.0345862783371,
        "median": 731.0,
        "offset": 50,
+       "rms": 0.56,
        "stars": 11788,
        "target": "Wizard Nebula"
       },
@@ -1242,6 +1246,7 @@
        "mean": 771.2575947674903,
        "median": 719.0,
        "offset": 50,
+       "rms": 0.61,
        "stars": 11750,
        "target": "Wizard Nebula"
       },
@@ -1255,6 +1260,7 @@
        "mean": 768.1140644699791,
        "median": 716.0,
        "offset": 50,
+       "rms": 0.5,
        "stars": 12003,
        "target": "Wizard Nebula"
       },
@@ -1268,6 +1274,7 @@
        "mean": 1036.2140051866406,
        "median": 1005.0,
        "offset": 50,
+       "rms": 0.49,
        "stars": 6174,
        "target": "Dark Shark Nebula"
       },
@@ -1281,6 +1288,7 @@
        "mean": 1028.5769539739306,
        "median": 997.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 6148,
        "target": "Dark Shark Nebula"
       },
@@ -1294,6 +1302,7 @@
        "mean": 733.7569938089001,
        "median": 718.0,
        "offset": 50,
+       "rms": 0.47,
        "stars": 3761,
        "target": "Dark Shark Nebula"
       },
@@ -1307,6 +1316,7 @@
        "mean": 729.5857542229605,
        "median": 714.0,
        "offset": 50,
+       "rms": 0.35,
        "stars": 3794,
        "target": "Dark Shark Nebula"
       },
@@ -1320,6 +1330,7 @@
        "mean": 1029.626640256683,
        "median": 998.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 6408,
        "target": "Dark Shark Nebula"
       },
@@ -1333,6 +1344,7 @@
        "mean": 1029.456959598719,
        "median": 997.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 6615,
        "target": "Dark Shark Nebula"
       },
@@ -1346,6 +1358,7 @@
        "mean": 726.314761374981,
        "median": 710.0,
        "offset": 50,
+       "rms": 0.34,
        "stars": 4060,
        "target": "Dark Shark Nebula"
       },
@@ -1359,6 +1372,7 @@
        "mean": 724.8957571786957,
        "median": 709.0,
        "offset": 50,
+       "rms": 0.39,
        "stars": 4230,
        "target": "Dark Shark Nebula"
       },
@@ -1372,6 +1386,7 @@
        "mean": 1030.4278147934542,
        "median": 996.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 6816,
        "target": "Dark Shark Nebula"
       },
@@ -1385,6 +1400,7 @@
        "mean": 1019.6780208363995,
        "median": 986.0,
        "offset": 50,
+       "rms": 0.49,
        "stars": 6548,
        "target": "Dark Shark Nebula"
       },
@@ -1398,6 +1414,7 @@
        "mean": 726.9481671682831,
        "median": 710.0,
        "offset": 50,
+       "rms": 0.34,
        "stars": 3957,
        "target": "Dark Shark Nebula"
       },
@@ -1411,6 +1428,7 @@
        "mean": 727.9487950320348,
        "median": 711.0,
        "offset": 50,
+       "rms": 0.31,
        "stars": 3796,
        "target": "Dark Shark Nebula"
       },
@@ -1424,6 +1442,7 @@
        "mean": 1030.663469474983,
        "median": 998.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 6276,
        "target": "Dark Shark Nebula"
       },
@@ -1437,6 +1456,7 @@
        "mean": 1026.7353855149356,
        "median": 994.0,
        "offset": 50,
+       "rms": 0.31,
        "stars": 6357,
        "target": "Dark Shark Nebula"
       },
@@ -1450,6 +1470,7 @@
        "mean": 725.8770664467036,
        "median": 709.0,
        "offset": 50,
+       "rms": 0.37,
        "stars": 3936,
        "target": "Dark Shark Nebula"
       },
@@ -1463,6 +1484,7 @@
        "mean": 1031.3623193521544,
        "median": 998.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 6542,
        "target": "Dark Shark Nebula"
       },
@@ -1476,6 +1498,7 @@
        "mean": 1034.0881388941013,
        "median": 1001.0,
        "offset": 50,
+       "rms": 0.29,
        "stars": 6562,
        "target": "Dark Shark Nebula"
       },
@@ -1489,6 +1512,7 @@
        "mean": 1036.8393967678853,
        "median": 1004.0,
        "offset": 50,
+       "rms": 0.33,
        "stars": 6633,
        "target": "Dark Shark Nebula"
       },
@@ -1502,6 +1526,7 @@
        "mean": 1035.4679018741936,
        "median": 1002.0,
        "offset": 50,
+       "rms": 0.29,
        "stars": 6580,
        "target": "Dark Shark Nebula"
       },
@@ -1515,6 +1540,7 @@
        "mean": 1035.8347499169083,
        "median": 1003.0,
        "offset": 50,
+       "rms": 0.38,
        "stars": 6614,
        "target": "Dark Shark Nebula"
       },
@@ -1528,6 +1554,7 @@
        "mean": 1038.9288739063168,
        "median": 1005.0,
        "offset": 50,
+       "rms": 0.43,
        "stars": 6736,
        "target": "Dark Shark Nebula"
       },
@@ -1541,6 +1568,7 @@
        "mean": 710.5743705801949,
        "median": 693.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 5119,
        "target": "Dark Shark Nebula"
       },
@@ -1554,6 +1582,7 @@
        "mean": 712.8277270948926,
        "median": 695.0,
        "offset": 50,
+       "rms": 0.39,
        "stars": 5295,
        "target": "Dark Shark Nebula"
       },
@@ -1567,6 +1596,7 @@
        "mean": 713.6667390269868,
        "median": 696.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 5358,
        "target": "Dark Shark Nebula"
       },
@@ -1580,6 +1610,7 @@
        "mean": 718.4551208877263,
        "median": 701.0,
        "offset": 50,
+       "rms": 0.33,
        "stars": 4799,
        "target": "Dark Shark Nebula"
       },
@@ -1593,6 +1624,7 @@
        "mean": 524.0029992739439,
        "median": 517.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 5880,
        "target": "NGC 281"
       },
@@ -1606,6 +1638,7 @@
        "mean": 528.8062754794178,
        "median": 522.0,
        "offset": 50,
+       "rms": 0.41,
        "stars": 5505,
        "target": "NGC 281"
       },
@@ -1619,6 +1652,7 @@
        "mean": 534.1819763933654,
        "median": 528.0,
        "offset": 50,
+       "rms": 0.5,
        "stars": 5274,
        "target": "NGC 281"
       },
@@ -1632,6 +1666,7 @@
        "mean": 538.2210569067926,
        "median": 532.0,
        "offset": 50,
+       "rms": 0.45,
        "stars": 5038,
        "target": "NGC 281"
       },
@@ -1645,6 +1680,7 @@
        "mean": 541.4867347206279,
        "median": 535.0,
        "offset": 50,
+       "rms": 0.44,
        "stars": 4765,
        "target": "NGC 281"
       },
@@ -1658,6 +1694,7 @@
        "mean": 543.42758935733,
        "median": 537.0,
        "offset": 50,
+       "rms": 0.47,
        "stars": 4702,
        "target": "NGC 281"
       },
@@ -1671,6 +1708,7 @@
        "mean": 545.0458319842426,
        "median": 539.0,
        "offset": 50,
+       "rms": 0.48,
        "stars": 4132,
        "target": "NGC 281"
       },
@@ -1684,6 +1722,7 @@
        "mean": 545.8051988513719,
        "median": 539.0,
        "offset": 50,
+       "rms": 0.52,
        "stars": 4019,
        "target": "NGC 281"
       },
@@ -1697,6 +1736,7 @@
        "mean": 545.6360500494258,
        "median": 539.0,
        "offset": 50,
+       "rms": 0.48,
        "stars": 3972,
        "target": "NGC 281"
       },
@@ -1710,6 +1750,7 @@
        "mean": 545.886599612259,
        "median": 539.0,
        "offset": 50,
+       "rms": 0.44,
        "stars": 3886,
        "target": "NGC 281"
       },
@@ -1723,6 +1764,7 @@
        "mean": 546.7955797962628,
        "median": 540.0,
        "offset": 50,
+       "rms": 0.41,
        "stars": 3808,
        "target": "NGC 281"
       },
@@ -1736,6 +1778,7 @@
        "mean": 546.7804444548692,
        "median": 540.0,
        "offset": 50,
+       "rms": 0.42,
        "stars": 3758,
        "target": "NGC 281"
       },
@@ -1749,6 +1792,7 @@
        "mean": 547.0275154716176,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.42,
        "stars": 3896,
        "target": "NGC 281"
       },
@@ -1762,6 +1806,7 @@
        "mean": 547.3086148103791,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 4005,
        "target": "NGC 281"
       },
@@ -1775,6 +1820,7 @@
        "mean": 547.8899740254046,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 3993,
        "target": "NGC 281"
       },
@@ -1788,6 +1834,7 @@
        "mean": 547.3009908764675,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 4143,
        "target": "NGC 281"
       },
@@ -1801,6 +1848,7 @@
        "mean": 547.1878245866263,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.46,
        "stars": 4327,
        "target": "NGC 281"
       },
@@ -1814,6 +1862,7 @@
        "mean": 547.923081133089,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.47,
        "stars": 4453,
        "target": "NGC 281"
       },
@@ -1827,6 +1876,7 @@
        "mean": 548.1816649527083,
        "median": 542.0,
        "offset": 50,
+       "rms": 0.49,
        "stars": 4561,
        "target": "NGC 281"
       },
@@ -1840,6 +1890,7 @@
        "mean": 548.0636847852616,
        "median": 542.0,
        "offset": 50,
+       "rms": 0.52,
        "stars": 4439,
        "target": "NGC 281"
       },
@@ -1853,6 +1904,7 @@
        "mean": 547.9329035099661,
        "median": 541.0,
        "offset": 50,
+       "rms": 0.48,
        "stars": 4389,
        "target": "NGC 281"
       },
@@ -1866,6 +1918,7 @@
        "mean": 548.18020199414,
        "median": 542.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 4014,
        "target": "NGC 281"
       },
@@ -1879,6 +1932,7 @@
        "mean": 548.4207762959243,
        "median": 542.0,
        "offset": 50,
+       "rms": 0.45,
        "stars": 4266,
        "target": "NGC 281"
       },
@@ -1892,6 +1946,7 @@
        "mean": 548.592163745272,
        "median": 542.0,
        "offset": 50,
+       "rms": 0.39,
        "stars": 4158,
        "target": "NGC 281"
       }
@@ -4507,6 +4562,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -4514,7 +4571,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Guiding"
    },
@@ -7758,6 +7816,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -7765,7 +7825,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Stopped"
    },
@@ -9456,6 +9517,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "rms_danger": 1.001,
+     "rms_early_warning": 0.751,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -9463,7 +9526,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Stopped"
    },
@@ -11232,6 +11296,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "rms_danger": 1.001,
+     "rms_early_warning": 0.751,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -11239,7 +11305,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Stopped"
    },
@@ -13008,6 +13075,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "rms_danger": 1.001,
+     "rms_early_warning": 0.751,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -13015,7 +13084,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Stopped"
    },
@@ -16529,6 +16599,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "rms_danger": 1.001,
+     "rms_early_warning": 0.751,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -16536,7 +16608,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Looping"
    },
@@ -18305,6 +18378,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "rms_danger": 1.001,
+     "rms_early_warning": 0.751,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -18312,7 +18387,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Paused"
    },
@@ -19923,6 +19999,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -19930,7 +20008,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Guiding"
    },
@@ -21784,6 +21863,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -21791,7 +21872,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Guiding"
    },
@@ -23722,6 +23804,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -23729,7 +23813,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "Stopped"
    },
@@ -25311,6 +25396,8 @@
      "friendly_name": "N.I.N.A. Guider RMS total",
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "rms_danger": 1.551,
+     "rms_early_warning": 1.163,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -25318,7 +25405,8 @@
    },
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
-     "friendly_name": "N.I.N.A. Guider Status"
+     "friendly_name": "N.I.N.A. Guider Status",
+     "star_losses_30m": 0
     },
     "state": "LostLock"
    },
@@ -25358,6 +25446,7 @@
        "mean": 921.9269793153733,
        "median": 903.0,
        "offset": 50,
+       "rms": 0.28,
        "stars": 5164,
        "target": "Rotten Fish"
       },
@@ -25371,6 +25460,7 @@
        "mean": 909.1452492000506,
        "median": 889.0,
        "offset": 50,
+       "rms": 0.29,
        "stars": 5534,
        "target": "Rotten Fish"
       },
@@ -25384,6 +25474,7 @@
        "mean": 902.5707535223532,
        "median": 882.0,
        "offset": 50,
+       "rms": 0.3,
        "stars": 5767,
        "target": "Rotten Fish"
       },
@@ -25397,6 +25488,7 @@
        "mean": 892.5048823286287,
        "median": 872.0,
        "offset": 50,
+       "rms": 0.31,
        "stars": 6033,
        "target": "Rotten Fish"
       },
@@ -25410,6 +25502,7 @@
        "mean": 885.3276225020359,
        "median": 865.0,
        "offset": 50,
+       "rms": 0.3,
        "stars": 6067,
        "target": "Rotten Fish"
       },
@@ -25423,6 +25516,7 @@
        "mean": 879.9678221935234,
        "median": 861.0,
        "offset": 50,
+       "rms": 0.33,
        "stars": 4993,
        "target": "Rotten Fish"
       },
@@ -25436,6 +25530,7 @@
        "mean": 859.9911912425002,
        "median": 841.0,
        "offset": 50,
+       "rms": 0.36,
        "stars": 5074,
        "target": "Rotten Fish"
       },
@@ -25449,6 +25544,7 @@
        "mean": 854.7942961287843,
        "median": 835.0,
        "offset": 50,
+       "rms": 0.35,
        "stars": 4934,
        "target": "Rotten Fish"
       }
