@@ -163,12 +163,12 @@ def _image_scale(data: NinaData) -> float | None:
     return None if scale is None else round(scale, 3)
 
 
-def _rms_scales(data: NinaData) -> Mapping[str, Any]:
+def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
     """`image_scale`, which guide RMS means something against, and
     `guider_pixel_scale`, the guide camera's arcseconds per pixel, which the
     guider converts RMS from guide pixels with. Without the latter the RMS
     figures are not arcseconds, and the limits from `derive.rms_limits` are
-    `None`.
+    `None`. The axes ride along so one row carries everything an alert judges.
     """
     image_scale = _image_scale(data)
     guider_pixel_scale = read_field("guider", "pixel_scale")(data)
@@ -178,6 +178,8 @@ def _rms_scales(data: NinaData) -> Mapping[str, Any]:
         "guider_pixel_scale": guider_pixel_scale,
         "rms_early_warning": early_warning,
         "rms_danger": danger,
+        "rms_ra": read_field("guider", "rms_ra")(data),
+        "rms_dec": read_field("guider", "rms_dec")(data),
     }
 
 
@@ -766,7 +768,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         kind="guider",
         # Arcseconds, like `last_image_rms`.
         value=read_field("guider", "rms_total"),
-        attributes=_rms_scales,
+        attributes=_rms_attributes,
     ),
     NinaSensorDescription(
         key="guider_rms_ra",
@@ -1030,8 +1032,11 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
     """One descriptor, read out of the published snapshot."""
 
     entity_description: NinaSensorDescription
-    # Cards read these live; recorded, each would write KBs per frame.
-    _unrecorded_attributes = frozenset({"recent_frames", "recent_lights"})
+    # Cards read these live; recorded, each would write KBs per frame. The
+    # axes change on every poll, and have sensors of their own.
+    _unrecorded_attributes = frozenset(
+        {"recent_frames", "recent_lights", "rms_ra", "rms_dec"}
+    )
 
     @property
     def native_value(self) -> float | int | str | datetime | None:

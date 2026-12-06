@@ -239,6 +239,17 @@ async def test_guide_rms_carries_the_limits_it_is_judged_against(
     assert (attributes["rms_early_warning"], attributes["rms_danger"]) == limits
 
 
+async def test_guide_rms_carries_each_axis_as_its_sensor_reads(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """So an alert can judge the axes from the one row it is given."""
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+    axes = [float(state_of(hass, entity_id).state) for entity_id in GUIDER_RMS[1:]]
+
+    assert [attributes["rms_ra"], attributes["rms_dec"]] == pytest.approx(axes)
+
+
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
     ("socket_up", "losses"), [(True, 3), (False, 0)], ids=["socket up", "socket down"]
