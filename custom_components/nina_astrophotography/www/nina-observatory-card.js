@@ -603,7 +603,7 @@ class NinaObservatoryCard extends HTMLElement {
     const target       = stateOf(h, this._eid("sensor", "sequence_target"), "No target");
     // Ships disabled and reads `unknown` on a Target Scheduler rig; a bar at 0%
     // would claim a count the rig never published, so the bar is omitted.
-    const progress     = parseFloat(stateOf(h, this._eid("sensor", "sequence_progress"), ""));
+    const progress     = numberOf(h, this._eid("sensor", "sequence_progress")) ?? NaN;
     const frameCount   = shown(stateOf(h, frameCountId, "0"));
 
     const camTemp      = measured(h, this._eid("sensor", "camera_temperature"));
@@ -632,10 +632,10 @@ class NinaObservatoryCard extends HTMLElement {
     // NaN rather than 0 when there is no reading: a missing RMS rendered as
     // 0.00" is indistinguishable from perfect guiding.
     const rmsTotalId   = this._eid("sensor", "guider_rms_total");
-    const rmsTotal     = parseFloat(stateOf(h, rmsTotalId, ""));
-    const rmsRa        = parseFloat(stateOf(h, this._eid("sensor", "guider_rms_ra"), ""));
-    const rmsDec       = parseFloat(
-      stateOf(h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination"), ""));
+    const rmsTotal     = numberOf(h, rmsTotalId) ?? NaN;
+    const rmsRa        = numberOf(h, this._eid("sensor", "guider_rms_ra")) ?? NaN;
+    const rmsDec       = numberOf(
+      h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination")) ?? NaN;
     const guided       = Number.isFinite(rmsTotal);
 
     const hfr          = numState(h, this._eid("sensor", "last_image_hfr"), 2);

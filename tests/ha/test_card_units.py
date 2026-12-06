@@ -845,8 +845,8 @@ def test_a_frame_with_no_hfr_is_not_graded() -> None:
     ids=["on", "Stopped", "unknown", "unavailable", "no row"],
 )
 def test_a_row_reads_only_with_a_reading(state: str | None, has: bool) -> None:
-    """The one rule every card's connected check follows: `unknown` is no more
-    evidence a device answered than `unavailable` is.
+    """The rule a card's connected check follows unless it says why: `unknown`
+    is no more evidence a device answered than `unavailable` is.
     """
     hass = {"states": {} if state is None else {"sensor.x": {"state": state}}}
     assert _run([["reads", hass, "sensor.x"]]) == [has]

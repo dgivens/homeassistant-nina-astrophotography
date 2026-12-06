@@ -13,7 +13,8 @@ the meridian flip window and `flipUnderway()`, `sequenceWait()` and its
 countdown, `clock()` for a time left, `since()`, `sinceDated()` and `ago()`
 for a time past, `linkBadge()` for a card's lost-link badge, a guider not
 guiding, guide RMS limits from the imaging scale, the camera's ADU full
-scale, a light's HFR graded against its run, and `safe()` for any rig text bound for `innerHTML`),
+scale, a light's HFR graded against its run, and `safe()` for any rig text
+bound for `innerHTML`),
 `nina-theme.js` (the
 colours, on a dark theme or a light one, and `CARD_STYLE`, the frame every
 card's stylesheet starts with) and `nina-patch.js` (a re-render

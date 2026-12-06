@@ -155,7 +155,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   the card is on screen, and at once when a dashboard shows it again, however
   long the rig has reported nothing new.
 - **The cards agree on what a reading means and how long ago something
-  was** (#354). Every card reads its rows through one set of helpers, which
+  was** (#354). The cards read their rows through one set of helpers, which
   count a device reading `unknown` as not connected, as they do one reading
   `unavailable`: the image panel's badge reads Disconnected for a camera
   whose state is `unknown`, as the observatory and sky map do. Every age is in
