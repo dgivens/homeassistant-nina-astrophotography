@@ -53,6 +53,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   background, border, corners and font come from the theme the same way on
   all eight. On a page whose theme sets no card background, every card falls
   back to the same dark one, `#1c1c2e`.
+- **Every open dashboard showing a frame costs N.I.N.A. one render of it**
+  (#350). The image proxy rounds a card's width up to the next of a few fixed
+  widths, keeps each rig's recent renders in memory, keyed on the frame's
+  date or the live stack's last update, and lets requests that arrive while
+  a render is on its way share it. A render that fails is asked for again.
+  A request for a frame by age alone, with no date, is rendered every time.
+  The browser caches nothing.
 
 ### Removed
 

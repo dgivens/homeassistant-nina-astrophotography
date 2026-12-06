@@ -173,7 +173,7 @@ async def test_autoprepare_is_only_sent_when_the_query_asks_for_it(
     assert params["autoPrepare"] == "true"
 
 
-async def test_a_width_asks_the_rig_for_a_scaled_render(
+async def test_a_width_asks_the_rig_for_a_render_no_narrower(
     hass, loaded_entry, rig, hass_client
 ) -> None:
     rig.respond("/image-history?count=true", ok(1))
@@ -182,7 +182,7 @@ async def test_a_width_asks_the_rig_for_a_scaled_render(
     await client.get(f"{IMAGE}/0?width=640")
     params = rig.last_params("/image/0")
     assert params is not None
-    assert (params["resize"], params["size"]) == ("true", "640x640")
+    assert (params["resize"], params["size"]) == ("true", "768x768")
 
 
 async def test_a_thumbnail_is_the_rigs_own_when_it_keeps_one(
@@ -280,6 +280,82 @@ async def test_a_light_behind_a_flat_run_is_fetched_by_its_age(
     assert await resp.read() == FRAME
 
 
+def _serve_newest(rig, image: object = JPEG) -> str:
+    """Serve the captured newest frame at its index, and return its `date`."""
+    newest, date = _captured(-1)
+    rig.respond("/image-history?count=true", ok(5))
+    rig.respond("/image-history?index=4", ok([newest]))
+    rig.respond("/image/4", image)
+    return date
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "renders"),
+    [
+        ("width=600", "width=700", 1),
+        ("width=600", "width=1100", 2),
+        ("quality=85", "quality=40", 2),
+        ("quality=85", "quality=85&autoPrepare=true", 2),
+    ],
+    ids=["one bucket", "two buckets", "two qualities", "stretched and linear"],
+)
+async def test_a_render_is_shared_by_requests_for_the_same_one(
+    hass, loaded_entry, rig, hass_client, first: str, second: str, renders: int
+) -> None:
+    date = _serve_newest(rig)
+    client = await hass_client()
+    for query in (first, second):
+        assert (await client.get(f"{IMAGE}/0?date={date}&{query}")).status == 200
+    assert rig.reads("/image/4") == renders
+
+
+async def test_a_frame_saved_since_is_rendered_afresh(
+    hass, loaded_entry, rig, hass_client
+) -> None:
+    older, older_date = _captured(-2)
+    rig.respond("/image-history?count=true", ok(4))
+    rig.respond("/image-history?index=3", ok([older]))
+    rig.respond("/image/3", JPEG)
+    client = await hass_client()
+    await client.get(f"{IMAGE}/0?date={older_date}")
+    newest_date = _serve_newest(rig)
+    resp = await client.get(f"{IMAGE}/0?date={newest_date}")
+    assert await resp.read() == FRAME
+    assert rig.reads("/image/4") == 1
+
+
+async def test_a_request_without_a_date_is_rendered_every_time(
+    hass, loaded_entry, rig, hass_client
+) -> None:
+    """Without one, age 0 is whichever frame is newest when the rig is asked."""
+    rig.respond("/image-history?count=true", ok(1))
+    rig.respond("/image/0", JPEG)
+    client = await hass_client()
+    for _ in range(2):
+        await client.get(f"{IMAGE}/0")
+    assert rig.reads("/image/0") == 2
+
+
+async def test_a_failed_render_is_asked_for_again(
+    hass, loaded_entry, rig, hass_client
+) -> None:
+    date = _serve_newest(rig, failure("Camera not connected", 409))
+    client = await hass_client()
+    assert (await client.get(f"{IMAGE}/0?date={date}")).status == 404
+    rig.respond("/image/4", JPEG)
+    assert (await client.get(f"{IMAGE}/0?date={date}")).status == 200
+
+
+async def test_each_rig_renders_its_own_frame_saved_at_the_same_time(
+    hass, two_rigs, hass_client
+) -> None:
+    date, _ = (_serve_newest(rig) for rig in two_rigs.rigs)
+    client = await hass_client()
+    for entity in (ENTITY, "image.dome_last_frame"):
+        await client.get(f"/api/nina_astrophotography/image/{entity}/0?date={date}")
+    assert [rig.reads("/image/4") for rig in two_rigs.rigs] == [1, 1]
+
+
 async def test_a_date_no_frame_was_saved_at_answers_404(
     hass, loaded_entry, rig, hass_client
 ) -> None:
@@ -317,7 +393,28 @@ async def test_a_livestack_width_asks_the_rig_for_a_scaled_render(
     await client.get(f"{LIVESTACK}&width=800")
     params = rig.last_params("/livestack/image/Lobster%20%26%20Bubble/O")
     assert params is not None
-    assert params["size"] == "800x800"
+    assert params["size"] == "1024x1024"
+
+
+@pytest.mark.synthetic
+async def test_a_stack_is_rendered_once_per_update(
+    hass, inside_the_dawn_session, loaded_entry, rig, hass_client, push
+) -> None:
+    rig.respond("/livestack/image/Lobster%20%26%20Bubble/O", JPEG)
+    client = await hass_client()
+    for _ in range(2):
+        await client.get(LIVESTACK)
+    push(
+        {
+            "Event": "STACK-UPDATED",
+            "Time": "2026-09-04T07:00:00-05:00",
+            "Target": "Lobster & Bubble",
+            "Filter": "O",
+        }
+    )
+    await hass.async_block_till_done()
+    await client.get(LIVESTACK)
+    assert rig.reads("/livestack/image/Lobster%20%26%20Bubble/O") == 2
 
 
 async def test_a_stack_the_plugin_no_longer_holds_answers_404(

@@ -78,6 +78,8 @@ custom_components/nina_astrophotography/
                       registers each as a Lovelace resource
   views.py            the image proxy: a card fetches frames through Home
                       Assistant's own origin, since N.I.N.A. serves plain HTTP
+  render_cache.py     HA-free LRU and single-flight for the image proxy's
+                      renders, one per entry
   brand/              the icon and logo, which Home Assistant and HACS read
   blueprints/         12 automation blueprints; entities come from typed
                       `!input` selectors, never hardcoded, and each is
