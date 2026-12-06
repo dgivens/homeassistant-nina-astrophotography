@@ -167,11 +167,17 @@ def _rms_scales(data: NinaData) -> Mapping[str, Any]:
     """`image_scale`, which guide RMS means something against, and
     `guider_pixel_scale`, the guide camera's arcseconds per pixel, which the
     guider converts RMS from guide pixels with. Without the latter the RMS
-    figures are not arcseconds.
+    figures are not arcseconds, and the limits from `derive.rms_limits` are
+    `None`.
     """
+    image_scale = _image_scale(data)
+    guider_pixel_scale = read_field("guider", "pixel_scale")(data)
+    early_warning, danger = derive.rms_limits(image_scale, guider_pixel_scale)
     return {
-        "image_scale": _image_scale(data),
-        "guider_pixel_scale": read_field("guider", "pixel_scale")(data),
+        "image_scale": image_scale,
+        "guider_pixel_scale": guider_pixel_scale,
+        "rms_early_warning": early_warning,
+        "rms_danger": danger,
     }
 
 

@@ -213,6 +213,31 @@ async def test_guide_rms_carries_the_guide_camera_scale_it_was_converted_by(
     assert attributes["guider_pixel_scale"] == pytest.approx(1.65012)
 
 
+@pytest.mark.parametrize(
+    ("rig_state", "limits"),
+    [
+        ("imaging_guiding", (1.163, 1.551)),
+        pytest.param(
+            "imaging_guiding_no_guide_scale", (None, None), marks=pytest.mark.synthetic
+        ),
+    ],
+    ids=["captured", "no guide scale"],
+)
+async def test_guide_rms_carries_the_limits_it_is_judged_against(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    rig_state: str,
+    limits: tuple[float | None, float | None],
+) -> None:
+    await set_up_at(hass, config_entry, rig, rig_state)
+    attributes = state_of(hass, GUIDER_RMS[0]).attributes
+
+    assert (attributes["rms_early_warning"], attributes["rms_danger"]) == limits
+
+
 async def test_the_sequence_target_is_the_one_the_scheduler_announced(
     hass: HomeAssistant, loaded_entry
 ) -> None:
