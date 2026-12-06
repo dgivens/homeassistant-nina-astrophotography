@@ -31,6 +31,7 @@ from cards import (
     TEMPLATED,
     WWW_DIR,
     lookups,
+    resolving_cards,
 )
 
 CARDS = sorted(WWW_DIR.glob("*.js"))
@@ -221,6 +222,14 @@ def test_no_card_reads_an_attribute_no_entity_publishes(card: Path) -> None:
     unknown = read - _published_attributes() - SET_BY_HOME_ASSISTANT
 
     assert not unknown, f"{card.name} reads unpublished attributes: {sorted(unknown)}"
+
+
+@pytest.mark.parametrize("card", resolving_cards(), ids=lambda p: p.name)
+def test_every_card_reading_the_rig_draws_through_link_view(card: Path) -> None:
+    """A lost link turns every row `unavailable`, which a card reading them
+    directly shows as equipment disconnected or nothing reported.
+    """
+    assert "new LinkView()" in card.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)

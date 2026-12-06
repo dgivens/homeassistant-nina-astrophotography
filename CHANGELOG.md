@@ -55,6 +55,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The sky map, autofocus and frame statistics cards tell a lost link to
+  N.I.N.A. from a mount that is off or a rig with nothing to report** (#329).
+  As the other cards do, they dim their last readings from the first missed
+  poll and keep showing them after the entities go `unavailable`, for as long
+  as the page stays open, under "N.I.N.A. not answering" or "N.I.N.A.
+  unreachable". The sky map keeps the scope's last pointing and the star
+  field, the autofocus card the last run and any banner saying it was
+  rejected, and the frame statistics card its session totals beside the
+  charts. A page opened during the outage reads "N.I.N.A. unreachable" rather
+  than "Mount disconnected" or "No autofocus run reported yet".
 - **The README names the site camera card as the exception** where it
   generalises about the cards: it has no N.I.N.A. instance field, and it
   collapses only as a whole (#357).

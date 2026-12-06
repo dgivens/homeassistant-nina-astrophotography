@@ -43,7 +43,7 @@
  */
 
 import { safe } from "../../../custom_components/nina_astrophotography/www/nina-units.js";
-import { rig, unscaled } from "../hass.mjs";
+import { linkScenarios, rig, unscaled } from "../hass.mjs";
 
 const NIGHT = "dawn_flats";
 const EXPOSURE = "sensor.n_i_n_a_last_image_exposure";
@@ -57,6 +57,7 @@ const TARGET = "sensor.n_i_n_a_last_image_target";
 const MEAN = "sensor.n_i_n_a_last_image_mean_adu";
 const COUNT = "sensor.n_i_n_a_session_image_count";
 const BEST_HFR = "sensor.n_i_n_a_session_best_hfr";
+const REACHABLE = "binary_sensor.n_i_n_a_reachable";
 
 // The night as it stood after its first `n` lights, before the flats: the
 // lights after them taken away, and every last-image and session reading the
@@ -284,6 +285,30 @@ export const scenarios = {
   // header's session totals.
   waiting: { hass: (dump) => rig(dump, "site_configured").build() },
 
+  // The lost link around `site_configured`, which holds no session: the link
+  // named where the waiting panel would be.
+  ...linkScenarios(),
+
+  // The night one missed poll later, inside the grace: every reading held,
+  // dimmed. `nina_not_answering` is `site_configured` with its reachable row
+  // `off` and nothing else moved, so that row is all this takes from it.
+  session_not_answering: {
+    hass: (dump) =>
+      rig(dump, NIGHT)
+        .override(REACHABLE, "off", dump.nina_not_answering.states[REACHABLE].attributes)
+        .changedAt(new Date(Date.now() - 15_000))
+        .build(),
+  },
+
+  // The night, then the link lost past the grace: the header's totals stay
+  // with the charts.
+  session_lost: {
+    hass: (dump) => rig(dump, NIGHT).build(),
+    after: (dump) => [
+      rig(dump, "nina_unreachable").changedAt(new Date(Date.now() - 45_000)).build(),
+    ],
+  },
+
   // Folded to its header, whose session totals stay: no chart is drawn.
   folded: { hass: (dump) => rig(dump, NIGHT).build(), folded: ["card"] },
 
@@ -391,9 +416,10 @@ export const scenarios = {
     }),
   },
 
-  // L pinned, then the link lost, which leaves the session sensor with no
-  // breakdown, then the night again: the pin holds, so the ops after
-  // `drawn again` match `pinned_earlier`'s after `drawn`.
+  // L pinned, then the link lost, whose session sensor carries no breakdown,
+  // then the night again: the card holds the night through the outage, so
+  // the pin holds, and the ops after `drawn again` match `pinned_earlier`'s
+  // after `drawn`.
   pinned_through_outage: {
     hass: (dump) => rig(dump, NIGHT).build(),
     act: ({ dump, hand, frame }) => ({
