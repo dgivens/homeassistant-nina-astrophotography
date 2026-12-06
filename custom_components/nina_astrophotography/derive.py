@@ -47,8 +47,8 @@ def rms_limits(
     warning and is hurting the subs: max(0.75 px, 0.75″) and max(1 px, 1″) of
     the imaging camera.
 
-    A whole pixel of total RMS grows stars about 17% in FWHM, a common point
-    for rejecting subs. Below 1″/px seeing hides guiding error, so the limits
+    A whole pixel of total RMS grows stars of about 3 px FWHM by about 15%, a
+    common point for rejecting subs. Below 1″/px seeing hides guiding error, so the limits
     stop falling there. Not judged, `(None, None)`, without a guide pixel
     scale: the guider converts RMS from guide pixels by it, so the figures are
     then not arcseconds.

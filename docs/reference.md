@@ -666,55 +666,68 @@ imaging scale, the limits `sensor.<instance>_guider_rms_total` publishes:
 On a 1.55″ per pixel rig that is 1.16″ and 1.55″; on a 3.5″ per pixel rig,
 2.6″ and 3.5″. With no imaging scale known, as with the camera disconnected,
 a 2″ per pixel rig's 1.5″ and 2″ stand in. Each axis's error adds to star
-width in quadrature, so a whole pixel of total RMS grows stars about 17% in
-FWHM, and one axis at 1/√2 of a pixel elongates them to an eccentricity of
-about 0.5: both common points for rejecting subs. The axes count only for
-danger, since RA running at about twice Dec is normal on many mounts.
+width in quadrature, so for stars about 3 px FWHM a whole pixel of total RMS
+grows them about 15% in FWHM, and one axis at 1/√2 of a pixel elongates them
+to an eccentricity of about 0.5: both common points for rejecting subs. The
+axes count only for danger, since RA running at about twice Dec is normal on
+many mounts. The axes come from the RMS sensor's `rms_ra` and `rms_dec`
+attributes.
 
-The holds are about twice what N.I.N.A.'s RMS covers, its last 100 guide
-steps, so one bad step that holds the figure high for a couple of minutes does
-not alert on its own. The RMS reads `unknown` whenever PHD2 is not guiding,
-which restarts a hold, and an RMS alert needs the guider status to read
-`Guiding`.
+N.I.N.A.'s RMS covers its last `HistorySize` guide steps (100 by default), so
+the time it spans is that times your guide exposure. Set both holds to at
+least twice that, so one bad step that holds the figure high does not alert on
+its own: the defaults suit guide exposures up to about 1.5 seconds. The RMS
+reads `unknown` whenever PHD2 is not guiding, which restarts a hold.
 
 While the guider reports no pixel scale of its own, `guider_pixel_scale` is
 `null`, the RMS is in guide pixels rather than arcseconds, and nothing is
 judged. *Fixed danger limit* (`rms_threshold`) above 0 replaces the danger
 limit with that number, which applies even then, and the early warning is 0.75
-of it. At 0, the default, the limits follow the sensor. *Early warning after*
-at 0 turns the early warning off.
+of it; messages then give the RMS in guide pixels. At 0, the default, the
+limits follow the sensor. *Early warning after* at 0 turns the early warning
+off.
 
 The third alert is for patchy cloud, which makes PHD2 lose the star and find
 it again, over and over. Each loss sends the RMS `unknown` and restarts the
 holds, and guiding again ends the guider not guiding blueprint's stretch, so
 neither of those notices. `sensor.<instance>_guider_status` counts the losses
-in its `star_losses_30m` attribute, and the blueprint alerts at 3 in 30
-minutes, by default (*Star losses*; 0 turns it off). A loss is the guider read
+in its `star_losses_30m` attribute, and the blueprint alerts when the count
+reaches 3 in 30 minutes, by default (*Star losses*; 0 turns it off), and at
+each further loss once the cooldown has passed. A loss is the guider read
 `Guiding` on one poll and `LostLock` on the next. N.I.N.A. stops the guider
 itself for autofocus, slews and meridian flips, and the stop leaves `LostLock`
 behind, so a loss under a stop the integration has seen, a meridian flip or an
-autofocus run does not count. The count is held in memory and starts again
-when Home Assistant restarts.
+autofocus run does not count, and nothing counts while the event socket is
+down, since a stop may then have gone unseen. The count is a lower bound: a
+star PHD2 finds again between two polls, 10 seconds apart, is never seen. It
+is held in memory and starts again when Home Assistant restarts or the entry
+is reloaded.
 
 Each message gives the total and per-axis RMS in arcseconds and in
-imaging-camera pixels, and the limit that applied. The split points to the
-cause: Dec high suggests polar alignment, backlash or a cable; RA spiking
-suggests wind; both rising together suggests seeing. The star-loss message
-gives the newest light's star count and HFR: a falling star count with a flat
-HFR suggests cloud. The axes and the newest light come from the optional
-*Guiding RMS RA*, *Guiding RMS Dec* and *Last image HFR* inputs; without the
-axes, danger judges the total alone.
+imaging-camera pixels, and a danger alert names what is past its limit: the
+total against the danger limit, or an axis against the per-axis limit. The
+split points to the cause: Dec high suggests polar alignment, backlash or a
+cable; RA spiking suggests wind; both rising together suggests seeing, or thin
+cloud weakening the guide star's signal. The star-loss message gives the
+newest light's star count and HFR beside the median of the session's recent
+lights on the same filter, from `recent_lights` on the same rig's
+`sensor.<instance>_last_image_hfr`: a star count well under typical with a
+typical HFR suggests cloud.
 
-After an RMS alert it waits for the RMS to read under 0.8 × the early warning
+After an RMS alert it waits for the RMS to read under 0.9 × the early warning
 for 10 minutes, and then sends "cleared". It gives up silently after 3 hours,
-or when the sequence stops, if the optional *Sequencer running* input is set.
-A new alert replaces the wait, so one "cleared" follows the last of them.
+or once the guider status has been off `Guiding` for 30 minutes, as when the
+sequence ends. A new alert replaces the wait and carries it on, so one
+"cleared" follows the last of them.
 
-Danger always alerts, so a danger alert after an early warning is a second
-notification. An early warning or a star-loss alert waits out the cooldown, 15
-minutes by default, after the last alert of any kind, and no early warning is
-sent while the RMS is already past the danger limit. Each tier fires once per
-stretch past its limit; dipping under and going past again starts a new one.
+Danger always alerts, with no cooldown, so a danger alert after an early
+warning is a second notification, and each new stretch past the danger limit
+alerts again. An early warning or a star-loss alert waits out the cooldown, 15
+minutes by default, after the last alert of any kind. An early warning held
+back by it goes out once the cooldown has passed, if the RMS is still past the
+early warning; a stretch already alerted on gets no early warning. Each RMS
+tier fires once per stretch past its limit; dipping under and going past
+again starts a new one.
 
 Known limits:
 
@@ -1323,11 +1336,15 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   standing in while `image_scale` is `null`. Both are `null` while
   `guider_pixel_scale` is. The [guiding alert](#the-guiding-alert-blueprint)
   alerts on them, and the observatory card grades against `rms_danger`.
+  `rms_ra` and `rms_dec` repeat the RA and Dec RMS sensors, so the alert reads
+  everything from one entity; they are not recorded.
 - `sensor.<instance>_guider_status` has `star_losses_30m`: how often the guide
   star was lost mid-guiding in the last 30 minutes, read `Guiding` on one poll
   and `LostLock` on the next, leaving out a loss under a stop N.I.N.A. made, a
-  meridian flip or an autofocus run. It is held in memory, so it starts again
-  at 0 when Home Assistant restarts.
+  meridian flip or an autofocus run, and counting nothing while the event
+  socket is down. A star found again between two polls is not seen, so it is
+  a lower bound. It is held in memory, so it starts again at 0 when Home
+  Assistant restarts or the entry is reloaded.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`

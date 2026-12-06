@@ -19,20 +19,24 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   imaging camera for 10 minutes, and danger once it has stayed past max(1 px,
   1″) for 5 minutes, or either axis past 1/√2 of that. With no pixel scale
   from the guider nothing is judged. A third alert comes at 3 guide stars
-  lost mid-guiding in 30 minutes, leaving out the stops N.I.N.A. makes itself
-  for autofocus, slews and meridian flips, which catches patchy cloud. Each
-  message gives the total and per-axis RMS in arcseconds and imaging-camera
-  pixels and the limit that applied, and a "cleared" message follows an RMS
-  alert once the RMS has stayed low for 10 minutes. Danger always alerts; the
-  cooldown holds back the other two. New optional inputs take the RA and Dec
-  RMS, the last image HFR and the sequencer running sensors, for the axes,
-  the newest light in a star-loss message, and giving up on "cleared" when
-  the sequence stops.
+  lost mid-guiding in 30 minutes, and at each loss after that, leaving out
+  the stops N.I.N.A. makes itself for autofocus, slews and meridian flips,
+  which catches patchy cloud. Each message gives the total and per-axis RMS
+  in arcseconds and imaging-camera pixels, and a danger alert names what is
+  past its limit. A star-loss message compares the newest light's star count
+  and HFR with the session's lights on the same filter. A "cleared" message
+  follows an RMS alert once the RMS has stayed under 0.9 of the early warning
+  for 10 minutes. Danger always alerts; the cooldown holds back the other
+  two, and an early warning it held back goes out once it has passed if the
+  RMS is still high. No new inputs: the axes and the newest light come from
+  the rig's own sensors.
 - **The guide RMS total sensor publishes `rms_early_warning` and
   `rms_danger`**, the limits the guiding alert uses, in arcseconds (#403). The
   observatory card grades against `rms_danger`, and keeps its own half-pixel
-  warning. The guider status sensor publishes `star_losses_30m`, which starts
-  again at 0 when Home Assistant restarts, and each of the last image HFR
+  warning. The same sensor carries `rms_ra` and `rms_dec`, unrecorded. The
+  guider status sensor publishes `star_losses_30m`, a lower bound that counts
+  nothing while the event socket is down and starts again at 0 when Home
+  Assistant restarts or the entry is reloaded, and each of the last image HFR
   sensor's `recent_lights` carries its guide RMS as `rms`.
 - **The observatory card judges guide RMS against the imaging scale** (#340).
   The total RMS warns past half a pixel of the main camera and is in danger
