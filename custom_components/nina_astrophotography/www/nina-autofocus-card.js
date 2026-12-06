@@ -13,7 +13,7 @@
  *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { RigEntities } from "./nina-entity-resolver.js";
 import { interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
@@ -26,6 +26,8 @@ const VERSION = "2.11.0";
 // Temperature Change" trigger says. Above 1 °C so a site that swings ten
 // degrees overnight is not flagged most of the night.
 const DEFAULT_TEMPERATURE_DELTA = 2.0;
+const MIN_TEMPERATURE_DELTA = 0.1;
+const MAX_TEMPERATURE_DELTA = 10;
 
 // Each series' accent, named as in `nina-theme.js`: the legend reads it as
 // `var(--name)`, the canvas off `palette()`.
@@ -233,10 +235,10 @@ class NinaAutofocusCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
-    // Coerced, because YAML hands back a string as readily as a number, and a
-    // silent fallback to the default would look like the setting was ignored.
-    const delta = Math.abs(Number(this._config.temperature_delta));
-    this._temperatureDelta = Number.isFinite(delta) && delta > 0 ? delta : null;
+    // `null` defers to the sequence's own trigger.
+    this._temperatureDelta = numberOption(this._config.temperature_delta, {
+      min: MIN_TEMPERATURE_DELTA, max: MAX_TEMPERATURE_DELTA,
+    });
     this._signature = null;
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
@@ -905,7 +907,12 @@ class NinaAutofocusCard extends HTMLElement {
         helper: "Flag the focuser temperature once it moves this far from the last run's, "
           + "in °C whatever unit it is shown in. Leave empty to use your sequence's "
           + "\"AF After Temperature Change\" trigger, or 2 °C without one.",
-        selector: { number: { min: 0.1, max: 10, step: "any", mode: "box", unit_of_measurement: "°C" } },
+        selector: {
+          number: {
+            min: MIN_TEMPERATURE_DELTA, max: MAX_TEMPERATURE_DELTA,
+            step: "any", mode: "box", unit_of_measurement: "°C",
+          },
+        },
       },
     ]);
   }

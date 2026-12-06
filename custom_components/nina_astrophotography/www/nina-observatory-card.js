@@ -11,7 +11,7 @@
  *   cover_stuck_after: 60   # seconds a flat cover may read part-way, 20–600
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -399,12 +399,13 @@ class NinaObservatoryCard extends HTMLElement {
   }
 
   setConfig(config) {
-    const stuckAfter = Number(config?.cover_stuck_after);
     this._config = {
       ...config,
-      cover_stuck_after: stuckAfter > 0
-        ? Math.min(Math.max(stuckAfter, MIN_COVER_STUCK_AFTER), MAX_COVER_STUCK_AFTER)
-        : DEFAULT_COVER_STUCK_AFTER,
+      cover_stuck_after: numberOption(config?.cover_stuck_after, {
+        min: MIN_COVER_STUCK_AFTER,
+        max: MAX_COVER_STUCK_AFTER,
+        fallback: DEFAULT_COVER_STUCK_AFTER,
+      }),
     };
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);

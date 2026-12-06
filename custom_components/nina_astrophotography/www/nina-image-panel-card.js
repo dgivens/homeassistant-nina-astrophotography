@@ -58,7 +58,7 @@
  *   lights_only: false      # start on lights alone (default false)
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { aduFullScale, clock, hfrGrade, quantityIn, safe, shown } from "./nina-units.js";
@@ -404,10 +404,14 @@ class NinaImagePanelCard extends HTMLElement {
       refresh_on_save: config.refresh_on_save ?? true,
       show_strip: config.show_strip ?? true,
       show_histogram: config.show_histogram ?? true,
-      quality: config.quality ?? DEFAULT_QUALITY,
+      quality: numberOption(config.quality, {
+        min: 1, max: 100, integer: true, fallback: DEFAULT_QUALITY,
+      }),
       stretch: config.stretch ?? true,
       // `recent_frames` holds at most twenty of either kind.
-      strip_count: Math.min(config.strip_count ?? DEFAULT_STRIP_COUNT, 20),
+      strip_count: numberOption(config.strip_count, {
+        min: 1, max: 20, integer: true, fallback: DEFAULT_STRIP_COUNT,
+      }),
       // Rendered into markup: only a literal `true` counts.
       lights_only: config.lights_only === true,
       prefix: config.prefix || DEFAULT_PREFIX,

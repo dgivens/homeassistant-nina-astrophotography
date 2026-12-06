@@ -1,8 +1,9 @@
 # Lovelace cards: neither suite renders one
 
 `www/` holds 8 Lovelace cards, plus six modules they import, which are not
-cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix and the
-visual editor's `getConfigForm()` schema), `nina-collapse.js` (the headings a
+cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix,
+`numberOption()` for a numeric option, and the visual editor's
+`getConfigForm()` schema), `nina-collapse.js` (the headings a
 viewer folds, remembered per browser), `nina-units.js` (`missing()` and
 `shown()` for a state with no reading, readings in the unit HA shows them in,
 the meridian flip window and `flipUnderway()`, `sequenceWait()` and its
@@ -169,4 +170,7 @@ Traps when changing a card:
   `test_the_visual_editor_offers_exactly_the_options_the_card_reads` enforces.
   The form's `default` is only displayed, so `setConfig` applies it — per key,
   not by spreading over a defaults object: the editor sends a cleared field as
-  `undefined`, which a spread keeps.
+  `undefined`, which a spread keeps. A numeric option goes through
+  `numberOption()`, with the range its editor field offers: YAML hands over a
+  string as readily as a number, and an option outside its range is held to
+  the nearest end, which `docs/reference.md` promises for every card.

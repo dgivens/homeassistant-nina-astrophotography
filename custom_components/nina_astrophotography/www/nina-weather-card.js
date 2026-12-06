@@ -32,7 +32,7 @@
  * "Conditions safe" banner over them gives way to the warning.
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -196,12 +196,8 @@ const LIMITS = {
   seeing_danger: 5,
 };
 
-// Coerced, because YAML hands back a string as readily as a number, and `null`
-// for a key left empty. `Number` reads `null` and a blank string as 0.
 function limit(value, fallback) {
-  const text = typeof value === "string" ? value.trim() : value;
-  const n = text === null || text === "" ? NaN : Number(text);
-  return Number.isFinite(n) ? n : fallback;
+  return numberOption(value, { fallback });
 }
 
 // " since HH:MM", or nothing without a time.
