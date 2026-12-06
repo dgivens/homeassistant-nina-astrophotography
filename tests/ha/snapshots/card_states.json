@@ -4563,7 +4563,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
+     "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -7817,7 +7819,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": null,
      "rms_early_warning": 1.163,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -9518,7 +9522,9 @@
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
      "rms_danger": 1.001,
+     "rms_dec": null,
      "rms_early_warning": 0.751,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -11297,7 +11303,9 @@
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
      "rms_danger": 1.001,
+     "rms_dec": null,
      "rms_early_warning": 0.751,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -13076,7 +13084,9 @@
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
      "rms_danger": 1.001,
+     "rms_dec": null,
      "rms_early_warning": 0.751,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -16600,7 +16610,9 @@
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
      "rms_danger": 1.001,
+     "rms_dec": null,
      "rms_early_warning": 0.751,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -18379,7 +18391,9 @@
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
      "rms_danger": 1.001,
+     "rms_dec": null,
      "rms_early_warning": 0.751,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -20000,7 +20014,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
+     "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -21864,7 +21880,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
+     "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -23805,7 +23823,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": null,
      "rms_early_warning": 1.163,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
@@ -25397,7 +25417,9 @@
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
      "rms_danger": 1.551,
+     "rms_dec": null,
      "rms_early_warning": 1.163,
+     "rms_ra": null,
      "state_class": "measurement",
      "unit_of_measurement": "arcsec"
     },
