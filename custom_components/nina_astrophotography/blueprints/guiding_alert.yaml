@@ -1,13 +1,25 @@
 blueprint:
   name: "N.I.N.A. – Guiding Quality Alert"
   description: >
-    Notifies when total guiding RMS stays above a threshold while the guider is
-    actually guiding. Catches cloud, wind and seeing degradation mid-session.
+    Notifies when guiding is getting bad enough to hurt the subs, and when the
+    guide star keeps dropping out, as patchy cloud makes it do.
 
-    The RMS sensor reads unknown whenever PHD2 is not guiding — looping,
-    calibrating, paused, or after a lost lock — so a lost star restarts the
-    sustained window: cloud that keeps losing the star can hold the alert off.
-    Guiding is also a condition, keyed on the guider's own status.
+    Two tiers judge total guide RMS against the imaging scale, the RMS
+    sensor's limits: an early warning past max(0.75 px, 0.75″) held for 10
+    minutes, and danger past max(1 px, 1″) held for 5 minutes, or either axis
+    past the danger limit ÷ √2. The holds are longer than the 100 guide steps
+    N.I.N.A.'s RMS covers, so one bad step does not alert on its own. Nothing
+    is judged while the guider reports no pixel scale of its own, unless a
+    fixed danger limit is set below.
+
+    The RMS reads unknown whenever PHD2 is not guiding, which restarts each
+    hold. A third alert counts guide stars lost mid-guiding over 30 minutes,
+    leaving out the stops N.I.N.A. makes itself for autofocus, slews and
+    meridian flips.
+
+    After an RMS alert it sends "cleared" once the RMS has stayed under 0.8 ×
+    the early warning for 10 minutes, and gives up after 3 hours or when the
+    sequence stops.
   domain: automation
   author: dgivens
   homeassistant:
@@ -17,14 +29,9 @@ blueprint:
       name: Rig
       icon: mdi:telescope
       input:
-        nina_rig:
-          name: N.I.N.A. instance
-          description: The rig to run an autofocus on, if that is enabled below.
-          selector:
-            device:
-              integration: nina_astrophotography
         rms_sensor:
           name: Total guiding RMS
+          description: Its limits come from the imaging scale it carries.
           selector:
             entity:
               integration: nina_astrophotography
@@ -33,48 +40,109 @@ blueprint:
           name: Guider status
           description: >
             The rig's guider status sensor. `Guiding` is the only state where
-            an RMS figure means what it says.
+            an RMS figure means what it says, and it counts the guide stars
+            lost.
           selector:
             entity:
               integration: nina_astrophotography
               domain: sensor
+        rms_ra:
+          name: Guiding RMS RA
+          description: >-
+            Optional, and recommended: the danger tier also judges each axis,
+            and the messages give both.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+              multiple: true
+        rms_dec:
+          name: Guiding RMS Dec
+          description: Optional, and recommended, as for RA.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+              multiple: true
+        last_image_hfr:
+          name: Last image HFR
+          description: >-
+            Optional. Its recent lights give the newest light's star count and
+            HFR in a star-loss alert: a falling star count with a flat HFR
+            suggests cloud.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+              multiple: true
+        sequencer_running:
+          name: Sequencer running
+          description: >-
+            Optional. Given it, the wait for "cleared" ends when the sequence
+            stops; without it, only after 3 hours.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              multiple: true
 
     settings:
       name: Settings
       icon: mdi:cog
       input:
         rms_threshold:
-          name: RMS threshold
-          description: Alert when total RMS stays above this value.
-          default: 2.0
+          name: Fixed danger limit
+          description: >
+            0 follows the RMS sensor's danger limit, from the imaging scale.
+            Any other value is a fixed danger limit, which applies even where
+            the guider reports no pixel scale, and the early warning is then
+            0.75 of it.
+          default: 0
           selector:
             number:
-              min: 0.5
+              min: 0
               max: 10
               step: 0.1
               unit_of_measurement: arcsec
         sustained_minutes:
-          name: Sustained duration
-          description: How long RMS must stay above the threshold before alerting.
-          default: 3
+          name: Danger after
+          description: How long RMS must stay past the danger limit.
+          default: 5
           selector:
             number:
               min: 1
               max: 30
               unit_of_measurement: min
-        run_autofocus:
-          name: Run an autofocus on alert
+        warn_minutes:
+          name: Early warning after
           description: >
-            Off by default, and think before enabling it: this is the imaging
-            tab's autofocus, run OUTSIDE the sequencer. The camera is shared,
-            so the sequence can take a sub at a defocused position while it
-            runs. A sequence's own autofocus triggers are the better tool, and
-            high RMS is more often cloud or wind than focus drift.
-          default: false
+            How long RMS must stay past the early warning. 0 turns the early
+            warning off.
+          default: 10
           selector:
-            boolean:
+            number:
+              min: 0
+              max: 60
+              unit_of_measurement: min
+        star_losses:
+          name: Star losses
+          description: >
+            Alert when the guide star has been lost this many times in 30
+            minutes. 0 turns it off.
+          default: 3
+          selector:
+            number:
+              min: 0
+              max: 20
         cooldown_minutes:
           name: Cooldown between alerts
+          description: >
+            An early warning or star-loss alert waits this long after the last
+            alert. Danger always alerts.
           default: 15
           selector:
             number:
@@ -88,56 +156,219 @@ blueprint:
               domain: notify
               multiple: true
 
-# `single` plus the closing delay suppresses a dip-and-return inside the
-# cooldown window. A `numeric_state` trigger fires only on crossing the
-# threshold, so it does not re-fire while RMS simply stays high.
-mode: single
-max_exceeded: silent
+# A run waits for "cleared", and a new alert replaces that wait. Each trigger
+# fires once per stretch past its limit, so a restart never repeats one; the
+# cooldown is a condition, so it never holds danger back.
+mode: restart
 
-# Inputs must be bound here before templates can reference them.
-variables:
-  nina_rig: !input nina_rig
+# A template trigger sees only these.
+trigger_variables:
   rms_sensor: !input rms_sensor
+  guider_status: !input guider_status
+  rms_ra: !input rms_ra
+  rms_dec: !input rms_dec
   rms_threshold: !input rms_threshold
-  sustained_minutes: !input sustained_minutes
+  warn_minutes: !input warn_minutes
+  star_losses: !input star_losses
 
+variables:
+  last_image_hfr: !input last_image_hfr
+  sequencer_running: !input sequencer_running
+  sustained_minutes: !input sustained_minutes
+  cooldown_minutes: !input cooldown_minutes
+  fixed: "{{ rms_threshold | float(0) > 0 }}"
+  danger: >-
+    {{ rms_threshold | float if fixed else state_attr(rms_sensor, 'rms_danger') }}
+  early_warning: >-
+    {{ 0.75 * rms_threshold | float if fixed
+       else state_attr(rms_sensor, 'rms_early_warning') }}
+  scale: "{{ state_attr(rms_sensor, 'image_scale') }}"
+  rms: "{{ states(rms_sensor) | float(none) }}"
+  total_over: "{{ rms is number and danger is number and rms > danger }}"
+  in_danger: >-
+    {% set ns = namespace(over=total_over) %}
+    {% for row in expand(rms_ra) + expand(rms_dec) %}
+      {% set r = row.state | float(none) %}
+      {% if r is number and danger is number and r > danger / 2 ** 0.5 %}
+        {% set ns.over = true %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.over }}
+
+# An unknown RMS is false, which restarts a hold. One danger trigger covers
+# the total and the axes: the total past the limit puts an axis past 1/√2 of
+# it, so two would alert twice.
 triggers:
-  - trigger: numeric_state
-    entity_id: !input rms_sensor
-    above: !input rms_threshold
+  - id: early_warning
+    trigger: template
+    value_template: >-
+      {% set r = states(rms_sensor) | float(none) %}
+      {% set limit = 0.75 * rms_threshold | float if rms_threshold | float(0) > 0
+         else state_attr(rms_sensor, 'rms_early_warning') %}
+      {{ warn_minutes > 0 and r is number and limit is number and r > limit }}
+    for:
+      minutes: !input warn_minutes
+  - id: danger
+    trigger: template
+    value_template: >-
+      {% set r = states(rms_sensor) | float(none) %}
+      {% set limit = rms_threshold | float if rms_threshold | float(0) > 0
+         else state_attr(rms_sensor, 'rms_danger') %}
+      {% set ns = namespace(over=r is number and limit is number and r > limit) %}
+      {% for row in expand(rms_ra) + expand(rms_dec) %}
+        {% set r = row.state | float(none) %}
+        {% if r is number and limit is number and r > limit / 2 ** 0.5 %}
+          {% set ns.over = true %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.over }}
     for:
       minutes: !input sustained_minutes
+  - id: star_losses
+    trigger: template
+    value_template: >-
+      {% set lost = state_attr(guider_status, 'star_losses_30m') %}
+      {{ star_losses > 0 and lost is number and lost >= star_losses }}
 
 conditions:
-  - alias: "The guider is actually guiding"
-    condition: state
-    entity_id: !input guider_status
-    state: "Guiding"
-  - alias: "The entities and the device name the same rig"
+  - alias: "An RMS alert only while the guider is guiding"
+    condition: or
+    conditions:
+      - condition: trigger
+        id: star_losses
+      - condition: state
+        entity_id: !input guider_status
+        state: "Guiding"
+  - alias: "No early warning while the danger alert is due"
     condition: template
     value_template: >
-      {% set entry = config_entry_id(rms_sensor) %}
-      {% set rig = device_attr(nina_rig, 'config_entries') %}
-      {{ entry is none or rig is not iterable or entry in rig | list }}
+      {{ trigger.id != 'early_warning' or not in_danger }}
+  - alias: "Only danger alerts inside the cooldown"
+    condition: or
+    conditions:
+      - condition: trigger
+        id: danger
+      - condition: template
+        value_template: >
+          {% set last = this.attributes.last_triggered %}
+          {{ last is none
+             or as_timestamp(now()) - as_timestamp(last) >= cooldown_minutes * 60 }}
+  - alias: "The entities name the same rig"
+    condition: template
+    value_template: >
+      {% set ns = namespace(entries=[]) %}
+      {% for entity in [rms_sensor, guider_status] + expand(rms_ra, rms_dec,
+                        last_image_hfr, sequencer_running)
+                        | map(attribute='entity_id') | list %}
+        {% set entry = config_entry_id(entity) %}
+        {% if entry is not none and entry not in ns.entries %}
+          {% set ns.entries = ns.entries + [entry] %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.entries | count <= 1 }}
 
 actions:
+  - variables:
+      kind: >-
+        {{ trigger.id | default('')
+           if trigger.id | default('') in ['early_warning', 'danger',
+                                            'star_losses']
+           else 'manual' }}
+      # Total and per-axis RMS, in arcseconds and imaging-camera pixels.
+      readings: >-
+        {%- macro fmt(v) -%}
+        {%- if v is number %}{{ '%.2f' | format(v) }}″
+        {%- if scale is number and scale > 0 %} ({{ '%.2f' | format(v / scale) }}
+        px){% endif %}{% else %}unknown{% endif %}
+        {%- endmacro -%}
+        total {{ fmt(rms) }}
+        {%- for name, ids in [('RA', rms_ra), ('Dec', rms_dec)] %}
+        {%- set row = expand(ids) | first | default(none) %}
+        {%- if row is not none %}, {{ name }} {{ fmt(row.state | float(none)) }}
+        {%- endif %}{% endfor %}
+      # The limit that applied, likewise.
+      limit: >-
+        {%- set v = early_warning if kind == 'early_warning' else danger %}
+        {%- if v is number %}{{ '%.2f' | format(v) }}″
+        {%- if scale is number and scale > 0 %} ({{ '%.2f' | format(v / scale) }}
+        px){% endif %}{% else %}none{% endif %}
+        {%- if fixed and kind != 'star_losses' %}, fixed{% endif %}
+
   - action: notify.send_message
     target:
       entity_id: !input notify_target
     data:
-      title: "⚠️ Guiding alert"
-      message: >
-        Guide RMS has been {{ states(rms_sensor) }}" for {{ sustained_minutes }}
-        minutes (threshold {{ rms_threshold }}").
+      title: >-
+        {{ {'early_warning': '⚠️ Guiding: early warning',
+            'danger': '🚨 Guiding: hurting the subs',
+            'star_losses': '⚠️ Guide star keeps dropping'}.get(kind,
+            'Guiding') }}
+      # One indent throughout: a folded scalar keeps the line breaks around a
+      # more-indented line.
+      message: >-
+        {%- if kind == 'star_losses' %}
+        {%- set lost = state_attr(guider_status, 'star_losses_30m') %}
+        {%- set hfr = expand(last_image_hfr) | first | default(none) %}
+        {%- set lights = hfr.attributes.recent_lights | default([]) | list
+        if hfr is not none else [] %}
+        {%- set newest = lights | last | default(none) %}The guide star has
+        been lost {{ lost }} times in 30 minutes while guiding.
+        {%- if newest is not none %} The newest light has
+        {{ newest.stars if newest.stars is number else 'unknown' }} stars, HFR
+        {{ '%.2f' | format(newest.hfr) if newest.hfr is number else 'unknown' }}
+        px.{% endif %}
+        {%- elif kind == 'early_warning' %}Guide RMS has stayed past the early
+        warning of {{ limit }} for {{ warn_minutes }} minutes: {{ readings }}.
+        {%- elif kind == 'danger' and total_over %}Guide RMS has been past the
+        danger limit of {{ limit }} for {{ sustained_minutes }} minutes:
+        {{ readings }}.
+        {%- elif kind == 'danger' %}Guide RMS on one axis has been past 1/√2
+        of the danger limit of {{ limit }} for {{ sustained_minutes }}
+        minutes: {{ readings }}.
+        {%- else %}Guide RMS: {{ readings }}. Danger limit {{ limit }}.
+        {%- endif %}
     continue_on_error: true
 
-  - alias: "Run an autofocus"
-    action: nina_astrophotography.focuser_auto_focus
+  - alias: "After an RMS alert, wait for it to clear"
+    condition: template
+    value_template: >
+      {{ kind in ['early_warning', 'danger'] and early_warning is number }}
+  - wait_for_trigger:
+      - id: cleared
+        trigger: template
+        value_template: >-
+          {% set r = states(rms_sensor) | float(none) %}
+          {{ r is number and r < 0.8 * early_warning }}
+        for:
+          minutes: 10
+      - id: sequence_stopped
+        trigger: state
+        entity_id: !input sequencer_running
+        to: "off"
+    timeout:
+      hours: 3
+    continue_on_timeout: false
+  - condition: template
+    value_template: "{{ wait.trigger.id == 'cleared' }}"
+  - variables:
+      rms: "{{ states(rms_sensor) | float(none) }}"
+      readings: >-
+        {%- macro fmt(v) -%}
+        {%- if v is number %}{{ '%.2f' | format(v) }}″
+        {%- if scale is number and scale > 0 %} ({{ '%.2f' | format(v / scale) }}
+        px){% endif %}{% else %}unknown{% endif %}
+        {%- endmacro -%}
+        total {{ fmt(rms) }}
+        {%- for name, ids in [('RA', rms_ra), ('Dec', rms_dec)] %}
+        {%- set row = expand(ids) | first | default(none) %}
+        {%- if row is not none %}, {{ name }} {{ fmt(row.state | float(none)) }}
+        {%- endif %}{% endfor %}
+      below: "{{ '%.2f' | format(0.8 * early_warning) }}″"
+  - action: notify.send_message
     target:
-      device_id: !input nina_rig
+      entity_id: !input notify_target
+    data:
+      title: "✅ Guiding cleared"
+      message: >-
+        Guide RMS has stayed under {{ below }} for 10 minutes: {{ readings }}.
     continue_on_error: true
-    enabled: !input run_autofocus
-
-  - alias: "Hold off further alerts for the cooldown period"
-    delay:
-      minutes: !input cooldown_minutes

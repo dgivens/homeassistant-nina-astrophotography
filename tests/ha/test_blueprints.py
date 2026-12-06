@@ -55,7 +55,6 @@ REQUIRED: dict[str, dict[str, object]] = {
         "notify_target": ["notify.phone"],
     },
     "guiding_alert.yaml": {
-        "nina_rig": "device-id",
         "rms_sensor": "sensor.rig_guider_rms_total",
         "guider_status": "sensor.rig_guider_status",
         "notify_target": ["notify.phone"],
@@ -94,7 +93,17 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "not_guiding_minutes": 5,
         "cooldown_minutes": 30,
     },
-    "guiding_alert.yaml": {"run_autofocus": True},
+    "guiding_alert.yaml": {
+        "rms_ra": ["sensor.rig_guider_rms_ra"],
+        "rms_dec": ["sensor.rig_guider_rms_declination"],
+        "last_image_hfr": ["sensor.rig_last_image_hfr"],
+        "sequencer_running": ["binary_sensor.rig_sequencer_running"],
+        "rms_threshold": 2.0,
+        "sustained_minutes": 3,
+        "warn_minutes": 0,
+        "star_losses": 0,
+        "cooldown_minutes": 30,
+    },
     "imaging_stall_alert.yaml": {
         "rig_reachable": ["binary_sensor.rig_reachable"],
         "site_latitude": ["sensor.rig_site_latitude"],
@@ -152,7 +161,10 @@ async def test_a_blueprint_builds_an_automation(
 # Every input a release has shipped. An automation keeps the values it was
 # given under these names, and Home Assistant ignores a value for an input the
 # blueprint no longer declares, so a removed or renamed input silently drops
-# the user's setting. Add a new input here; never take one out.
+# the user's setting. Add a new input here; never take one out by accident.
+# The guiding alert's `run_autofocus` and `nina_rig` were withdrawn on purpose
+# with its autofocus action: an automation that set them keeps loading, and
+# only its autofocus stops.
 RELEASED: dict[str, frozenset[str]] = {
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset(
@@ -181,12 +193,16 @@ RELEASED: dict[str, frozenset[str]] = {
         {
             "cooldown_minutes",
             "guider_status",
-            "nina_rig",
+            "last_image_hfr",
             "notify_target",
+            "rms_dec",
+            "rms_ra",
             "rms_sensor",
             "rms_threshold",
-            "run_autofocus",
+            "sequencer_running",
+            "star_losses",
             "sustained_minutes",
+            "warn_minutes",
         }
     ),
     "imaging_stall_alert.yaml": frozenset(
@@ -257,7 +273,8 @@ def test_every_declared_input_is_recorded_as_released(path: Path) -> None:
 
 # The inputs released without a default. Never add one: the integration updates
 # the blueprint under every automation already built from it, and an
-# automation missing a required input stops loading.
+# automation missing a required input stops loading. The guiding alert's
+# `nina_rig` was withdrawn on purpose, as `RELEASED` says.
 RELEASED_REQUIRED: dict[str, frozenset[str]] = {
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset({"cover_state", "notify_target"}),
@@ -276,9 +293,7 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
             "sequencer_running",
         }
     ),
-    "guiding_alert.yaml": frozenset(
-        {"guider_status", "nina_rig", "notify_target", "rms_sensor"}
-    ),
+    "guiding_alert.yaml": frozenset({"guider_status", "notify_target", "rms_sensor"}),
     "imaging_stall_alert.yaml": frozenset(
         {
             "camera_cooler_power",
