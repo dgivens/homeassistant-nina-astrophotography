@@ -655,8 +655,7 @@ class NinaObservatoryCard extends HTMLElement {
       : autofocusing ? ["Autofocus", "dot-on"]
       : wait ? [waitCountdown(wait), "dot-on"]
       : seqRunning ? ["Session active", "dot-on"] : ["Standby", "dot-off"];
-    // The park row, not the RA probe, which a user may disable.
-    const mountStatus = !reads(h, parkedId) ? ""
+    const mountStatus = !mntConnected ? ""
       : parked ? " · Parked" : tracking ? " · Tracking" : " · Idle";
 
     // `off` is why the button is disabled, or empty for a live one.
@@ -739,7 +738,7 @@ class NinaObservatoryCard extends HTMLElement {
     // not known parked with the link down.
     // Lost is a row present with no reading, as the chips read it. An absent
     // row is a disabled entity, which says nothing about the device.
-    const lost = (id) => seqRunning && !quiet && !!h.states[id] && missing(h.states[id].state);
+    const lost = (id) => seqRunning && !quiet && !!h.states[id] && !reads(h, id);
     const camLost = lost(this._eid("sensor", "camera_state"));
     const mntLost = lost(parkedId);
     const worstRms = worst([totalClass, rmsClass(rmsRa), rmsClass(rmsDec)]);

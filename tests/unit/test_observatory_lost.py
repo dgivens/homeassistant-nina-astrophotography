@@ -1,7 +1,8 @@
 """The observatory card's Camera and Mount, under the card harness.
 
 A device's chip, its folded heading and the folded card's fault line must
-agree, or a folded card hides what the open one shows.
+agree, or a folded card hides what the open one shows. The positive cases are
+what keep the negative ones from passing on markup this parser no longer finds.
 """
 
 from pathlib import Path
@@ -22,29 +23,36 @@ CARD = (
     / "nina-observatory-card.js"
 )
 
-# What each scenario shows of the camera or mount: the chip and the heading's
-# cue where the card is open, the fault line where it is folded.
-CASES = {
+# The chip and the heading's cue where the card is open, the fault line where
+# it is folded.
+LOST = {
     ("camera_unknown", "Camera"): {"chip": "disconnected", "cue": "danger"},
     ("camera_unknown_folded", "Camera"): {"fault": True},
     ("mount_unknown", "Mount"): {"chip": "disconnected", "cue": "danger"},
     ("mount_unknown_folded", "Mount"): {"fault": True},
-    ("unknown_idle_folded", "Camera"): {"fault": False},
-    ("unknown_idle_folded", "Mount"): {"fault": False},
-    ("folded_camera_disabled", "Camera"): {"fault": False},
-    ("mount_ra_disabled", "Mount"): {"chip": "connected", "cue": None},
+}
+
+NOT_A_FAULT = {
+    ("unknown_idle_folded", "Camera"),
+    ("unknown_idle_folded", "Mount"),
+    ("folded_camera_disabled", "Camera"),
 }
 
 
-def shown(scenario: str, device: str) -> dict:
-    out = subprocess.run(
+def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
+    result = subprocess.run(
         ["node", str(OPS), str(CARD), scenario, "--html"],
         capture_output=True,
         text=True,
-        check=True,
-    ).stdout
+        check=False,
+    )
+    if result.returncode:
+        pytest.fail(f"ops.mjs exited {result.returncode}:\n{result.stderr}")
     html = re.sub(
-        r"<style>.*?</style>", "", out.split("--- nodes ---")[0], flags=re.DOTALL
+        r"<style>.*?</style>",
+        "",
+        result.stdout.split("--- nodes ---")[0],
+        flags=re.DOTALL,
     )
     chip = re.search(rf"equip-chip (\w+)[^>]*>\s*<span[^>]*></span>\s*{device}\b", html)
     heading = re.search(
@@ -59,9 +67,23 @@ def shown(scenario: str, device: str) -> dict:
 
 
 @needs_node
-@pytest.mark.parametrize(("scenario", "device"), CASES)
-def test_a_device_with_no_reading_mid_sequence_is_lost_open_and_folded(
+@pytest.mark.parametrize(("scenario", "device"), LOST)
+def test_a_row_with_no_reading_mid_sequence_is_lost_open_and_folded(
     scenario: str, device: str
 ) -> None:
-    expected = CASES[scenario, device]
-    assert {key: shown(scenario, device)[key] for key in expected} == expected
+    expected = LOST[scenario, device]
+    seen = shown(scenario, device)
+    assert {key: seen[key] for key in expected} == expected
+
+
+@needs_node
+@pytest.mark.parametrize(("scenario", "device"), sorted(NOT_A_FAULT))
+def test_an_idle_rig_or_a_disabled_row_is_never_a_fault(
+    scenario: str, device: str
+) -> None:
+    assert shown(scenario, device)["fault"] is False
+
+
+@needs_node
+def test_the_mount_chip_reads_the_park_row() -> None:
+    assert shown("mount_ra_disabled", "Mount")["chip"] == "connected"

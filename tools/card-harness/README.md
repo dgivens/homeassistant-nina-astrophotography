@@ -12,7 +12,12 @@ Two tools, answering different questions:
 | `ops.mjs` | did this change alter what the card draws? | node |
 | `render.html` | does it look right? | a browser |
 
-Neither is a test. The automated version is issue #95.
+Neither is a test. The automated version is issue #95. Some unit tests run on
+the harness all the same: `tests/unit/test_observatory_lost.py` runs observatory
+scenarios through `ops.mjs` by name and asserts on their markup, so renaming
+one or changing its state is a test change; `test_sky_map_paints.py` and
+`test_sky_map_galactic.py` drive the sky map on the stub DOM and `rig()`
+directly.
 
 ## The data is not made up
 

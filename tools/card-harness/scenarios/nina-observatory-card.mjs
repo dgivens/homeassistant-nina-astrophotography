@@ -512,6 +512,9 @@ export const scenarios = {
     folded: ["card"],
   },
 
+  // `tests/unit/test_observatory_lost.py` reads the next six by name, and
+  // `folded_camera_disabled` above, and asserts on what each shows.
+
   // The camera's state reading `unknown` mid-sequence: a row with no reading.
   // Invented: no capture has a connected camera without a `CameraState`, and
   // `NoState` is itself a reading. Its heading folded, so the chip and the
@@ -537,11 +540,10 @@ export const scenarios = {
     folded: ["card"],
   },
 
-  // Both rows `unknown` as above, with no sequence running: a rig idle has
-  // every reason to be down, so the folded card warns of nothing.
+  // Both rows `unknown` as above on `dawn_flats`, with no sequence running: a
+  // rig idle has every reason to be down, so the folded card warns of nothing.
   unknown_idle_folded: {
-    hass: (dump) => rig(dump, UP).override(SEQUENCER, "off")
-      .override(CAMERA, "unknown").override(PARK, "unknown").build(),
+    hass: (dump) => rig(dump, FLATS).override(CAMERA, "unknown").override(PARK, "unknown").build(),
     folded: ["card"],
   },
 
