@@ -235,10 +235,12 @@ class NinaAutofocusCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
-    // `null` defers to the sequence's own trigger.
-    this._temperatureDelta = numberOption(this._config.temperature_delta, {
-      min: MIN_TEMPERATURE_DELTA, max: MAX_TEMPERATURE_DELTA,
-    });
+    // `null` defers to the sequence's own trigger, as 0 or less does: a
+    // trigger at 0 flags no drift.
+    const delta = numberOption(this._config.temperature_delta, { fallback: 0 });
+    this._temperatureDelta = delta > 0
+      ? numberOption(delta, { min: MIN_TEMPERATURE_DELTA, max: MAX_TEMPERATURE_DELTA })
+      : null;
     this._signature = null;
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);

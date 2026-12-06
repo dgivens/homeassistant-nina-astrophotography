@@ -173,4 +173,6 @@ Traps when changing a card:
   `undefined`, which a spread keeps. A numeric option goes through
   `numberOption()`, with the range its editor field offers: YAML hands over a
   string as readily as a number, and an option outside its range is held to
-  the nearest end, which `docs/reference.md` promises for every card.
+  the nearest end, which `docs/reference.md` promises for every card. The sky
+  map's `latitude` is the exception: one no place has is ignored, with
+  `clamp: false`.

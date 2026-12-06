@@ -31,7 +31,7 @@ const VERSION = "2.11.0";
 const DEFAULT_TITLE = "Site Cameras";
 const DEFAULT_REFRESH_SECONDS = 10;
 const MIN_REFRESH_SECONDS = 2;
-// Capped: a timer past 2³¹ ms fires at once.
+// The editor's range; a timer past 2³¹ ms fires at once.
 const MAX_REFRESH_SECONDS = 3600;
 
 const GONE = new Set(["unavailable", "unknown"]);

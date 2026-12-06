@@ -347,7 +347,8 @@ and autofocus timeouts. It misses some errors; see
 Every option below is in the card's visual editor, with its default. In YAML,
 set only the ones you want to change. A number outside an option's range is
 taken as the nearest end of it, and a value that is not a number, such as an
-empty one, as the default.
+empty one, as the default. The sky map's `latitude` is the exception: outside
+-90 to 90 it is ignored.
 
 ### Options every card takes
 
@@ -408,7 +409,8 @@ the card grades none of it. The bars fill up at the red limit for the total.
 ### Weather & Safety card
 
 The limits a reading is coloured by are in °C, m/s, % and arcsec, whatever unit
-Home Assistant shows the reading in.
+Home Assistant shows the reading in. Every limit but the temperatures is 0 or
+more, and humidity and cloud are at most 100.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -427,7 +429,7 @@ cell.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `temperature_delta` | your sequence's **AF After Temperature Change** trigger, else `2` | How many °C, 0.1 to 10, the focuser may drift from the last run's temperature before the card flags it. |
+| `temperature_delta` | your sequence's **AF After Temperature Change** trigger, else `2` | How many °C, 0.1 to 10, the focuser may drift from the last run's temperature before the card flags it. 0 or less is the default, like an empty value. |
 
 ### Frame Statistics card
 

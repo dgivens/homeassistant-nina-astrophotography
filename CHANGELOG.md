@@ -63,10 +63,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   image captured yet" outside 1 to 100, and its `strip_count` stays within 1
   to 20 rather than dropping the oldest frames below 1. Out of range, the live
   stack's `quality` and the site camera's `refresh_interval` take the nearest
-  end of 1 to 100 and 2 to 3600, and the autofocus card's
-  `temperature_delta` of 0.1 to 10. An empty sky map `latitude`, or one
-  outside -90 to 90, projects the star field from N.I.N.A.'s site, then Home
-  Assistant's location, rather than the equator.
+  end of 1 to 100 and 2 to 3600, the autofocus card's `temperature_delta` of
+  0.1 to 10, and the weather card's limits of the ranges its editor offers. A
+  `temperature_delta` of 0 or less uses the sequence's trigger, as an empty
+  one does. A sky map `latitude` left empty projects the star field from
+  N.I.N.A.'s site, then Home Assistant's location, rather than the equator,
+  and so does one outside -90 to 90.
 - **The README names the site camera card as the exception** where it
   generalises about the cards: it has no N.I.N.A. instance field, and it
   collapses only as a whole (#357).

@@ -22,7 +22,7 @@ CASES = {
     "a boolean": ({**QUALITY, "value": True}, 85),
     "above the range": ({**QUALITY, "value": 150}, 100),
     "below the range": ({**QUALITY, "value": 0}, 1),
-    # YAML's `.inf`, held to the range like any number past it.
+    # Infinity, held to the range like any number past it.
     "infinite": ({"min": 2, "max": 3600, "value": "Infinity"}, 3600),
     "rounded": ({**QUALITY, "integer": True, "value": "6.6"}, 7),
     "unclamped, in range": ({**LATITUDE, "value": -33.9}, -33.9),
