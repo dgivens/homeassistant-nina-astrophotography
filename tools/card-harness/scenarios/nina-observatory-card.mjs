@@ -128,7 +128,8 @@ const guider = (dump, r, status, minutes, lit = true, running = "on") => {
 // on an imaging scale of `scale` ″/px, or none, and with the guider's own
 // scale unless `guideScale` is false. The corpus guides at 0.41″ alone, on the
 // reference rig's 1.551″/px. The limits are tied to both scales, so they are
-// the ones `derive.rms_limits` publishes for them.
+// the ones `derive.rms_limits` publishes for them, and the total carries the
+// axes too.
 const guiding = (dump, ra, dec, scale, guideScale = true) => {
   const r = rig(dump, UP);
   const total = "sensor.n_i_n_a_guider_rms_total";
@@ -140,6 +141,8 @@ const guiding = (dump, ra, dec, scale, guideScale = true) => {
     ...(guideScale ? {} : { guider_pixel_scale: null }),
     rms_early_warning: danger && +(0.75 * danger).toFixed(3),
     rms_danger: danger,
+    rms_ra: ra,
+    rms_dec: dec,
   };
   return r
     .override(total, Math.hypot(ra, dec).toFixed(3), attributes)
