@@ -122,6 +122,61 @@ function project(alt_deg, az_deg) {
   };
 }
 
+// The IAU galactic frame in J2000: the north galactic pole's RA and Dec, and
+// the galactic longitude of the north celestial pole.
+const GALACTIC_POLE_RA = 192.85948;
+const GALACTIC_POLE_DEC = 27.12825;
+const GALACTIC_NCP_L = 122.93192;
+
+/** Galactic (l_deg, b_deg) → equatorial J2000 (ra hours, dec_deg). */
+export function galacticToEquatorial(l_deg, b_deg) {
+  const b = b_deg * DEG;
+  const dl = (GALACTIC_NCP_L - l_deg) * DEG;
+  const sinPole = Math.sin(GALACTIC_POLE_DEC * DEG);
+  const cosPole = Math.cos(GALACTIC_POLE_DEC * DEG);
+  const sinDec = sinPole * Math.sin(b) + cosPole * Math.cos(b) * Math.cos(dl);
+  const dec = Math.asin(Math.max(-1, Math.min(1, sinDec))) * RAD;
+  const ra = GALACTIC_POLE_RA + Math.atan2(
+    Math.cos(b) * Math.sin(dl),
+    cosPole * Math.sin(b) - sinPole * Math.cos(b) * Math.cos(dl),
+  ) * RAD;
+  return { ra: (((ra % 360) + 360) % 360) / 15, dec };
+}
+
+// How far below the horizon the band is drawn: far enough that the disc's clip,
+// not the end of a stroke, cuts it along the horizon, while the projection
+// stays finite.
+const BAND_BELOW_HORIZON = -60;
+
+/** The galactic equator between longitudes `from` and `to`, as runs of
+    {alt, az} points down to `BAND_BELOW_HORIZON`. A whole circle starts and
+    ends at its lowest point, which is below the horizon, so the arc above it
+    is one run. */
+export function galacticEquator(lat_deg, lst_h, from = 0, to = 360, step = 2) {
+  const at = (l) => {
+    const { ra, dec } = galacticToEquatorial(l, 0);
+    return equToHoriz(ra, dec, lat_deg, lst_h);
+  };
+  const n = Math.ceil((to - from) / step);
+  let points = Array.from({ length: n + 1 }, (_, i) => at(Math.min(from + i * step, to)));
+  if (to - from >= 360) {
+    points.pop();
+    const low = points.reduce((m, p, i) => (p.alt < points[m].alt ? i : m), 0);
+    points = [...points.slice(low), ...points.slice(0, low + 1)];
+  }
+  const runs = [];
+  let run = null;
+  for (const p of points) {
+    if (p.alt < BAND_BELOW_HORIZON) {
+      run = null;
+      continue;
+    }
+    if (!run) runs.push(run = []);
+    run.push(p);
+  }
+  return runs;
+}
+
 const STYLE = `
   ${THEME}
   ${COLLAPSE_STYLE}
@@ -610,14 +665,13 @@ class NinaSkyMapCard extends HTMLElement {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    this._drawMilkyWay(ctx, cx, cy, R);
-
     const lat = this._latitude();
     const siderealId = this._eid("sensor", "mount_sidereal_time");
     const lst = this._f(siderealId) ?? 12; // noon fallback
     const connectedST = this._available(siderealId);
 
     if (connectedST) {
+      this._drawMilkyWay(ctx, proj, lat, lst, R);
       for (const [idx, star] of BRIGHT_STARS.entries()) {
         const h = equToHoriz(star.ra, star.dec, lat, lst);
         if (h.alt < -5) continue;
@@ -732,21 +786,29 @@ class NinaSkyMapCard extends HTMLElement {
     return warnFlip;
   }
 
-  _drawMilkyWay(ctx, cx, cy, R) {
-    // A tilted, translucent ellipse; the galactic plane runs roughly NE–SW.
+  // The galactic equator, projected like the stars, and wider and brighter
+  // across the bulge either side of the galactic centre.
+  _drawMilkyWay(ctx, proj, lat, lst, R) {
+    const bands = [
+      { from: 0, to: 360, width: 0.18, color: "rgba(120,140,200,0.06)" },
+      { from: -45, to: 45, width: 0.24, color: "rgba(150,170,220,0.02)" },
+      { from: -25, to: 25, width: 0.3, color: "rgba(150,170,220,0.02)" },
+    ];
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(35 * DEG);
-    const mwGrad = ctx.createLinearGradient(-R, 0, R, 0);
-    mwGrad.addColorStop(0,   "rgba(120,140,200,0)");
-    mwGrad.addColorStop(0.3, "rgba(120,140,200,0.05)");
-    mwGrad.addColorStop(0.5, "rgba(150,170,220,0.08)");
-    mwGrad.addColorStop(0.7, "rgba(120,140,200,0.05)");
-    mwGrad.addColorStop(1,   "rgba(120,140,200,0)");
-    ctx.fillStyle = mwGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, R * 0.92, R * 0.18, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.lineCap = "round";
+    for (const { from, to, width, color } of bands) {
+      ctx.beginPath();
+      for (const run of galacticEquator(lat, lst, from, to)) {
+        for (const [i, { alt, az }] of run.entries()) {
+          const p = proj(alt, az);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * R;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
