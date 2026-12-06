@@ -143,22 +143,31 @@ ATTRIBUTE_READS = (
     # `"r_squared_threshold" in verdictAttributes`
     re.compile(r'"([a-z_]\w*)" in \w*Attributes\b'),
     # A card's own accessor, its first argument holding at most one call:
-    # `this._attr(this._eid("sensor", "session_avg_hfr"), "by_filter", {})`.
+    # `this._list(run, "curve")`.
     re.compile(r'\._(?:attr|list)\((?:[^(),]|\([^()]*\))+, "([a-z_]\w*)"'),
+    # The shared reader, each of its first two arguments holding at most one
+    # call: `attrOf(this._hass, this._eid("sensor", "session_avg_hfr"), "by_filter", {})`.
+    re.compile(
+        r'\battrOf\((?:[^(),]|\([^()]*\))+, (?:[^(),]|\([^()]*\))+, "([a-z_]\w*)"'
+    ),
 )
 # `const { kind = null, ends_at } = row.attributes ?? {}`: one read per binding.
 DESTRUCTURED = re.compile(r"\{([^{}]*)\} = [\w?.]+\.attributes\b")
 # Forms that touch an attribute map but name nothing themselves.
 NAMELESS = (
-    # The whole definitions of `_attr` and `_list`, which read the name their
-    # caller passed. Any other computed key is left for the guard to find.
+    # The whole definitions of `_attr`, `_list` and `attrOf`, which read the
+    # name their caller passed. Any other computed key is left for the guard to
+    # find.
     re.compile(r"^  _(?:attr|list)\(id, \w+[^)]*\) \{$[\s\S]*?^  \}$", re.MULTILINE),
+    re.compile(
+        r"^export function attrOf\(hass, id, \w+[^)]*\) \{$[\s\S]*?^\}$", re.MULTILINE
+    ),
     # A local taking the whole map, which the forms above then read.
     re.compile(r"\b\w+Attributes = [^;]*?\.attributes\b"),
     # `nina-patch.js`, iterating a DOM element's attributes.
     re.compile(r"\b(?:have|wanted)\.attributes\b"),
 )
-ATTRIBUTE_ACCESS = re.compile(r"\w*[aA]ttributes\b|\._(?:attr|list)\(")
+ATTRIBUTE_ACCESS = re.compile(r"\w*[aA]ttributes\b|\._(?:attr|list)\(|\battrOf\(")
 # Comments that open after whitespace, so neither a URL's `//` nor a `/*` in a
 # string such as `"image/*"` starts one.
 COMMENT = re.compile(r"(?:^|(?<=\s))(?:/\*[\s\S]*?\*/|//.*$)", re.MULTILINE)

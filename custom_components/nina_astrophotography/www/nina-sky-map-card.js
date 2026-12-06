@@ -24,7 +24,8 @@ import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-c
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
-  flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, missing,
+  flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, numberOf, reads, stateOf,
+  trackingOn,
 } from "./nina-units.js";
 import { CARD_STYLE, applyTheme } from "./nina-theme.js";
 
@@ -344,32 +345,13 @@ class NinaSkyMapCard extends HTMLElement {
     return this._rig.id(domain, key, slug);
   }
 
-  _s(id, fallback = null) {
-    const e = this._hass?.states[id];
-    return e ? e.state : fallback;
-  }
-  _f(id) {
-    const value = parseFloat(this._s(id));
-    return Number.isFinite(value) ? value : null;
-  }
-  _on(id) { return this._s(id) === "on"; }
   _flip() {
     return flipWindow(this._hass, this._eid("sensor", "mount_time_to_meridian_flip"));
   }
 
-  // A disconnected device makes its entities unavailable, so availability is
-  // "connected". `unknown` also counts as disconnected.
-  _available(id) {
-    return !missing(this._s(id));
-  }
-  // Tracking is one of the mount's own rates, and `Stopped` is one of them.
-  _tracking(id) {
-    return this._available(id) && this._s(id) !== "Stopped";
-  }
   // The countdown reads unknown while N.I.N.A. waits to flip, tracking off.
   _flipping() {
-    const rateId = this._eid("select", "mount_tracking_rate");
-    const tracking = this._available(rateId) ? this._tracking(rateId) : null;
+    const tracking = trackingOn(this._hass, this._eid("select", "mount_tracking_rate"));
     const flipId = this._eid("binary_sensor", "mount_meridian_flip");
     return flipUnderway(this._hass, flipId, tracking);
   }
@@ -379,15 +361,15 @@ class NinaSkyMapCard extends HTMLElement {
   // Assistant's own location.
   _latitude() {
     if (this._config.latitude !== null) return this._config.latitude;
-    const site = this._f(this._eid("sensor", "site_latitude"));
+    const site = numberOf(this._hass, this._eid("sensor", "site_latitude"));
     if (site !== null) return site;
     const home = this._hass?.config?.latitude;
     return Number.isFinite(home) ? home : 0;
   }
 
   _updateTrail() {
-    const alt = this._f(this._eid("sensor", "mount_altitude")) ?? 0;
-    const az  = this._f(this._eid("sensor", "mount_azimuth")) ?? 0;
+    const alt = numberOf(this._hass, this._eid("sensor", "mount_altitude")) ?? 0;
+    const az  = numberOf(this._hass, this._eid("sensor", "mount_azimuth")) ?? 0;
     // A point per change in position, not per update: a parked or stopped
     // mount adds nothing however long it sits.
     if (alt === this._lastAlt && az === this._lastAz) return;
@@ -468,13 +450,13 @@ class NinaSkyMapCard extends HTMLElement {
     // A down driver's `unavailable` parses to 0°, a pointing at the horizon,
     // not a blank; keep the dash instead.
     const raId = this._eid("sensor", "mount_right_ascension");
-    if (this._available(raId)) {
-      const alt = this._f(this._eid("sensor", "mount_altitude")) ?? 0;
-      const az  = this._f(this._eid("sensor", "mount_azimuth")) ?? 0;
-      const dec = this._f(this._eid("sensor", "mount_declination")) ?? 0;
+    if (reads(this._hass, raId)) {
+      const alt = numberOf(this._hass, this._eid("sensor", "mount_altitude")) ?? 0;
+      const az  = numberOf(this._hass, this._eid("sensor", "mount_azimuth")) ?? 0;
+      const dec = numberOf(this._hass, this._eid("sensor", "mount_declination")) ?? 0;
       set("inf-alt",  alt.toFixed(1) + "°");
       set("inf-az",   az.toFixed(1)  + "°");
-      set("inf-ra",   raToString(this._f(raId) ?? 0));
+      set("inf-ra",   raToString(numberOf(this._hass, raId) ?? 0));
       set("inf-dec",  decToString(dec));
     } else {
       for (const cell of ["inf-alt", "inf-az", "inf-ra", "inf-dec"]) set(cell, "—");
@@ -483,7 +465,7 @@ class NinaSkyMapCard extends HTMLElement {
     // Gated on its own availability, not the mount's: the sequence outlives a
     // driver dropping out.
     const targetId = this._eid("sensor", "sequence_target");
-    const target = this._available(targetId) ? this._s(targetId, "") : "";
+    const target = reads(this._hass, targetId) ? stateOf(this._hass, targetId) : "";
     const flip = this._flip();
     const flipping = this._flipping();
 
@@ -498,9 +480,9 @@ class NinaSkyMapCard extends HTMLElement {
   _updateStatusBar() {
     const bar = this.shadowRoot?.getElementById("status-bar");
     if (!bar) return;
-    const connected = this._available(this._eid("sensor", "mount_right_ascension"));
-    const tracking  = this._tracking(this._eid("select", "mount_tracking_rate"));
-    const parked    = this._on(this._eid("binary_sensor", "mount_at_park"));
+    const connected = reads(this._hass, this._eid("sensor", "mount_right_ascension"));
+    const tracking  = trackingOn(this._hass, this._eid("select", "mount_tracking_rate"));
+    const parked    = stateOf(this._hass, this._eid("binary_sensor", "mount_at_park")) === "on";
 
     // Nothing to show at all: the link was lost before this card saw it up.
     const unreachable = this._link.lost && !this._link.stale;
@@ -620,8 +602,8 @@ class NinaSkyMapCard extends HTMLElement {
 
     const lat = this._latitude();
     const siderealId = this._eid("sensor", "mount_sidereal_time");
-    const lst = this._f(siderealId) ?? 12; // noon fallback
-    const connectedST = this._available(siderealId);
+    const lst = numberOf(this._hass, siderealId) ?? 12; // noon fallback
+    const connectedST = reads(this._hass, siderealId);
 
     if (connectedST) {
       this._drawMilkyWay(ctx, proj, lat, lst, R);
@@ -666,11 +648,11 @@ class NinaSkyMapCard extends HTMLElement {
       ctx.stroke();
     }
 
-    const alt = this._f(this._eid("sensor", "mount_altitude")) ?? 0;
-    const az  = this._f(this._eid("sensor", "mount_azimuth")) ?? 0;
-    const isParked   = this._on(this._eid("binary_sensor", "mount_at_park"));
-    const isTracking = this._tracking(this._eid("select", "mount_tracking_rate"));
-    const isMounted  = this._available(this._eid("sensor", "mount_right_ascension"));
+    const alt = numberOf(this._hass, this._eid("sensor", "mount_altitude")) ?? 0;
+    const az  = numberOf(this._hass, this._eid("sensor", "mount_azimuth")) ?? 0;
+    const isParked   = stateOf(this._hass, this._eid("binary_sensor", "mount_at_park")) === "on";
+    const isTracking = trackingOn(this._hass, this._eid("select", "mount_tracking_rate"));
+    const isMounted  = reads(this._hass, this._eid("sensor", "mount_right_ascension"));
 
     if (isMounted && alt >= 0) {
       const p = proj(alt, az);

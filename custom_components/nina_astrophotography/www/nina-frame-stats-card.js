@@ -16,7 +16,9 @@ import { DEFAULT_PREFIX, configForm, registerCard } from "./nina-card-config.js"
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
-import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
+import {
+  aduFullScale, attrOf, quantityIn, safe, shown, significant, stateOf,
+} from "./nina-units.js";
 import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 // A filter keeps its colour from night to night, whichever others the session
@@ -380,27 +382,16 @@ class NinaFrameStatsCard extends HTMLElement {
     return this._rig.id(domain, key, slug);
   }
 
-  _state(id, fallback = null) {
-    const e = this._hass?.states[id];
-    return e ? e.state : fallback;
-  }
-
-  _attr(id, attr, fallback = null) {
-    const e = this._hass?.states[id];
-    return e ? (e.attributes[attr] ?? fallback) : fallback;
-  }
-
   // One row per filter: {count, integration_hours, hfr_mean, hfr_best}.
   _byFilter() {
-    return this._attr(this._eid("sensor", "session_avg_hfr"), "by_filter", {}) || {};
+    return attrOf(this._hass, this._eid("sensor", "session_avg_hfr"), "by_filter", {}) || {};
   }
 
   // The series is the last-HFR sensor's `recent_lights` attribute (oldest
   // first, bounded, lights only), re-read on every update so a page reload
   // keeps it.
   _updateData() {
-    const entity = this._hass?.states[this._eid("sensor", "last_image_hfr")];
-    const lights = entity?.attributes.recent_lights ?? [];
+    const lights = attrOf(this._hass, this._eid("sensor", "last_image_hfr"), "recent_lights", []);
     if (lights === this._lights) return;
     const series = JSON.stringify(lights);
     if (series === this._series) return;
@@ -486,10 +477,10 @@ class NinaFrameStatsCard extends HTMLElement {
     if (!h) return;
 
     // The count sensor's state includes flats; everything else here is lights only.
-    const lightCount   = shown(this._attr(this._eid("sensor", "session_image_count"), "light_count"));
+    const lightCount   = shown(attrOf(this._hass, this._eid("sensor", "session_image_count"), "light_count"));
     const hours        = quantityIn(this._hass, this._eid("sensor", "session_integration_time"), "h");
     const integration  = hours === null ? "—" : hours.toFixed(1);
-    const lastFilter   = safe(shown(this._state(this._eid("sensor", "last_image_filter"))));
+    const lastFilter   = safe(shown(stateOf(this._hass, this._eid("sensor", "last_image_filter"))));
     const byFilter = this._byFilter();
     const { lost, stale } = this._link;
     // Nothing to show at all: the link was lost before this card saw it up.
@@ -510,15 +501,15 @@ class NinaFrameStatsCard extends HTMLElement {
     let sessionLabel, sessionAvgHfr, sessionBestHfr, sessionSub;
     if (pinned === null) {
       hfrLabel = "Last HFR";
-      lastHfr = this._state(this._eid("sensor", "last_image_hfr"), "—");
-      lastStars = shown(this._state(this._eid("sensor", "last_image_star_count")));
+      lastHfr = stateOf(this._hass, this._eid("sensor", "last_image_hfr"), "—");
+      lastStars = shown(stateOf(this._hass, this._eid("sensor", "last_image_star_count")));
       const exposure = quantityIn(this._hass, this._eid("sensor", "last_image_exposure"), "s");
       lastExposure = seconds(exposure);
       starsSub = "Last frame";
       exposureSub = lastFilter;
       sessionLabel = "Session avg / best";
-      sessionAvgHfr = this._state(this._eid("sensor", "session_avg_hfr"), "—");
-      sessionBestHfr = this._state(this._eid("sensor", "session_best_hfr"), "—");
+      sessionAvgHfr = stateOf(this._hass, this._eid("sensor", "session_avg_hfr"), "—");
+      sessionBestHfr = stateOf(this._hass, this._eid("sensor", "session_best_hfr"), "—");
       sessionSub = `${lightCount} lights`;
     } else {
       hfrLabel = `<span class="name">${pinnedName}</span> HFR`;
@@ -564,7 +555,7 @@ class NinaFrameStatsCard extends HTMLElement {
 
     const hasData = this._hfr.some(v => v !== null);
 
-    const slots = this._attr(this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
+    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
     const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
     const theme = palette(this);
     // In wheel order, as an imager reads a wheel; names it does not list last.

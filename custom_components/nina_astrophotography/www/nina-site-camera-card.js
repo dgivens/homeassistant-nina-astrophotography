@@ -23,7 +23,7 @@
 
 import { numberOption, registerCard, standaloneForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
-import { safe } from "./nina-units.js";
+import { ago, safe } from "./nina-units.js";
 import { CARD_STYLE, ON_IMAGE, applyTheme } from "./nina-theme.js";
 
 const DEFAULT_TITLE = "Site Cameras";
@@ -33,18 +33,6 @@ const MIN_REFRESH_SECONDS = 2;
 const MAX_REFRESH_SECONDS = 3600;
 
 const GONE = new Set(["unavailable", "unknown"]);
-
-function ageText(date) {
-  const ms = Date.now() - date;
-  if (!Number.isFinite(ms)) return null;
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours >= 24) return `${Math.floor(hours / 24)} d ago`;
-  const rest = minutes % 60;
-  return rest ? `${hours} h ${rest} min ago` : `${hours} h ago`;
-}
 
 // Only a web link is rendered: the address is typed into the card's config.
 const webLink = (url) => (/^https?:\/\//i.test(url ?? "") ? url : null);
@@ -465,7 +453,7 @@ class NinaSiteCameraCard extends HTMLElement {
       // Late once two refreshes have gone by with no picture: a failing camera.
       const late = !camera.entity.startsWith("image.")
         && Date.now() - shown.at > 2 * this._config.refresh_interval * 1000;
-      pills.push(`<span class="pill${late ? " late" : ""}"><span class="dot"></span>${safe(ageText(shown.at))}</span>`);
+      pills.push(`<span class="pill${late ? " late" : ""}"><span class="dot"></span>${safe(ago(shown.at))}</span>`);
     }
     const link = camera?.url
       ? `<a class="pill" href="${safe(camera.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`

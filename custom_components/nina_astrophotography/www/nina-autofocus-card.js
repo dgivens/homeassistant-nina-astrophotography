@@ -16,7 +16,9 @@
 import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
-import { interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
+import {
+  ago, attrOf, interval, inUnit, numberOf, quantity, quantityIn, safe, shown, stateOf,
+} from "./nina-units.js";
 import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 // How far the focuser temperature may drift from the run's before the card
@@ -114,16 +116,6 @@ function curveOf(fit) {
     return (x) => g.amplitude * Math.exp(-((x - g.mean) ** 2) / (2 * g.sigma ** 2)) + g.offset;
   }
   return null;
-}
-
-function ago(iso) {
-  const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return null;
-  const seconds = Math.max(0, (Date.now() - at) / 1000);
-  if (seconds < 90) return `${Math.round(seconds)} s ago`;
-  if (seconds < 5400) return `${Math.round(seconds / 60)} min ago`;
-  if (seconds < 129600) return `${Math.round(seconds / 3600)} h ago`;
-  return `${Math.round(seconds / 86400)} d ago`;
 }
 
 function duration(seconds) {
@@ -260,7 +252,7 @@ class NinaAutofocusCard extends HTMLElement {
   // Rewrites only the age's text: a re-render would replace the canvas and
   // redraw the curve.
   _tick() {
-    const when = this._run?.timestamp ? ago(this._run.timestamp) : null;
+    const when = this._run?.timestamp ? ago(Date.parse(this._run.timestamp)) : null;
     if (!when) return;
     for (const id of AGES) {
       const node = this.shadowRoot.getElementById(id);
@@ -285,23 +277,8 @@ class NinaAutofocusCard extends HTMLElement {
     return this._rig.id(domain, key, slug);
   }
 
-  _state(id, fallback = null) {
-    const entity = this._hass?.states?.[id];
-    return entity ? entity.state : fallback;
-  }
-
-  _attr(id, attribute, fallback = null) {
-    const entity = this._hass?.states?.[id];
-    return entity ? (entity.attributes[attribute] ?? fallback) : fallback;
-  }
-
-  _number(id) {
-    const value = parseFloat(this._state(id));
-    return Number.isFinite(value) ? value : null;
-  }
-
   _list(id, attribute) {
-    const value = this._attr(id, attribute, []);
+    const value = attrOf(this._hass, id, attribute, []);
     return Array.isArray(value) ? value : [];
   }
 
@@ -314,14 +291,14 @@ class NinaAutofocusCard extends HTMLElement {
     // The integration decides which methods measure HFR in pixels; any other
     // is drawn as a score sought at its maximum. A sensor with no report
     // carries no `is_hfr`, and no curve either.
-    const method = this._attr(run, "method");
-    const isHfr = this._attr(run, "is_hfr") !== false;
+    const method = attrOf(this._hass, run, "method");
+    const isHfr = attrOf(this._hass, run, "is_hfr") !== false;
 
     // `autofocus_fitted_hfr`/`autofocus_r2` ship disabled, so both are taken
     // from attributes. `minima` cannot stand in for the fitted HFR: a minimum
     // at or below zero arrives with no value, so a blended fitting's mean
     // cannot be rebuilt.
-    const fitted = this._attr(run, "fitted_hfr");
+    const fitted = attrOf(this._hass, run, "fitted_hfr");
     // Only the judged curves: a hyperbolic run also reports trend lines, and a
     // poor one of those does not stop N.I.N.A. applying the result.
     const scored = fits.filter((fit) => fit.judged !== false && Number.isFinite(fit.r_squared));
@@ -343,8 +320,8 @@ class NinaAutofocusCard extends HTMLElement {
     // below is an earlier run's — from one the autofocuser rejected, or
     // rejected for focus outside its sweep.
     const verdict = this._eid("binary_sensor", "autofocus_failed", "focuser_autofocus_failed");
-    const verdictSquare = this._attr(verdict, "r_squared");
-    const threshold = this._attr(verdict, "r_squared_threshold");
+    const verdictSquare = attrOf(this._hass, verdict, "r_squared");
+    const threshold = attrOf(this._hass, verdict, "r_squared_threshold");
     // The verdict publishes a null threshold where it judges no run: the
     // profile's check off, or a profile not yet read; the card cannot tell
     // which.
@@ -354,44 +331,44 @@ class NinaAutofocusCard extends HTMLElement {
     const checkOff = "r_squared_threshold" in verdictAttributes
       && verdictAttributes.r_squared_threshold === null;
     // A trigger at 0 refocuses before every frame: no drift worth flagging.
-    const trigger = this._attr(verdict, "refocus_temperature_delta");
+    const trigger = attrOf(this._hass, verdict, "refocus_temperature_delta");
     const triggered = this._temperatureDelta === null
       && Number.isFinite(trigger) && trigger > 0;
 
     return {
-      timestamp: this._state(run),
+      timestamp: stateOf(this._hass, run),
       curve, fits, minima, method, isHfr,
       unit: isHfr ? "px" : "",
-      fitting: this._attr(run, "fitting"),
-      autofocuser: this._attr(run, "autofocuser"),
-      detector: this._attr(run, "star_detector"),
-      measured: this._attr(run, "measured_points"),
-      failed: this._state(verdict) === "on",
-      reason: this._attr(verdict, "reason"),
+      fitting: attrOf(this._hass, run, "fitting"),
+      autofocuser: attrOf(this._hass, run, "autofocuser"),
+      detector: attrOf(this._hass, run, "star_detector"),
+      measured: attrOf(this._hass, run, "measured_points"),
+      failed: stateOf(this._hass, verdict) === "on",
+      reason: attrOf(this._hass, verdict, "reason"),
       verdictSquare: Number.isFinite(verdictSquare) ? verdictSquare : null,
       threshold: Number.isFinite(threshold) ? threshold : null,
       checkOff,
-      position: this._number(
+      position: numberOf(this._hass,
         this._eid("sensor", "autofocus_position", "focuser_autofocus_position")),
-      hfr: this._number(this._eid("sensor", "autofocus_hfr", "focuser_autofocus_hfr")),
+      hfr: numberOf(this._hass, this._eid("sensor", "autofocus_hfr", "focuser_autofocus_hfr")),
       fittedHfr: isHfr && Number.isFinite(fitted) ? fitted : null,
       // The sensor is only a fallback for a report with no fits at all, and
       // it ships disabled, so this read is on the prefix path.
-      worstSquare: worst ? worst.r_squared : this._number(
+      worstSquare: worst ? worst.r_squared : numberOf(this._hass,
         this._eid("sensor", "autofocus_r_squared", "focuser_autofocus_r2")),
       worstFit: worst ? pretty(worst.name) : null,
-      startPosition: this._number(
+      startPosition: numberOf(this._hass,
         this._eid("sensor", "autofocus_starting_position", "focuser_autofocus_starting_position")),
-      startHfr: this._number(
+      startHfr: numberOf(this._hass,
         this._eid("sensor", "autofocus_starting_hfr", "focuser_autofocus_starting_hfr")),
-      filter: this._state(this._eid("sensor", "autofocus_filter", "focuser_autofocus_filter")),
+      filter: stateOf(this._hass, this._eid("sensor", "autofocus_filter", "focuser_autofocus_filter")),
       duration: quantityIn(this._hass,
         this._eid("sensor", "autofocus_duration", "focuser_autofocus_duration"), "s"),
       temperature: at,
       nowTemperature: temperature,
       degrees: unit ?? "",
       // The number domain, not the diagnostic sensor of the same reading.
-      nowPosition: this._number(this._eid("number", "focuser_position")),
+      nowPosition: numberOf(this._hass, this._eid("number", "focuser_position")),
       drift: Number.isFinite(at) && Number.isFinite(temperature)
         ? temperature - at : null,
       driftC: now && then ? inUnit(now, "°C") - inUnit(then, "°C") : null,
@@ -444,7 +421,7 @@ class NinaAutofocusCard extends HTMLElement {
   _subtitle(run) {
     const { lost, stale } = this._link;
     if (lost && !stale) return "N.I.N.A. unreachable";
-    const when = run.timestamp ? ago(run.timestamp) : null;
+    const when = run.timestamp ? ago(Date.parse(run.timestamp)) : null;
     return [
       stale && `N.I.N.A. ${lost ? "unreachable" : "not answering"}`,
       when && `<span id="ago">${when}</span>`,
@@ -479,7 +456,7 @@ class NinaAutofocusCard extends HTMLElement {
     // A hung run wrote no report, so everything below the banner describes
     // whichever run last finished, not the failure.
     const hung = run.reason === "hung";
-    const when = ago(run.timestamp);
+    const when = ago(Date.parse(run.timestamp));
     const outside = run.reason === "out_of_range";
     const swept = run.curve.map((point) => point.position);
     const sweep = swept.length
