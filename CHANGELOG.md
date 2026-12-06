@@ -41,6 +41,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   options for YAML. The observatory, weather and autofocus cards are shown
   beside one of their warnings, and the collapsed cards with what they keep
   on screen (#378).
+- **The cards' version is defined once**, in `nina-card-config.js`, and a
+  unit test holds it to `manifest.json`'s, so a release bumps it in one place
+  and CI fails if it is forgotten (#353). Every card registers itself through
+  `registerCard()`, which logs the card's version to the browser console.
 - **The image panel card keeps one field for whether a frame is on screen** (#356).
   `_shown` holds the frame on screen, and the refresh check and the click
   handler test it against `null`; there is no separate `_hasImage` flag to

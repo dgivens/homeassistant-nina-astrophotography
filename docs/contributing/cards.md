@@ -1,7 +1,8 @@
 # Lovelace cards: neither suite renders one
 
 `www/` holds 8 Lovelace cards, plus six modules they import, which are not
-cards: `nina-entity-resolver.js`, `nina-card-config.js` (the prefix,
+cards: `nina-entity-resolver.js`, `nina-card-config.js` (the release's
+`VERSION`, `registerCard()`, which every card ends with, the prefix,
 `numberOption()` for a numeric option, and the visual editor's
 `getConfigForm()` schema), `nina-collapse.js` (the headings a
 viewer folds, remembered per browser), `nina-units.js` (`missing()` and

@@ -1,10 +1,33 @@
 /**
- * Configuration shared by every card: the fallback prefix, numeric options,
- * and the visual editor's form, which Home Assistant renders from
- * `getConfigForm()`.
+ * Configuration shared by every card: the release, the registration, the
+ * fallback prefix, numeric options, and the visual editor's form, which Home
+ * Assistant renders from `getConfigForm()`.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  */
+
+// The release, which `manifest.json` must match: a test holds them together.
+export const VERSION = "2.11.0";
+
+const DOCUMENTATION = "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards";
+
+/**
+ * Define the card's element, list it in the card picker, and log its version.
+ *
+ * Guarded: a second definition of the same tag, from a stale 1.4.5 `/local/`
+ * resource or a second copy of the module under another URL, would otherwise
+ * throw and abort the rest of the card's module.
+ */
+export function registerCard(tag, element, { name, description, preview }) {
+  if (!customElements.get(tag)) customElements.define(tag, element);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: tag, name, description, preview, documentationURL: DOCUMENTATION });
+  console.info(
+    `%c ${tag.toUpperCase()} %c v${VERSION} `,
+    "background:#5bcfcf;color:#1c1c2e;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px",
+    "background:#1c1c2e;color:#5bcfcf;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0",
+  );
+}
 
 // Builds an entity id the registry cannot resolve: the slugified instance
 // name, so `prefix:` is set for a renamed instance or a second rig.

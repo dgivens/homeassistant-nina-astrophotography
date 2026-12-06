@@ -21,12 +21,10 @@
  *       url: https://…        # a link shown over the picture
  */
 
-import { numberOption, standaloneForm } from "./nina-card-config.js";
+import { numberOption, registerCard, standaloneForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { safe } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 const DEFAULT_TITLE = "Site Cameras";
 const DEFAULT_REFRESH_SECONDS = 10;
@@ -577,22 +575,8 @@ class NinaSiteCameraCard extends HTMLElement {
   }
 }
 
-// Guarded, as every card is: a second copy of the module must not throw.
-if (!customElements.get("nina-site-camera-card")) {
-  customElements.define("nina-site-camera-card", NinaSiteCameraCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-site-camera-card",
+registerCard("nina-site-camera-card", NinaSiteCameraCard, {
   name: "N.I.N.A. Site Camera",
   description: "A pier, all-sky or observatory camera, from any camera or image entity.",
   preview: false,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-SITE-CAMERA-CARD %c v${VERSION} `,
-  "background:#12121e;color:#7b8de8;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;border:1px solid #7b8de8",
-  "background:#7b8de8;color:#12121e;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

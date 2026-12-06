@@ -13,13 +13,11 @@
  *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 // How far the focuser temperature may drift from the run's before the card
 // flags it, when neither `temperature_delta` nor the sequence's "AF After
@@ -942,23 +940,8 @@ class NinaAutofocusCard extends HTMLElement {
   static getStubConfig() { return {}; }
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-autofocus-card")) {
-  customElements.define("nina-autofocus-card", NinaAutofocusCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-autofocus-card",
+registerCard("nina-autofocus-card", NinaAutofocusCard, {
   name: "N.I.N.A. Autofocus Card",
   description: "The last autofocus V-curve with its fits, minima and resulting focus position.",
   preview: true,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-AUTOFOCUS-CARD %c v${VERSION} `,
-  "background:#5bcfcf;color:#1c1c2e;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px",
-  "background:#1c1c2e;color:#5bcfcf;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

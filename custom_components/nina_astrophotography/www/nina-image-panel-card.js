@@ -58,13 +58,11 @@
  *   lights_only: false      # start on lights alone (default false)
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { aduFullScale, clock, hfrGrade, quantityIn, safe, shown } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme, palette } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 const DEFAULT_QUALITY = 85;
 const DEFAULT_STRIP_COUNT = 6;
@@ -1300,23 +1298,8 @@ class NinaImagePanelCard extends HTMLElement {
   }
 }
 
-// Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
-// otherwise throw and abort the rest of this module.
-if (!customElements.get("nina-image-panel-card")) {
-  customElements.define("nina-image-panel-card", NinaImagePanelCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-image-panel-card",
+registerCard("nina-image-panel-card", NinaImagePanelCard, {
   name: "N.I.N.A. Image Panel",
   description: "Live last-frame viewer with stats overlay, ADU range, and frame strip.",
   preview: false,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-IMAGE-PANEL-CARD %c v${VERSION} `,
-  "background:#12121e;color:#7b8de8;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;border:1px solid #7b8de8",
-  "background:#7b8de8;color:#12121e;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

@@ -32,13 +32,11 @@
  *   quality: 85             # JPEG quality 1-100 (default 85)
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { safe } from "./nina-units.js";
 import { ON_IMAGE, THEME, applyTheme } from "./nina-theme.js";
-
-const VERSION = "2.11.0";
 
 const DEFAULT_QUALITY = 85;
 
@@ -950,22 +948,8 @@ class NinaLivestackCard extends HTMLElement {
   }
 }
 
-// Guarded, as every card is: a second copy of the module must not throw.
-if (!customElements.get("nina-livestack-card")) {
-  customElements.define("nina-livestack-card", NinaLivestackCard);
-}
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "nina-livestack-card",
+registerCard("nina-livestack-card", NinaLivestackCard, {
   name: "N.I.N.A. Live Stack",
   description: "The Livestack plugin's stacks, by target and filter, with a zoomable view.",
   preview: false,
-  documentationURL: "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards",
 });
-
-console.info(
-  `%c NINA-LIVESTACK-CARD %c v${VERSION} `,
-  "background:#12121e;color:#7b8de8;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;border:1px solid #7b8de8",
-  "background:#7b8de8;color:#12121e;font-weight:700;padding:2px 6px;border-radius:0 4px 4px 0"
-);

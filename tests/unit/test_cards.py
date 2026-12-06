@@ -264,10 +264,12 @@ def test_no_card_contains_what_the_api_or_the_host_rejects(
     assert needle not in card.read_text(encoding="utf-8")
 
 
+# A card's own module registers it, under its file's name.
+REGISTERED = re.compile(r'^registerCard\("([a-z-]+)", ', re.MULTILINE)
 ELEMENTS = [
     card
     for card in CARDS
-    if "customElements.define(" in card.read_text(encoding="utf-8")
+    if REGISTERED.findall(card.read_text(encoding="utf-8")) == [card.stem]
 ]
 assert len(ELEMENTS) == 8, [card.name for card in ELEMENTS]
 
@@ -352,3 +354,10 @@ def test_no_card_spells_an_accent_as_a_colour_literal(card: Path) -> None:
     if card.name in SKY_PAINTED:
         code = CANVAS_METHOD.sub("", code)
     assert not _palette_literal().findall(code)
+
+
+def test_the_cards_report_the_integrations_version() -> None:
+    manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
+    config = (WWW_DIR / "nina-card-config.js").read_text(encoding="utf-8")
+
+    assert f'export const VERSION = "{manifest["version"]}";' in config
