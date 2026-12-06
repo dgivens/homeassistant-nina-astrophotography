@@ -35,7 +35,8 @@
         align-items: flex-start;
         font-family: Roboto, system-ui, sans-serif;
       }
-      .slot { width: var(--slot-width, 320px); }
+      /* Held at its width however many scenarios the row lays out. */
+      .slot { width: var(--slot-width, 320px); flex-shrink: 0; }
       .cap { color: #8a8aa0; font: 12px ui-monospace, monospace; margin-bottom: 6px; }
       .err { color: #ff6b6b; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
       /* Home Assistant's default light theme, the variables a card reads. */

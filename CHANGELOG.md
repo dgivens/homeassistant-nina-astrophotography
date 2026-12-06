@@ -54,7 +54,8 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   and hovering shows it whole: a box label that names a filter starts with its
   coloured dot, and the header and the Exposure box keep to one line.
 - **The card harness renders each card 320 px wide** (#343), the narrowest
-  column a Sections view lays out, and `&width=500` renders at the widest.
+  column a Sections view lays out, and `&width=500` renders at the widest,
+  however many scenarios the page lays out side by side (#405).
 - **The README is shorter.** Each card has its own section with its type,
   a one-line description and a screenshot, and the blueprints are grouped by
   what they watch. The actions and their fields, the events, the data updates

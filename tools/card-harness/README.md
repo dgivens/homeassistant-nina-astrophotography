@@ -108,7 +108,8 @@ and dimmed thumbnails, and the live stack's and site camera's "Could not
 load". It goes by the page asking, so two tabs can show both.
 
 Each card is laid out 320 px wide, the narrowest column a Sections view
-uses, and `&width=500` lays it out at the widest.
+uses, and `&width=500` lays it out at the widest, however many scenarios the
+page holds: the row scrolls sideways rather than narrowing them.
 
 `&theme=light` sets Home Assistant's default light theme on the page. Without
 it no theme is set, and a card draws in the dark colours it falls back to —
