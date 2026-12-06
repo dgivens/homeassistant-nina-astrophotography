@@ -51,7 +51,9 @@ suite; say which of the two things below you actually ran.
   is the only check that covers layout, fonts and the canvas for real. Playwright
   can only write under the repo, and a bare filename lands in the **repo root**,
   untracked — pass `.playwright-mcp/<name>.png`, which is git-ignored, or delete
-  it before committing. Add `&theme=light` for Home Assistant's default light
+  it before committing. A card renders 320 px wide, the narrowest Sections
+  column, which is the width a card is designed to; `&width=500` shows the
+  widest. Add `&theme=light` for Home Assistant's default light
   theme; without it the page sets none, and a card draws in its dark fallback.
   A colour change needs both. The page title carries an error count, and the console
   usually holds one 404 for `favicon.ico`, which is nothing.

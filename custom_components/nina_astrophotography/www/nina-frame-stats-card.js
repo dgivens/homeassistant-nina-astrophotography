@@ -1,8 +1,8 @@
 /**
  * N.I.N.A. Frame Statistics Card
- * Displays per-frame HFR trend, star count, ADU sparklines and per-filter
- * frame counts for the session's recent lights, published by the integration
- * so they survive a page reload.
+ * Displays per-frame HFR trend, star count, ADU sparklines and a per-filter
+ * table for the session's recent lights, published by the integration so they
+ * survive a page reload.
  *
  * Ships with the integration and registers itself as a dashboard resource —
  * nothing to copy or add under Resources. One rig needs no configuration at
@@ -22,10 +22,10 @@ import {
 import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 // A filter keeps its colour from night to night, whichever others the session
-// used: the chips are the charts' legend, and an imager reads R as red. The
-// common passbands take their own hue; Ha is rose rather than red so that an
-// HaRGB night keeps it apart from R, and SII sits far enough from B that a
-// deuteranope can still tell them apart.
+// used: the filter table's dots are the charts' legend, and an imager reads R
+// as red. The common passbands take their own hue; Ha is rose rather than red
+// so that an HaRGB night keeps it apart from R, and SII sits far enough from B
+// that a deuteranope can still tell them apart.
 const PASSBANDS = {
   L: "#e4e7ed", R: "#f0524a", G: "#5fcf6a", B: "#4f8ff7",
   Ha: "#ff6fa8", OIII: "#35cfd4", SII: "#c65cd6",
@@ -119,7 +119,7 @@ function spares(drawn) {
   return [...OTHER_COLOURS].sort((a, b) => twins(a) - twins(b));
 }
 
-// A light with no filter name among named ones, which no chip uses.
+// A light with no filter name among named ones, which no table row uses.
 const NO_FILTER = "#8a909c";
 
 // What each colour draws as on a light card, where the dark palette's pale
@@ -151,7 +151,7 @@ function nameHash(text) {
 // match no passband. Its slot list is the stable set. A slot named for a
 // passband takes that passband's hue, then a stand-in such as "Clear" takes
 // L's if no slot is named L; every other slot, a second slot for a passband
-// included, takes the next spare in slot order, so no two chips look alike
+// included, takes the next spare in slot order, so no two filters look alike
 // while spares remain. A colour follows the slot, not the glass in it, and
 // once Home Assistant has seen the wheel it changes only when the wheel is
 // reconfigured.
@@ -218,7 +218,11 @@ const STYLE = `
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title { font-size: 1.05rem; font-weight: 600; flex: 1; }
-  .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
+  .header .heading { flex: 1; min-width: 0; }
+  .header .subtitle {
+    font-size: 0.72rem; color: var(--muted); margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
   /* Readings N.I.N.A. has not confirmed since it stopped answering */
   .body.stale { opacity: 0.5; }
@@ -239,29 +243,53 @@ const STYLE = `
   .stat-box.trend-improving { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
   .stat-box.trend-degrading { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
   .stat-box.trend-stable    { border-color: color-mix(in srgb, var(--accent2) 30%, transparent); }
-  .stat-box.scoped { min-width: 0; }
   .stat-box.scoped .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stat-box .sub .when { white-space: nowrap; }
+  /* A filter's name, whatever its length, is cut short rather than wrapped:
+     in a label before the words after it, and in a line under a reading. */
+  .stat-row > .stat-box { min-width: 0; }
+  .stat-box .label.named { display: flex; align-items: center; gap: 0.35em; white-space: nowrap; }
+  .stat-box .label.named .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .stat-box .sub.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* ── Chart section ── */
   .chart-section { display: flex; flex-direction: column; gap: 4px; }
   .chart-label { font-size: 0.62rem; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
   canvas { width: 100%; border-radius: 6px; display: block; }
 
-  /* ── Filter bar ── */
-  .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-  .filter-chip {
-    font: inherit; color: var(--text); margin: 0; cursor: pointer;
-    display: flex; align-items: center; gap: 5px;
-    border-radius: 20px; padding: 4px 10px;
-    font-size: 0.7rem; font-weight: 600;
-    border: 1px solid transparent;
+  /* ── Filter table ── */
+  /* One line per filter at the narrowest Sections column: the name takes what
+     the figures leave, and a long one is cut short rather than wrapped. */
+  .filter-table {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
+    column-gap: 12px; font-size: 0.72rem;
   }
-  .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* Pinned: a ring as well as a stronger colour, and every other chip dimmed. */
-  .filter-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--chip); }
-  .filter-bar.pinned .filter-chip[aria-pressed="false"] { opacity: 0.45; }
-  .filter-bar.pinned .filter-chip[aria-pressed="false"]:hover { opacity: 0.8; }
+  .filter-head, .filter-row {
+    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
+    align-items: center; padding: 0 8px;
+  }
+  .filter-head {
+    padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border);
+    font-size: 0.58rem; font-weight: 600; letter-spacing: .6px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .filter-row {
+    font: inherit; color: var(--text); text-align: left; cursor: pointer;
+    margin: 0; padding-top: 5px; padding-bottom: 5px;
+    background: none; border: 0; border-radius: 6px;
+  }
+  .filter-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .filter-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Pinned: a ring and a wash in its colour, and every other row dimmed. */
+  .filter-row[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--filter) 16%, transparent);
+    box-shadow: inset 0 0 0 1px var(--filter);
+  }
+  .filter-table.pinned .filter-row[aria-pressed="false"] { opacity: 0.5; }
+  .filter-table.pinned .filter-row[aria-pressed="false"]:hover { opacity: 0.8; }
+  .filter-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+  .filter-name .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .filter-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   /* A filter's name keeps its own case in an uppercase label. */
   .stat-box .label .name { text-transform: none; }
@@ -305,6 +333,26 @@ function seconds(exposure) {
   return exposure > 0 ? significant({ value: exposure, precision: null }, 3) : "—";
 }
 
+// An HFR in pixels to two places, or a dash for none: a light with no stars
+// found reports none, and no reading is ever 0 px.
+function px(hfr) {
+  const value = Number.parseFloat(hfr);
+  return value > 0 ? value.toFixed(2) : "—";
+}
+
+// A breakdown row's hours to one place, or a dash for none.
+function rowHours(row) {
+  const hours = row?.integration_hours;
+  return typeof hours === "number" ? hours.toFixed(1) : "—";
+}
+
+// A stat box's label naming a filter, after its dot from the table's legend:
+// the name is cut short, never the words after it, and hovering shows it whole.
+function namedLabel(name, rest, colour) {
+  return `<div class="label named"><span class="filter-dot" style="background:${colour}"></span>`
+    + `<span class="name" title="${name}">${name}</span><span>${rest}</span></div>`;
+}
+
 class NinaFrameStatsCard extends HTMLElement {
   constructor() {
     super();
@@ -318,7 +366,7 @@ class NinaFrameStatsCard extends HTMLElement {
     this._filters = [];
     this._boundaries = [];
     this._lights = [];
-    // The filter whose chip was pressed, or null for the newest light. Held in
+    // The filter whose row was pressed, or null for the newest light. Held in
     // memory alone, so a reload shows the night as it stands.
     this._selected = null;
     this._anchor = -1;
@@ -450,7 +498,7 @@ class NinaFrameStatsCard extends HTMLElement {
     this._runName = [anchor.filter, anchor.target, gain].filter(Boolean).join(" · ");
   }
 
-  // A chip pressed: its filter pinned, or let go if it already was.
+  // A filter's row pressed: its filter pinned, or let go if it already was.
   _pick(name) {
     this._selected = this._selected === name ? null : name;
     this._findRun();
@@ -485,6 +533,9 @@ class NinaFrameStatsCard extends HTMLElement {
     const integration  = hours === null ? "—" : hours.toFixed(1);
     const lastFilter   = safe(shown(stateOf(this._hass, this._eid("sensor", "last_image_filter"))));
     const byFilter = this._byFilter();
+    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
+    const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
+    const theme = palette(this);
     const { lost, stale } = this._link;
     // Nothing to show at all: the link was lost before this card saw it up.
     const unreachable = lost && !stale;
@@ -500,38 +551,30 @@ class NinaFrameStatsCard extends HTMLElement {
     const anchor = pinned === null ? null : this._lights[this._anchor] ?? null;
     const noLight = pinned !== null && anchor === null;
     const absent = `No recent ${pinnedName} light`;
+    // The first row's boxes are a third of the card wide, and the HFR box's
+    // label already names the filter.
+    const absentHere = "No recent light";
     let hfrLabel, lastHfr, lastStars, lastExposure, starsSub, exposureSub;
-    let sessionLabel, sessionAvgHfr, sessionBestHfr, sessionSub;
     if (pinned === null) {
-      hfrLabel = "Last HFR";
+      hfrLabel = `<div class="label">Last HFR</div>`;
       lastHfr = stateOf(this._hass, this._eid("sensor", "last_image_hfr"), "—");
       lastStars = shown(stateOf(this._hass, this._eid("sensor", "last_image_star_count")));
       const exposure = quantityIn(this._hass, this._eid("sensor", "last_image_exposure"), "s");
       lastExposure = seconds(exposure);
       starsSub = "Last frame";
       exposureSub = lastFilter;
-      sessionLabel = "Session avg / best";
-      sessionAvgHfr = stateOf(this._hass, this._eid("sensor", "session_avg_hfr"), "—");
-      sessionBestHfr = stateOf(this._hass, this._eid("sensor", "session_best_hfr"), "—");
-      sessionSub = `${lightCount} lights`;
     } else {
-      hfrLabel = `<span class="name">${pinnedName}</span> HFR`;
+      hfrLabel = namedLabel(pinnedName, "HFR", shade(colours.get(pinned), theme));
       lastHfr = anchor?.hfr ?? "—";
       lastStars = shown(anchor?.stars);
       lastExposure = seconds(anchor?.exposure);
-      starsSub = noLight ? absent : `Last ${pinnedName} frame`;
+      starsSub = noLight ? absentHere : "Last frame";
       // A light older than the newest says when it was taken, so its readings
       // do not pass for the sky as it is now.
       const taken = this._anchor === this._lights.length - 1 ? null : this._taken(anchor?.date);
-      exposureSub = noLight ? absent : [
+      exposureSub = noLight ? absentHere : [
         anchor.target && safe(anchor.target), taken && `<span class="when">${taken}</span>`,
       ].filter(Boolean).join(" · ");
-      const row = byFilter[pinned] ?? {};
-      sessionLabel = `<span class="name">${pinnedName}</span> avg / best`;
-      sessionAvgHfr = row.hfr_mean ?? "—";
-      sessionBestHfr = row.hfr_best ?? "—";
-      const rowHours = row.integration_hours ?? null;
-      sessionSub = `${shown(row.count)} light${row.count === 1 ? "" : "s"} · ${rowHours === null ? "—" : rowHours.toFixed(1)} h`;
     }
 
     // The run's last five lights against the five before them. Filters
@@ -558,33 +601,72 @@ class NinaFrameStatsCard extends HTMLElement {
 
     const hasData = this._hfr.some(v => v !== null);
 
-    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
-    const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
-    const theme = palette(this);
     // In wheel order, as an imager reads a wheel; names it does not list last.
     const slotOf = (name) => (slots.includes(name) ? slots.indexOf(name) : slots.length);
     const filterEntries = Object.entries(byFilter).sort(([a], [b]) => slotOf(a) - slotOf(b));
-    const chipless = filterEntries.length === 0;
+    const noBreakdown = filterEntries.length === 0;
     // N.I.N.A. names a filter only while a wheel is connected, so a night with
-    // no chips and no named light is usually a one-shot-colour camera: its
-    // lights have nothing to be told apart from, and null leaves each to the
-    // chart's own colour. The series has a say as well as the chips, so a
-    // breakdown that goes missing cannot recolour a wheel's dropout.
-    const ownColours = chipless && this._filters.every((name) => name === null);
+    // no breakdown rows and no named light is usually a one-shot-colour
+    // camera: its lights have nothing to be told apart from, and null leaves
+    // each to the chart's own colour. The series has a say as well as the
+    // breakdown, so a breakdown that goes missing cannot recolour a wheel's
+    // dropout.
+    const ownColours = noBreakdown && this._filters.every((name) => name === null);
+
+    // The avg / best box reads one filter's row of the breakdown: the pinned
+    // filter's, else the newest light's. Filters differ by tenths of a pixel
+    // and binning moves HFR by whole factors, so a figure over every filter
+    // would say more about the night's mix of filters than about its focus.
+    // A night with no filter names has one optical path, whose figures are
+    // the session's own.
+    const boxFilter = pinned ?? this._lights.at(-1)?.filter ?? null;
+    let sessionLabel, sessionAvgHfr, sessionBestHfr, sessionSub;
+    if (boxFilter !== null) {
+      const name = safe(boxFilter);
+      const row = Object.hasOwn(byFilter, boxFilter) ? byFilter[boxFilter] : undefined;
+      sessionLabel = namedLabel(name, "avg / best", shade(colours.get(boxFilter), theme));
+      sessionAvgHfr = row?.hfr_mean;
+      sessionBestHfr = row?.hfr_best;
+      sessionSub = row
+        ? `${shown(row.count)} light${row.count === 1 ? "" : "s"} · ${rowHours(row)} h`
+        : `No ${name} totals`;
+    } else if (ownColours) {
+      sessionLabel = `<div class="label">Session avg / best</div>`;
+      sessionAvgHfr = stateOf(this._hass, this._eid("sensor", "session_avg_hfr"));
+      sessionBestHfr = stateOf(this._hass, this._eid("sensor", "session_best_hfr"));
+      sessionSub = `${lightCount} lights`;
+    } else {
+      sessionLabel = `<div class="label">Avg / best</div>`;
+      sessionAvgHfr = null;
+      sessionBestHfr = null;
+      sessionSub = "Unnamed filter";
+    }
     const lightColours = this._filters.map((name) =>
       (ownColours ? null : name === null ? NO_FILTER : colours.get(name)));
-    // Each chip is reached by its place in the bar, so no filter name goes
-    // into an id; `data-focus` gives a focused chip its focus back after a
-    // render, whichever place its filter then takes.
-    const filterChipsHtml = filterEntries.map(([name, row], i) => {
+    // Each row is reached by its place in the table, so no filter name goes
+    // into an id; `data-focus` gives a focused row its focus back after a
+    // render, whichever place its filter then takes. A button's content is
+    // flattened for a screen reader, so its label says which figure is which.
+    const filterRowsHtml = filterEntries.map(([name, row], i) => {
       const colour = shade(colours.get(name), theme);
       const on = name === pinned;
-      const title = on ? "Show the newest light again" : `Show the ${safe(name)} statistics`;
-      return `<button type="button" class="filter-chip" id="filter-chip-${i}" aria-pressed="${on}"
-          data-focus="filter:${safe(name)}" title="${title}"
-          style="background:${colour}${on ? "44" : "22"};border-color:${colour}${on ? "" : "55"};--chip:${colour}">
-        <span class="filter-dot" style="background:${colour}"></span>
-        <span>${safe(name)}: ${row?.count ?? 0}</span>
+      const label = safe(name);
+      const count = shown(row?.count);
+      const hours = rowHours(row);
+      const [avg, best] = [px(row?.hfr_mean), px(row?.hfr_best)];
+      const title = on ? "Show the newest light again" : `Show the ${label} statistics`;
+      const spoken = [
+        `${label}: ${count} light${row?.count === 1 ? "" : "s"}`,
+        hours !== "—" && `${hours} hours`,
+        `HFR ${avg} average, ${best} best`,
+      ].filter(Boolean).join(", ");
+      return `<button type="button" class="filter-row" id="filter-row-${i}" aria-pressed="${on}"
+          data-focus="filter:${label}" title="${title}" aria-label="${spoken}"
+          style="--filter:${colour}">
+        <span class="filter-name"><span class="filter-dot" style="background:${colour}"></span><span class="name">${label}</span></span>
+        <span class="num">${count}</span>
+        <span class="num">${hours}</span>
+        <span class="num">${avg} / ${best}</span>
       </button>`;
     }).join("");
 
@@ -600,9 +682,9 @@ class NinaFrameStatsCard extends HTMLElement {
       <ha-card>
         <div class="header"${fold.attrs("card")}>
           <span style="font-size:1.3rem">📊</span>
-          <div>
+          <div class="heading">
             <div class="title">Frame Statistics</div>
-            <div class="subtitle">${subtitle}</div>
+            <div class="subtitle" title="${subtitle}">${subtitle}</div>
           </div>
           ${CHEVRON}
         </div>
@@ -623,9 +705,9 @@ class NinaFrameStatsCard extends HTMLElement {
           ` : `
             <div class="stat-row">
               <div class="stat-box trend-${trend}">
-                <div class="label">${hfrLabel}</div>
+                ${hfrLabel}
                 <div class="value">${parseFloat(lastHfr) ? parseFloat(lastHfr).toFixed(2) : "—"} <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">px</span></div>
-                <div class="sub">${noLight ? absent : `Rolling avg: ${parseFloat(rollingHfr) ? parseFloat(rollingHfr).toFixed(2) : "—"} px`}</div>
+                <div class="sub">${noLight ? absentHere : `Rolling avg: ${parseFloat(rollingHfr) ? parseFloat(rollingHfr).toFixed(2) : "—"} px`}</div>
               </div>
               <div class="stat-box">
                 <div class="label">Stars</div>
@@ -635,7 +717,9 @@ class NinaFrameStatsCard extends HTMLElement {
               <div class="stat-box">
                 <div class="label">Exposure</div>
                 <div class="value">${lastExposure} <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">s</span></div>
-                <div class="sub">${exposureSub}</div>
+                ${pinned === null
+                  ? `<div class="sub clip" title="${lastFilter}">${exposureSub}</div>`
+                  : `<div class="sub">${exposureSub}</div>`}
               </div>
             </div>
 
@@ -646,9 +730,9 @@ class NinaFrameStatsCard extends HTMLElement {
                 <div class="sub">${noLight ? absent : "Last 5 vs prev 5"}</div>
                 ${this._runName ? `<div class="sub">${safe(this._runName)}</div>` : ""}
               </div>
-              <div class="stat-box">
-                <div class="label">${sessionLabel}</div>
-                <div class="value" style="font-size:0.85rem">${parseFloat(sessionAvgHfr) ? parseFloat(sessionAvgHfr).toFixed(2) : "—"} / ${parseFloat(sessionBestHfr) ? parseFloat(sessionBestHfr).toFixed(2) : "—"} <span style="font-size:0.65rem;color:var(--muted)">px</span></div>
+              <div class="stat-box scoped">
+                ${sessionLabel}
+                <div class="value" style="font-size:0.85rem">${px(sessionAvgHfr)} / ${px(sessionBestHfr)} <span style="font-size:0.65rem;color:var(--muted)">px</span></div>
                 <div class="sub">${sessionSub}</div>
               </div>
             </div>
@@ -659,9 +743,14 @@ class NinaFrameStatsCard extends HTMLElement {
 
             ${chart("adu", "Median ADU (sky background)", `<canvas id="adu-chart" height="48"></canvas>`)}
 
-            ${!chipless
-              ? chart("filters", "Frames per filter",
-                `<div class="filter-bar${pinned === null ? "" : " pinned"}">${filterChipsHtml}</div>`)
+            ${!noBreakdown
+              ? chart("filters", "Filters", `
+                <div class="filter-table${pinned === null ? "" : " pinned"}">
+                  <div class="filter-head" aria-hidden="true">
+                    <span></span><span class="num">Lights</span><span class="num">Hours</span><span class="num">Avg / best</span>
+                  </div>
+                  ${filterRowsHtml}
+                </div>`)
               : ""}
           `}
         </div>` : ""}
@@ -682,11 +771,11 @@ class NinaFrameStatsCard extends HTMLElement {
     this._drawn = drawn;
     this._plot = plot;
     fold.keepFocus(() => patch(this.shadowRoot, html));
-    // `onclick`, not a listener: a chip the patch keeps would otherwise fire
+    // `onclick`, not a listener: a row the patch keeps would otherwise fire
     // once for every render.
     filterEntries.forEach(([name], i) => {
-      const chip = this.shadowRoot.getElementById(`filter-chip-${i}`);
-      if (chip) chip.onclick = () => this._pick(name);
+      const row = this.shadowRoot.getElementById(`filter-row-${i}`);
+      if (row) row.onclick = () => this._pick(name);
     });
 
     if (plot) requestAnimationFrame(() => this._draw());
@@ -835,7 +924,7 @@ class NinaFrameStatsCard extends HTMLElement {
 
     // Over what the chart is scaled to, from the run's first light: a whole
     // night's mean can sit between two binnings, far from both, and the box
-    // above holds the session's average, or the pinned filter's.
+    // above holds the whole session's average for the filter.
     if (showAvgLine) {
       const avg = this._mean(scaled);
       const yAvg = yOf(avg);

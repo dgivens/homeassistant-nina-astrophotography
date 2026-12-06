@@ -1296,11 +1296,14 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   without a median is left out of the chart, never drawn at its mean or at
   zero.
 
-  With a filter's chip pressed, the card's Last HFR, Stars and Exposure boxes
-  read that filter's newest light among these, its trend and chart scale
-  follow that light's run, and its session box reads the filter's `by_filter`
-  row. Where that light is not the newest, the Exposure box gives its target
-  and the time it was taken, in Home Assistant's time zone.
+  The card's avg / best box reads one `by_filter` row: the newest light's
+  filter's, or the pressed filter's. With a filter's row in the card's filter
+  table pressed, the Last HFR, Stars and Exposure boxes read that filter's
+  newest light among these, and its trend and chart scale follow that light's
+  run. Where that light is not the newest, the Exposure box gives its target
+  and the time it was taken, in Home Assistant's time zone. A night whose
+  lights carry no filter name, as a one-shot-colour camera's do, has no
+  `by_filter` rows, and the box reads the session's average and best HFR.
 
   Both cards read the camera's full scale from their frames' max: a camera
   that does not scale its data to 16 bits saturates at or below 4095 or 16383.

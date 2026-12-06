@@ -91,6 +91,9 @@ python3 -m http.server 8901 --directory .     # from the repo root
 open "http://127.0.0.1:8901/tools/card-harness/render.html?card=nina-sky-map-card"
 ```
 
+Each card is laid out 320 px wide, the narrowest column a Sections view
+uses, and `&width=500` lays it out at the widest.
+
 `&theme=light` sets Home Assistant's default light theme on the page. Without
 it no theme is set, and a card draws in the dark colours it falls back to —
 which is also all `ops.mjs` sees, since node resolves no stylesheet.
