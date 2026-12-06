@@ -282,7 +282,7 @@ const TREND_EPSILON = 0.03;
 // blow its frame-to-frame scatter up to full height. Star detection jitters by
 // 5–10% between frames, and HFR by 3–8% with seeing and guiding. HFR is in
 // pixels, so its floor is relative to the rig's pixel scale, which binning
-// also moves. A frame's mean ADU sits on the camera's offset
+// also moves. A frame's median ADU sits on the camera's offset
 // pedestal, so a span relative to it would mislead: its floor is 10 ADU at 16
 // bits, scaled to the camera's full scale.
 const HFR_MIN_SPAN = 0.1;
@@ -399,7 +399,10 @@ class NinaFrameStatsCard extends HTMLElement {
     this._lights = lights;
     this._hfr = lights.map((light) => light.hfr ?? null);
     this._stars = lights.map((light) => light.stars ?? null);
-    this._adu = lights.map((light) => light.mean ?? null);
+    // The median is the sky background: stars, hot pixels and bright cores
+    // pull the mean up, and the mean moves with star count. A light with no
+    // median is a gap, never its mean, which sits above the line.
+    this._adu = lights.map((light) => light.median ?? null);
     // An underestimated full scale draws the scatter taller.
     const fullScale = aduFullScale(lights.map((light) => light.max));
     this._aduFloor = ADU_MIN_SPAN * (fullScale + 1) / 2 ** 16;
@@ -654,7 +657,7 @@ class NinaFrameStatsCard extends HTMLElement {
 
             ${chart("stars", "Star count per frame", `<canvas id="stars-chart" height="48"></canvas>`)}
 
-            ${chart("adu", "Mean ADU per frame", `<canvas id="adu-chart" height="48"></canvas>`)}
+            ${chart("adu", "Median ADU (sky background)", `<canvas id="adu-chart" height="48"></canvas>`)}
 
             ${!chipless
               ? chart("filters", "Frames per filter",
@@ -700,9 +703,9 @@ class NinaFrameStatsCard extends HTMLElement {
     this._drawSparkline(plot, "stars-chart", plot.stars, theme.accent2, false,
       () => 0,
       (mean) => STARS_MIN_SPAN * mean);
-    // A camera not scaled to 16 bits moves by fractions of a count.
+    // N.I.N.A.'s median is a whole number of counts.
     this._drawSparkline(plot, "adu-chart", plot.adu, theme.warn, false,
-      (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
+      () => 0,
       () => plot.aduFloor);
   }
 
