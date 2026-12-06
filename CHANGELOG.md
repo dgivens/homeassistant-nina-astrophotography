@@ -55,6 +55,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **An autofocus run's duration rounds its total seconds before splitting into
+  minutes and seconds**, so 119.6 seconds reads `2 m 00 s` instead of
+  `1 m 60 s` (#332).
 - **The README names the site camera card as the exception** where it
   generalises about the cards: it has no N.I.N.A. instance field, and it
   collapses only as a whole (#357).

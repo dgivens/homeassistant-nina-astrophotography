@@ -197,6 +197,15 @@ export function flipStatus({ waiting, slewsIn }) {
     : `Waiting to flip · slews in ${Math.ceil(slewsIn)} min`;
 }
 
+/** An elapsed autofocus duration: `42 s`, or `4 m 07 s`. */
+export function duration(seconds) {
+  if (!Number.isFinite(seconds)) return "—";
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  return `${minutes} m ${String(whole % 60).padStart(2, "0")} s`;
+}
+
 /** `4:07`, or `1:04:07` from an hour up. */
 export function clock(seconds) {
   const whole = Math.ceil(seconds);
