@@ -8,6 +8,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Added
 
+- **The card harness's `render.html` shows the image cards with a picture
+  loaded** (#405). `node tools/card-harness/serve.mjs` serves it, and answers
+  every picture a card asks Home Assistant for with a synthetic 3:2 star field,
+  so the image panel, live stack and site camera draw their overlays over an
+  image. `&images=fail` renders each card's failed state instead.
 - **The observatory card judges guide RMS against the imaging scale** (#340).
   The total RMS warns past half a pixel of the main camera and is in danger
   past a whole one, never under 0.5″ and 1″, where seeing dominates; RA and
@@ -49,7 +54,8 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   and hovering shows it whole: a box label that names a filter starts with its
   coloured dot, and the header and the Exposure box keep to one line.
 - **The card harness renders each card 320 px wide** (#343), the narrowest
-  column a Sections view lays out, and `&width=500` renders at the widest.
+  column a Sections view lays out, and `&width=500` renders at the widest,
+  however many scenarios the page lays out side by side (#405).
 - **The README is shorter.** Each card has its own section with its type,
   a one-line description and a screenshot, and the blueprints are grouped by
   what they watch. The actions and their fields, the events, the data updates

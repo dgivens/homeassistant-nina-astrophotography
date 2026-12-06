@@ -1,11 +1,12 @@
 /**
  * Rig states for `nina-livestack-card`, composed out of the committed dump.
  *
- * No image bytes are in the corpus, so every load fails and the card shows
- * that it could not load the stack. What the scenarios reach is everything
- * around the picture — the chips, the header, the start/stop button — and, in
- * `ops.mjs`, the paths the card signs: which stack, at what width, and which
- * update makes it fetch again.
+ * No image bytes are in the corpus, so in `ops.mjs` every load fails and the
+ * card shows that it could not load the stack; `render.html` shows each stack
+ * as `serve.mjs`'s sample star field, or the failure with `&images=fail`.
+ * What the scenarios reach is everything around the picture — the chips, the
+ * header, the start/stop button — and, in `ops.mjs`, the paths the card
+ * signs: which stack, at what width, and which update makes it fetch again.
  *
  * `dawn_flats` is dumped from inside its own night: six stacks over four
  * targets, NGC 281's S the newest, and the live stack stopped by dawn.

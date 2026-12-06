@@ -49,8 +49,11 @@ actually ran.
   alone, or the run dies with `ERR_MODULE_NOT_FOUND`; `ops.mjs` finds the dump
   relative to its own path, so run the shipped one.
 - **`render.html`** — the cards side by side in a real browser, over
-  `python3 -m http.server` from the repo root (`file://` refuses their ES
-  imports). Screenshot it with the Playwright MCP tools and **look at it**: this
+  `node tools/card-harness/serve.mjs` from the repo root (`file://` refuses
+  their ES imports). The server answers every picture a card asks for with a
+  synthetic star field, so the image panel, live stack and site camera render
+  loaded; `&images=fail` has it refuse them, for each card's failed state.
+  Screenshot it with the Playwright MCP tools and **look at it**: this
   is the only check that covers layout, fonts and the canvas for real. Playwright
   can only write under the repo, and a bare filename lands in the **repo root**,
   untracked — pass `.playwright-mcp/<name>.png`, which is git-ignored, or delete

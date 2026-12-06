@@ -7,9 +7,11 @@
  * their picture. A camera entity belongs to another integration, so the one
  * here is invented, in the shape core gives every camera.
  *
- * No picture's bytes are in the corpus, so every load fails and the card says
- * so; `pictured` points one at an image the repo does hold, for the browser.
- * What `ops.mjs` reaches is everything around the picture.
+ * No picture's bytes are in the corpus, so in `ops.mjs` every load fails and
+ * the card says so; `render.html` shows `serve.mjs`'s sample star field, or
+ * the failure with `&images=fail`. `pictured` is the exception there: its
+ * picture is a file in the repo, which loads either way. What `ops.mjs`
+ * reaches is everything around the picture.
  */
 
 import { rig } from "../hass.mjs";
@@ -55,7 +57,8 @@ export const scenarios = {
     config: { title: "Starfront", cameras: two },
   },
 
-  // A picture the server holds, so the browser draws the frame around one.
+  // A picture of another shape than the sample, a file the repo holds: the
+  // card fits itself to it.
   pictured: {
     hass: (dump) => withFrame(dump, null, "/docs/images/cards/sky-map.png").build(),
     config: { cameras: two },

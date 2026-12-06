@@ -2,7 +2,7 @@
 <!--
   Render one card's scenarios side by side, for a look or a screenshot.
 
-    python3 -m http.server 8901 --directory .        # from the repo root
+    node tools/card-harness/serve.mjs                # from the repo root
     open http://127.0.0.1:8901/tools/card-harness/render.html?card=nina-sky-map-card
 
   `&theme=light` sets Home Assistant's default light theme on the page; without
@@ -10,6 +10,9 @@
 
   Each card is 320 px wide, the narrowest column a Sections view lays out;
   `&width=500` renders at its widest.
+
+  `serve.mjs` answers every picture a card asks for with a sample star field;
+  `&images=fail` has it refuse them instead, for a card's failed state.
 
   Served rather than opened as a file: the card is an ES module and imports
   another one, which a `file://` origin refuses.
@@ -32,7 +35,8 @@
         align-items: flex-start;
         font-family: Roboto, system-ui, sans-serif;
       }
-      .slot { width: var(--slot-width, 320px); }
+      /* Held at its width however many scenarios the row lays out. */
+      .slot { width: var(--slot-width, 320px); flex-shrink: 0; }
       .cap { color: #8a8aa0; font: 12px ui-monospace, monospace; margin-bottom: 6px; }
       .err { color: #ff6b6b; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
       /* Home Assistant's default light theme, the variables a card reads. */
@@ -84,8 +88,8 @@
           element._collapse?.preset(...(scenario.folded ?? []));
           slot.appendChild(element);
           const hass = scenario.hass(dump);
-          // `auth/sign_path`, answered with the path unsigned: the image panel
-          // then asks this server for its frames, which it does not have.
+          // `auth/sign_path`, answered with the path unsigned, which
+          // `serve.mjs` answers with its sample.
           hass.callWS = async ({ path }) => ({ path });
           element.hass = hass;
           // As in `ops.mjs`, but on a real clock.
