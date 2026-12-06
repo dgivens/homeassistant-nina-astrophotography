@@ -31,7 +31,7 @@
  * A pin outlives a later update and a lost link, and goes with a breakdown
  * that no longer holds its filter.
  *
- * No captured light lacks a reading or repeats one across a run, so those two
+ * No captured light lacks a reading or repeats one across a run, so those
  * scenarios edit the lights. None is shorter than 180 s either, so the short
  * exposure scenarios give the newest light the 0.5 s of the night's R, G and L
  * flats. Not reached: a trend that reads Improving or Degrading, since the
@@ -330,17 +330,17 @@ export const scenarios = {
     },
   },
 
-  // Synthetic: the newest light with no median, as a frame whose median
-  // N.I.N.A. sent as "NaN" has. The ADU chart reads a dash for it, level with
-  // the light before, rather than plotting it at zero or at its mean.
+  // Synthetic: the newest light with no median, which the model allows. The
+  // ADU chart reads a dash for it, level with the light before, rather than
+  // plotting it at zero or at its mean.
   unmeasured_median: {
     hass: (dump) => withLights(dump, (lights) => lights.map(
       (light, i) => (i === lights.length - 1 ? { ...light, median: null } : light))).build(),
   },
 
-  // Synthetic: no light carrying a median at all, as a `recent_lights`
-  // published without one: the ADU chart is left empty, and the other two
-  // draw as in `session`.
+  // Synthetic: no light carrying a median at all, as the card sees while Home
+  // Assistant still runs the integration from before it, until the restart:
+  // the ADU chart is left empty, and the other two draw as in `session`.
   no_median: {
     hass: (dump) => withLights(dump, (lights) => lights.map(
       ({ median: _, ...light }) => light)).build(),

@@ -169,7 +169,8 @@ export function rig(dump, rigState) {
  * reading divided by `factor`, 16 for 12 bits or 4 for 14. Every captured
  * camera delivers 16-bit data, so this scales one rather than invent another;
  * a power of two divides exactly. Max is that camera's full scale, so 65535
- * floors to 4095 or 16383.
+ * floors to 4095 or 16383. N.I.N.A.'s median is a whole number of counts, so
+ * it is rounded.
  */
 export function unscaled(dump, rigState, factor) {
   const states = dump[rigState].states;
@@ -177,11 +178,12 @@ export function unscaled(dump, rigState, factor) {
     ...frame,
     ...Object.fromEntries(keys.map((key) => [key, frame[key] / factor])),
     max: Math.floor(frame.max / factor),
+    ...(frame.median == null ? {} : { median: Math.round(frame.median / factor) }),
   });
   const lights = states[LAST_HFR].attributes.recent_lights.map(
-    (light) => scaled(light, ["mean", "median"]));
+    (light) => scaled(light, ["mean"]));
   const frames = states[LAST_MEAN_ADU].attributes.recent_frames.map(
-    (frame) => scaled(frame, ["mean", "median", "min"]));
+    (frame) => scaled(frame, ["mean", "min"]));
   // `unknown` with no light this session stays as it is.
   const mean = Number(states[LAST_MEAN_ADU].state);
   return rig(dump, rigState)

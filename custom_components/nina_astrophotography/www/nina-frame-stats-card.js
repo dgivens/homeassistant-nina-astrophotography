@@ -400,8 +400,8 @@ class NinaFrameStatsCard extends HTMLElement {
     this._hfr = lights.map((light) => light.hfr ?? null);
     this._stars = lights.map((light) => light.stars ?? null);
     // The median is the sky background: stars, hot pixels and bright cores
-    // pull the mean up, and it moves with star count. A light with no median
-    // is a gap, never its mean, which sits above the line.
+    // pull the mean up, and the mean moves with star count. A light with no
+    // median is a gap, never its mean, which sits above the line.
     this._adu = lights.map((light) => light.median ?? null);
     // An underestimated full scale draws the scatter taller.
     const fullScale = aduFullScale(lights.map((light) => light.max));
@@ -703,9 +703,9 @@ class NinaFrameStatsCard extends HTMLElement {
     this._drawSparkline(plot, "stars-chart", plot.stars, theme.accent2, false,
       () => 0,
       (mean) => STARS_MIN_SPAN * mean);
-    // A camera not scaled to 16 bits moves by fractions of a count.
+    // N.I.N.A.'s median is a whole number of counts.
     this._drawSparkline(plot, "adu-chart", plot.adu, theme.warn, false,
-      (high, low) => (high < 1000 && high - low < 5 ? 1 : 0),
+      () => 0,
       () => plot.aduFloor);
   }
 
