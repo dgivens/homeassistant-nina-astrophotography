@@ -229,7 +229,10 @@ def test_every_card_reading_the_rig_draws_through_link_view(card: Path) -> None:
     """A lost link turns every row `unavailable`, which a card reading them
     directly shows as equipment disconnected or nothing reported.
     """
-    assert "new LinkView()" in card.read_text(encoding="utf-8")
+    source = card.read_text(encoding="utf-8")
+
+    assert "new LinkView()" in source
+    assert "_view.read(" in source
 
 
 @pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)

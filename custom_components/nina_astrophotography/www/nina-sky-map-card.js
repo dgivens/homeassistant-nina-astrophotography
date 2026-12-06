@@ -191,7 +191,7 @@ const STYLE = `
   .dot.off { background: var(--muted); }
 
   /* Readings N.I.N.A. has not confirmed since it stopped answering */
-  ha-card.stale .map-wrap, ha-card.stale .info-row { opacity: 0.5; }
+  ha-card.stale #hdr-sub, ha-card.stale .map-wrap, ha-card.stale .info-row { opacity: 0.5; }
 
   .no-mount {
     padding: 32px 16px; text-align: center;
@@ -223,14 +223,14 @@ class NinaSkyMapCard extends HTMLElement {
       ...config,
       trail_length: config.trail_length ?? DEFAULT_TRAIL_LENGTH,
       map_size: config.map_size ?? DEFAULT_MAP_SIZE,
+      prefix: config.prefix || DEFAULT_PREFIX,
     };
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.prefix, this._config.device_id);
     this._collapse.scope(this._config);
     if (this._live) this._rig.refresh(this._live);
+    const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
     // The last live readings are this rig's, and outlast any other edit.
-    if (!previous || previous.prefix !== this._config.prefix
-        || previous.device_id !== this._config.device_id) this._view.reset();
+    if (changed("prefix", "device_id")) this._view.reset();
     // The trail is where another mount pointed.
     if (mount && this._eid("sensor", "mount_altitude") !== mount) {
       this._trail = [];

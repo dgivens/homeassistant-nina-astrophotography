@@ -335,12 +335,9 @@ export const scenarios = {
   ...linkScenarios(),
 
   // `rejected`, then the link lost past the grace: the banner stays with the
-  // run it judged.
+  // run it judged. Its R² is invented there.
   rejected_lost: {
-    hass: (dump) =>
-      rig(dump, UP)
-        .override(VERDICT, "on", verdict(dump, { r_squared: 0.42, reason: "rejected" }))
-        .build(),
+    hass: (dump) => scenarios.rejected.hass(dump),
     after: (dump) => [
       rig(dump, "nina_unreachable").changedAt(new Date(Date.now() - 45_000)).build(),
     ],
