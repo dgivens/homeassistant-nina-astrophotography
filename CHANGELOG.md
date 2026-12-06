@@ -70,11 +70,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   N.I.N.A.'s site, then Home Assistant's location, rather than the equator,
   and so does one outside -90 to 90.
 - **The weather card grades wind gusts** (#341), against the new `gust_warn`
-  and `gust_danger` options, 12 and 18 m/s by default, which the visual
-  editor offers beside the wind limits. The gust reading is coloured by its
-  own grade, and the Wind section's heading, the wind rose's arrow and a
-  folded card's warning take the worse of the speed's and the gust's, so a
-  modest mean with strong gusts is flagged. A station with no gust reading
+  and `gust_danger` options, 10 and 15 m/s by default, which the visual
+  editor offers beside the wind limits. Each wind row is coloured by its own
+  grade, and the Wind heading, the wind rose's arrow and a folded card's
+  banner take the worse of the speed's and the gust's, so a modest mean with
+  strong gusts is flagged. A station with no gust reading
   is graded by its speed alone.
 - **The README names the site camera card as the exception** where it
   generalises about the cards: it has no N.I.N.A. instance field, and it

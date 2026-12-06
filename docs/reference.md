@@ -416,8 +416,8 @@ more, and humidity and cloud are at most 100.
 |---|---|---|
 | `dew_margin` | `3` | Show the dew alert while the air is within this many °C of its dew point. |
 | `temperature_high` / `temperature_low` | `25` / `-10` | Warm and cold limits, in °C. |
-| `wind_warn` / `wind_danger` | `8` / `12` | Wind speed limits, in m/s. |
-| `gust_warn` / `gust_danger` | `12` / `18` | Wind gust limits, in m/s. The Wind section, its arrow and a folded heading show the worse of the speed and gust grades; with no gust reading, the speed's alone. |
+| `wind_warn` / `wind_danger` | `8` / `12` | Mean wind speed limits, in m/s. |
+| `gust_warn` / `gust_danger` | `10` / `15` | Wind gust limits, in m/s: about 36 / 54 km/h or 22 / 34 mph. The Wind heading, the wind rose's arrow and the folded card's banner take the worse of the speed and gust grades, or the speed's alone with no gust reading; each row is coloured by its own. |
 | `humidity_warn` / `humidity_danger` | `85` / `95` | Humidity limits, in %. |
 | `cloud_warn` / `cloud_danger` | `60` / `85` | Cloud cover limits, in %. |
 | `seeing_warn` / `seeing_danger` | `3` / `5` | Seeing limits, as star FWHM in arcsec. |

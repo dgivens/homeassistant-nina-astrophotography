@@ -19,8 +19,9 @@
  *   dew_margin: 3          # dew alert while the air is within this of its dew
  *                          # point, unless the safety monitor reads unsafe
  *   wind_warn: 8           # and wind_danger: 12, for the mean speed
- *   gust_warn: 12          # and gust_danger: 18; the wind section, its arrow
- *                          # and the folded heading take the worse grade
+ *   gust_warn: 10          # and gust_danger: 15; the Wind heading, the
+ *                          # rose's arrow and the folded card's banner take
+ *                          # the worse of the speed and gust grades
  *
  * The sky brightness cell can be left out, for a station that reads 0 lx all
  * night:
@@ -192,10 +193,11 @@ const LIMITS = {
   humidity_danger: 95,
   wind_warn: 8,
   wind_danger: 12,
-  // The mean limits at a gust factor of 1.5, so a gust grades worse only when
-  // it outruns the mean by more than gusts in open country usually do.
-  gust_warn: 12,
-  gust_danger: 18,
+  // Gusts are what shake an open mount and close a roof: past 10 m/s the
+  // subs suffer, and about 15 m/s is past where most roll-offs and safety
+  // monitors have closed.
+  gust_warn: 10,
+  gust_danger: 15,
   cloud_warn: 60,
   cloud_danger: 85,
   seeing_warn: 3,
@@ -758,7 +760,7 @@ class NinaWeatherCard extends HTMLElement {
             {
               name: "gust_danger",
               label: "Gust danger above",
-              helper: "In m/s. The wind rose's arrow takes the worse of the wind and gust colours.",
+              helper: "In m/s. The wind rose's arrow takes the worse of the speed and gust colours.",
               default: LIMITS.gust_danger,
               ...number("m/s", { min: 0 }),
             },
