@@ -18,7 +18,9 @@
  * says what each means. For example:
  *   dew_margin: 3          # dew alert while the air is within this of its dew
  *                          # point, unless the safety monitor reads unsafe
- *   wind_warn: 8           # and wind_danger: 12
+ *   wind_warn: 8           # and wind_danger: 12, for the mean speed
+ *   gust_warn: 12          # and gust_danger: 18; the wind section, its arrow
+ *                          # and the folded heading take the worse grade
  *
  * The sky brightness cell can be left out, for a station that reads 0 lx all
  * night:
@@ -190,12 +192,26 @@ const LIMITS = {
   humidity_danger: 95,
   wind_warn: 8,
   wind_danger: 12,
+  // The mean limits at a gust factor of 1.5, so a gust grades worse only when
+  // it outruns the mean by more than gusts in open country usually do.
+  gust_warn: 12,
+  gust_danger: 18,
   cloud_warn: 60,
   cloud_danger: 85,
   seeing_warn: 3,
   seeing_danger: 5,
 };
 const PERCENT = { min: 0, max: 100 };
+
+// `"danger"`, `"warn"` or `null`, for a reading against its two limits.
+function grade(value, warn, danger) {
+  if (value === null) return null;
+  return value > danger ? "danger" : value > warn ? "warn" : null;
+}
+
+function levelColor(level) {
+  return level === "danger" ? "var(--danger)" : level === "warn" ? "var(--warn)" : "var(--text)";
+}
 
 // " since HH:MM", or nothing without a time.
 function since(ms) {
@@ -233,6 +249,8 @@ class NinaWeatherCard extends HTMLElement {
       humidDanger: numberOption(cfg.humidity_danger, { ...PERCENT, fallback: LIMITS.humidity_danger }),
       windWarn: numberOption(cfg.wind_warn, { min: 0, fallback: LIMITS.wind_warn }),
       windDanger: numberOption(cfg.wind_danger, { min: 0, fallback: LIMITS.wind_danger }),
+      gustWarn: numberOption(cfg.gust_warn, { min: 0, fallback: LIMITS.gust_warn }),
+      gustDanger: numberOption(cfg.gust_danger, { min: 0, fallback: LIMITS.gust_danger }),
       cloudWarn: numberOption(cfg.cloud_warn, { ...PERCENT, fallback: LIMITS.cloud_warn }),
       cloudDanger: numberOption(cfg.cloud_danger, { ...PERCENT, fallback: LIMITS.cloud_danger }),
       seeingWarn: numberOption(cfg.seeing_warn, { min: 0, fallback: LIMITS.seeing_warn }),
@@ -336,6 +354,7 @@ class NinaWeatherCard extends HTMLElement {
     const tempC  = inUnit(temp, "°C");
     const dewC   = inUnit(dewPt, "°C");
     const windMs = inUnit(windSpd, "m/s");
+    const gustMs = inUnit(windGst, "m/s");
 
     const L = this._limits;
     // Dew threat: the air within `dew_margin` of its dew point.
@@ -344,9 +363,11 @@ class NinaWeatherCard extends HTMLElement {
     // An unsafe verdict already calls for closing up, which makes dew moot; the
     // dew point cell keeps its warning.
     const dewAlertShown = dewThreat && !isUnsafe;
-    const windLevel = this._windLevel(windMs);
-    const windColor = windLevel === "danger" ? "var(--danger)"
-      : windLevel === "warn" ? "var(--warn)" : "var(--text)";
+    const speedLevel = grade(windMs, L.windWarn, L.windDanger);
+    const gustLevel = grade(gustMs, L.gustWarn, L.gustDanger);
+    // A modest mean can carry gusts that shake an open mount, so the section
+    // is graded by the worse of the two; without a gust, by the mean alone.
+    const windLevel = worst([speedLevel, gustLevel]);
 
     // UNSAFE is tested first, so a disabled connectivity diagnostic cannot hide
     // a monitor reporting UNSAFE.
@@ -454,8 +475,9 @@ class NinaWeatherCard extends HTMLElement {
               </div>`;
     const windRows = [
       has(channels.windSpd) && windRow("Speed", withUnit(windSpd, 1),
-        ` style="font-weight:700;color:${windColor}"`),
-      has(channels.windGst) && windRow("Gust", withUnit(windGst, 1)),
+        ` style="font-weight:700;color:${levelColor(speedLevel)}"`),
+      has(channels.windGst) && windRow("Gust", withUnit(windGst, 1),
+        gustLevel ? ` style="font-weight:700;color:${levelColor(gustLevel)}"` : ""),
       has(channels.windDir) && windRow("Direction",
         windDir !== null ? windDir.toFixed(0) + "° " + degToCompass(windDir) : "—"),
     ].filter(Boolean);
@@ -593,15 +615,9 @@ class NinaWeatherCard extends HTMLElement {
     }
   }
 
-  // `"danger"`, `"warn"` or `null`, for a speed in m/s.
-  _windLevel(speed) {
-    if (speed === null) return null;
-    return speed > this._limits.windDanger ? "danger"
-      : speed > this._limits.windWarn ? "warn" : null;
-  }
-
-  // `speed` in m/s, whatever unit the sensor is shown in, and `level` its
-  // `_windLevel`. No direction leaves the rose blank.
+  // `speed` is the mean in m/s, whatever unit the sensor is shown in, and
+  // `level` the worse of its grade and the gust's. No direction leaves the
+  // rose blank.
   _drawWindRose(dir, speed, level, theme) {
     const canvas = this.shadowRoot.getElementById("wind-rose-canvas");
     if (!canvas) return;
@@ -727,6 +743,23 @@ class NinaWeatherCard extends HTMLElement {
               label: "Wind danger above",
               helper: "In m/s. Also colours the wind rose's arrow.",
               default: LIMITS.wind_danger,
+              ...number("m/s", { min: 0 }),
+            },
+          ]),
+          pair([
+            {
+              name: "gust_warn",
+              label: "Gust warning above",
+              helper: "In m/s, like the wind limits. Gusts run above the mean, "
+                + "so these sit above the wind limits.",
+              default: LIMITS.gust_warn,
+              ...number("m/s", { min: 0 }),
+            },
+            {
+              name: "gust_danger",
+              label: "Gust danger above",
+              helper: "In m/s. The wind rose's arrow takes the worse of the wind and gust colours.",
+              default: LIMITS.gust_danger,
               ...number("m/s", { min: 0 }),
             },
           ]),
