@@ -33,6 +33,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Changed
 
+- **The frame statistics card's avg / best HFR box reads the newest light's
+  filter** (#343), labelled with its name, as it does for a pressed filter:
+  filters differ by tenths of a pixel and binning moves HFR by whole factors,
+  so a figure over every filter says more about the night's mix of filters
+  than about its focus. A night whose lights carry no filter name, as a
+  one-shot-colour camera's do, shows the session's figures. A table of the
+  session's filters, in wheel order, lists each one's lights, hours, and
+  average and best HFR, one line per filter with a long name cut short; its
+  coloured dots are the charts' legend. Pressing a row shows that filter's
+  statistics, and pressing it again goes back to the newest light. The table
+  folds like the charts, and the fold is remembered per browser.
+- **The card harness renders each card 320 px wide** (#343), the narrowest
+  column a Sections view lays out, and `&width=500` renders at the widest.
 - **The README is shorter.** Each card has its own section with its type,
   a one-line description and a screenshot, and the blueprints are grouped by
   what they watch. The actions and their fields, the events, the data updates

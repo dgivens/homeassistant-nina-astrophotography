@@ -20,10 +20,12 @@
  * run read across interleaved filters; every captured light shares one gain,
  * so a run split by gain relabels some.
  *
- * A pressed chip pins its filter: the boxes read that filter's newest light
- * and its breakdown row, and the run ending at that light scales the charts
- * and bounds the trend. The `pinned_` scenarios press chips, each followed by
- * a `frame` step that draws what the press queued. Pinning L reaches an
+ * With nothing pinned, the avg / best box reads the newest light's filter's
+ * breakdown row. A pressed row of the filter table pins its filter: the boxes
+ * read that filter's newest light and its breakdown row, and the run ending at
+ * that light scales the charts and bounds the trend. The `pinned_` scenarios
+ * press rows, each followed by a `frame` step that draws what the press
+ * queued. Pinning L reaches an
  * earlier run read across interleaved filters, and pinning O a run of one. A
  * filter with a breakdown row but no light in the series is reached by taking
  * the night's oldest light, its only O, out of the series: a night longer than
@@ -140,16 +142,16 @@ function shortNewest(dump) {
     (light, i) => (i === all.length - 1 ? { ...light, exposure: 0.5 } : light)));
 }
 
-// A step pressing the chip for `name`, found by the `data-focus` key the card
-// gives it, which holds the name as `safe()` escapes it. The card numbers each
-// chip by its place in the bar.
+// A step pressing the filter table's row for `name`, found by the
+// `data-focus` key the card gives it, which holds the name as `safe()`
+// escapes it. The card numbers each row by its place in the table.
 function press(name) {
   return (card) => {
-    const chips = card.shadowRoot.innerHTML.matchAll(
-      /id="filter-chip-(\d+)"[^>]*?data-focus="([^"]*)"/g);
-    const index = [...chips].find(([, , key]) => key === `filter:${safe(name)}`)?.[1];
-    if (index === undefined) throw new Error(`no chip for ${name}`);
-    card.shadowRoot.getElementById(`filter-chip-${index}`).click();
+    const rows = card.shadowRoot.innerHTML.matchAll(
+      /id="filter-row-(\d+)"[^>]*?data-focus="([^"]*)"/g);
+    const index = [...rows].find(([, , key]) => key === `filter:${safe(name)}`)?.[1];
+    if (index === undefined) throw new Error(`no row for ${name}`);
+    card.shadowRoot.getElementById(`filter-row-${index}`).click();
   };
 }
 
@@ -206,22 +208,68 @@ export const scenarios = {
   },
 
   // A second luminance slot, a Clear beside the L: the first takes L's hue and
-  // the Clear the first spare colour, so the two chips differ.
+  // the Clear the first spare colour, so the two rows' dots differ.
   second_luminance: { hass: (dump) => relabelled(dump, { B: "Clear" }).build() },
 
   // Every R light with no filter name, as a wheel that dropped out for them
   // leaves them: nine lights over two targets, grey and hollow.
   unfiltered: { hass: (dump) => relabelled(dump, { R: null }).build() },
 
+  // Every S light, the newest included, with no filter name: the avg / best
+  // box has no filter's row to read, and reads a dash rather than a figure
+  // over the other filters.
+  unfiltered_newest: { hass: (dump) => relabelled(dump, { S: null }).build() },
+
+  // Names as long as an owner types them: each is cut short in its table row
+  // and in the avg / best box's label, and no row wraps.
+  long_names: {
+    hass: (dump) =>
+      relabelled(dump, {
+        S: "Astrodon SII 3nm 36mm unmounted", B: "Baader CMOS-optimized Blue",
+      }).build(),
+  },
+
+  // `long_names` with the long S pinned: the HFR box's label is cut short too.
+  long_names_pinned: {
+    hass: (dump) =>
+      relabelled(dump, {
+        S: "Astrodon SII 3nm 36mm unmounted", B: "Baader CMOS-optimized Blue",
+      }).build(),
+    act: ({ frame }) => ({
+      "S pressed": press("Astrodon SII 3nm 36mm unmounted"), drawn: frame,
+    }),
+  },
+
+  // A night of one filter, the eight R lights of the frozen-weather capture: a
+  // table of one row.
+  one_filter: { hass: (dump) => rig(dump, "weather_frozen").build() },
+
+  // The breakdown without the newest light's filter: the avg / best box says
+  // it has no S totals rather than reading another filter's. The S row is
+  // taken away, as a breakdown that reaches Home Assistant a moment after the
+  // series lacks a new filter's row for that moment.
+  newest_without_row: {
+    hass: (dump) => {
+      const row = dump[NIGHT].states[AVG_HFR];
+      const others = Object.fromEntries(
+        Object.entries(row.attributes.by_filter).filter(([name]) => name !== "S"));
+      return rig(dump, NIGHT)
+        .override(AVG_HFR, row.state, { ...row.attributes, by_filter: others })
+        .build();
+    },
+  },
+
   // The same night with the average-HFR sensor disabled, so no breakdown and
-  // no chips. The named lights still say it is no one-shot-colour night: the
-  // unnamed ones stay grey rather than taking a chart's colour.
+  // no filter table, and the avg / best box reads a dash for S. The named
+  // lights still say it is no one-shot-colour night: the unnamed ones stay
+  // grey rather than taking a chart's colour.
   unfiltered_no_breakdown: {
     hass: (dump) => relabelled(dump, { R: null }).without("session_avg_hfr").build(),
   },
 
   // No light with a filter name, as a one-shot-colour camera with no wheel
-  // reports them: no chips, and each chart in its own colour.
+  // reports them: no filter table, each chart in its own colour, and the avg /
+  // best box reading the session's figures, as the night's one optical path.
   one_shot_colour: {
     hass: (dump) =>
       relabelled(dump, { B: null, L: null, O: null, R: null, S: null })

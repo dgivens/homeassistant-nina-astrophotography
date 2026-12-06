@@ -8,6 +8,9 @@
   `&theme=light` sets Home Assistant's default light theme on the page; without
   it no theme is set, and a card draws in its dark fallback.
 
+  Each card is 320 px wide, the narrowest column a Sections view lays out;
+  `&width=500` renders at its widest.
+
   Served rather than opened as a file: the card is an ES module and imports
   another one, which a `file://` origin refuses.
 
@@ -29,7 +32,7 @@
         align-items: flex-start;
         font-family: Roboto, system-ui, sans-serif;
       }
-      .slot { width: 380px; }
+      .slot { width: var(--slot-width, 320px); }
       .cap { color: #8a8aa0; font: 12px ui-monospace, monospace; margin-bottom: 6px; }
       .err { color: #ff6b6b; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
       /* Home Assistant's default light theme, the variables a card reads. */
@@ -48,6 +51,9 @@
       const params = new URLSearchParams(location.search);
       const card = params.get("card") ?? "nina-sky-map-card";
       document.body.classList.toggle("light", params.get("theme") === "light");
+      if (params.has("width")) {
+        document.body.style.setProperty("--slot-width", `${Number(params.get("width"))}px`);
+      }
       const base = "../../";
 
       const [dump, { scenarios }] = await Promise.all([
