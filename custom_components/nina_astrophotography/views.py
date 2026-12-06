@@ -3,9 +3,14 @@ from Home Assistant's own origin.
 
 N.I.N.A. serves plain HTTP, and a browser refuses an HTTPS dashboard's fetch
 of it as mixed content.
+
+A width is rounded up to a `width_bucket`, and each rig's renders are kept on
+its entry, keyed on what identifies the frame or stack, so every dashboard
+showing it shares one render.
 """
 
 from datetime import datetime
+from functools import partial
 
 from aiohttp import web
 from homeassistant.config_entries import ConfigEntryState
@@ -16,13 +21,12 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from .api.errors import NinaCommandError, NinaError, NinaNoImageError
 from .api.v2.client import IMAGE_QUALITY
 from .const import DOMAIN
-from .coordinator import NinaCoordinator
+from .coordinator import NinaRuntimeData
+from .render_cache import width_bucket
 
 
-def _coordinator_for_entity(
-    hass: HomeAssistant, entity_id: str
-) -> NinaCoordinator | None:
-    """The rig's coordinator behind one of its entities, or `None` if the
+def _runtime_for_entity(hass: HomeAssistant, entity_id: str) -> NinaRuntimeData | None:
+    """The rig's runtime data behind one of its entities, or `None` if the
     entity or its loaded entry cannot be found.
     """
     entity_entry = er.async_get(hass).async_get(entity_id)
@@ -33,7 +37,7 @@ def _coordinator_for_entity(
     entry = hass.config_entries.async_get_entry(entity_entry.config_entry_id)
     if entry is None or entry.state is not ConfigEntryState.LOADED:
         return None
-    return entry.runtime_data.coordinator
+    return entry.runtime_data
 
 
 def _bad_image_request() -> web.Response:
@@ -51,10 +55,14 @@ class NinaImageProxyView(HomeAssistantView):
 
     `index` is a `recent_frames` entry's `age`, 0 the newest frame of any
     type, and `date` that entry's own `date`: with it a render is of that frame
-    or none, however many the rig saved since the card's list. `width` scales the frame down to
-    that many pixels across. `thumbnail=true` asks for the rig's own thumbnail
-    before a render, which `get_thumbnail_bytes` says is not always that
-    frame's: a preview only, never what a frame's readings are shown over.
+    or none, however many the rig saved since the card's list. `width` scales
+    the frame down to at least that many pixels across. `thumbnail=true` asks
+    for the rig's own thumbnail before a render, which `get_thumbnail_bytes`
+    says is not always that frame's: a preview only, never what a frame's
+    readings are shown over.
+
+    Only a request with a `date` is served from the renders kept: without one,
+    `index` names whichever frame is that old when the rig is asked.
     """
 
     url = "/api/nina_astrophotography/image/{entity_id}/{index}"
@@ -83,21 +91,33 @@ class NinaImageProxyView(HomeAssistantView):
             return _bad_image_request()
 
         hass: HomeAssistant = request.app[KEY_HASS]
-        coordinator = _coordinator_for_entity(hass, entity_id)
-        if coordinator is None:
+        runtime = _runtime_for_entity(hass, entity_id)
+        if runtime is None:
             return web.Response(status=404)
 
+        client = runtime.coordinator.client
+        if width is not None:
+            width = width_bucket(width)
         # The card omits the parameter to ask for the linear frame.
         auto_prepare = request.query.get("autoPrepare") == "true"
+        thumbnail = request.query.get("thumbnail") == "true"
+
+        fetch = partial(
+            client.get_recent_image_bytes,
+            frame_index,
+            quality=quality,
+            auto_prepare=auto_prepare,
+            width=width,
+            thumbnail=thumbnail,
+            date=date,
+        )
         try:
-            image_bytes = await coordinator.client.get_recent_image_bytes(
-                frame_index,
-                quality=quality,
-                auto_prepare=auto_prepare,
-                width=width,
-                thumbnail=request.query.get("thumbnail") == "true",
-                date=date,
-            )
+            if date is None:
+                image_bytes = await fetch()
+            else:
+                # Not `frame_index`: with a date, any age finds the same frame.
+                key = ("image", date, width, quality, auto_prepare, thumbnail)
+                image_bytes = await runtime.renders.get(key, fetch)
         except NinaNoImageError, NinaCommandError:
             # An empty history, or an index no longer held.
             return web.Response(status=404)
@@ -111,7 +131,8 @@ class NinaLivestackProxyView(HomeAssistantView):
 
     One target and filter's stack, as `image.livestack`'s `stacks` lists them.
     Both are in the query, since either may hold a `/`. `width` scales the
-    stack down to that many pixels across.
+    stack down to at least that many pixels across. A render serves every
+    request for the stack until its next `STACK-UPDATED`.
 
     Only a pair the rig itself listed is fetched: the two strings become path
     segments on the rig, and an arbitrary one can reach a route that is not an
@@ -138,18 +159,34 @@ class NinaLivestackProxyView(HomeAssistantView):
             return _bad_livestack_request()
 
         hass: HomeAssistant = request.app[KEY_HASS]
-        coordinator = _coordinator_for_entity(hass, entity_id)
-        if coordinator is None or coordinator.data is None:
+        runtime = _runtime_for_entity(hass, entity_id)
+        if runtime is None or runtime.coordinator.data is None:
             return web.Response(status=404)
-        if not any(
-            stack.target == target and stack.filter_name == filter_name
-            for stack in coordinator.data.stacks
-        ):
+        stack = next(
+            (
+                stack
+                for stack in runtime.coordinator.data.stacks
+                if stack.target == target and stack.filter_name == filter_name
+            ),
+            None,
+        )
+        if stack is None:
             return web.Response(status=404)
 
+        client = runtime.coordinator.client
+        if width is not None:
+            width = width_bucket(width)
+        key = ("livestack", target, filter_name, stack.updated, width, quality)
         try:
-            image_bytes = await coordinator.client.get_livestack_image_bytes(
-                target, filter_name, quality=quality, width=width
+            image_bytes = await runtime.renders.get(
+                key,
+                partial(
+                    client.get_livestack_image_bytes,
+                    target,
+                    filter_name,
+                    quality=quality,
+                    width=width,
+                ),
             )
         except NinaNoImageError, NinaCommandError:
             # No such stack, or one a N.I.N.A. restart dropped.

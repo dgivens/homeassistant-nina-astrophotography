@@ -11,7 +11,7 @@ The slower tiers run behind the one 10 s tick; `_run_tiers` decides which are
 due.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import logging
 import time
@@ -67,6 +67,7 @@ from .polling import (
     WeatherFreeze,
     imaging,
 )
+from .render_cache import RenderCache
 from .sequence import current_wait, running, target_name
 from .session import (
     RecentFrame,
@@ -880,6 +881,7 @@ class NinaRuntimeData:
     coordinator: NinaCoordinator
     instance_name: str
     events: NinaEventStream
+    renders: RenderCache = field(default_factory=RenderCache)
 
 
 type NinaConfigEntry = ConfigEntry[NinaRuntimeData]
