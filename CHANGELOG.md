@@ -13,6 +13,27 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   every picture a card asks Home Assistant for with a synthetic 3:2 star field,
   so the image panel, live stack and site camera draw their overlays over an
   image. `&images=fail` renders each card's failed state instead.
+- **The guiding alert judges guide RMS in two tiers from the imaging scale,
+  and alerts when the guide star keeps dropping out** (#403). An early
+  warning comes once total RMS has stayed past max(0.75 px, 0.75″) of the
+  imaging camera for 10 minutes, and danger once it has stayed past max(1 px,
+  1″) for 5 minutes, or either axis past 1/√2 of that. With no pixel scale
+  from the guider nothing is judged. A third alert comes at 3 guide stars
+  lost mid-guiding in 30 minutes, leaving out the stops N.I.N.A. makes itself
+  for autofocus, slews and meridian flips, which catches patchy cloud. Each
+  message gives the total and per-axis RMS in arcseconds and imaging-camera
+  pixels and the limit that applied, and a "cleared" message follows an RMS
+  alert once the RMS has stayed low for 10 minutes. Danger always alerts; the
+  cooldown holds back the other two. New optional inputs take the RA and Dec
+  RMS, the last image HFR and the sequencer running sensors, for the axes,
+  the newest light in a star-loss message, and giving up on "cleared" when
+  the sequence stops.
+- **The guide RMS total sensor publishes `rms_early_warning` and
+  `rms_danger`**, the limits the guiding alert uses, in arcseconds (#403). The
+  observatory card grades against `rms_danger`, and keeps its own half-pixel
+  warning. The guider status sensor publishes `star_losses_30m`, which starts
+  again at 0 when Home Assistant restarts, and each of the last image HFR
+  sensor's `recent_lights` carries its guide RMS as `rms`.
 - **The observatory card judges guide RMS against the imaging scale** (#340).
   The total RMS warns past half a pixel of the main camera and is in danger
   past a whole one, never under 0.5″ and 1″, where seeing dominates; RA and
@@ -92,6 +113,18 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Removed
 
+- **The guiding alert notifies only: it runs no autofocus** (#403). An
+  autofocus outside the sequencer shares the camera with the running
+  sequence, and under patchy cloud, the commonest cause of bad guiding, it
+  fails anyway. Its `run_autofocus` and `nina_rig` inputs are withdrawn; an
+  automation that set them keeps loading, since Home Assistant ignores a value
+  for an input a blueprint does not declare. The automation editor saves only
+  the inputs you changed, so an existing guiding alert takes the new defaults
+  for every input it left alone: with the threshold (`rms_threshold`, shown
+  as *Fixed danger limit*) untouched, its danger limit follows the imaging
+  scale, held for 5 minutes. One where you set the threshold, even to 2.0,
+  keeps that number as a fixed danger limit, with the early warning at 0.75 of
+  it. Both gain the early warning and the star-loss alert on their defaults.
 - **The session startup, session shutdown and unsafe conditions abort
   blueprints are no longer shipped** (#382). Starting a night, ending it and closing
   up for unsafe conditions are best left to N.I.N.A.'s sequencer and its dome

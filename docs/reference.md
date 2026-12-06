@@ -34,6 +34,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [Is the rig working?](#is-the-rig-working)
   - [Writing your own stall check](#writing-your-own-stall-check)
 - [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
+- [The guiding alert blueprint](#the-guiding-alert-blueprint)
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
@@ -377,6 +378,9 @@ drop under 0.5″ and 1″. With the camera disconnected, or no focal length in
 the profile, the card uses the limits of a 2″ per pixel rig. While the guider
 reports no pixel scale for its own camera, its RMS is not in arcseconds, and
 the card grades none of it. The bars fill up at the red limit for the total.
+The red limit is the total RMS sensor's `rms_danger`, the one the guiding
+alert blueprint uses; the orange is the card's own, below the blueprint's early
+warning, since a glance can take more than a notification.
 
 ### Image Panel card
 
@@ -648,6 +652,76 @@ Limitations:
   star that stops frames will show up here as a stall, with the guider state
   in the message.
 
+## The guiding alert blueprint
+
+`guiding_alert.yaml` notifies when guiding is bad enough to hurt the subs, and
+when the guide star keeps dropping out. It judges total guide RMS against the
+imaging scale, the limits `sensor.<instance>_guider_rms_total` publishes:
+
+| Tier | Total RMS past | Held for | Also |
+|---|---|---|---|
+| Early warning | `rms_early_warning`, max(0.75 px, 0.75″) | 10 minutes (*Early warning after*) | — |
+| Danger | `rms_danger`, max(1 px, 1″) | 5 minutes (*Danger after*) | or either axis past the danger limit ÷ √2 |
+
+On a 1.55″ per pixel rig that is 1.16″ and 1.55″; on a 3.5″ per pixel rig,
+2.6″ and 3.5″. With no imaging scale known, as with the camera disconnected,
+a 2″ per pixel rig's 1.5″ and 2″ stand in. Each axis's error adds to star
+width in quadrature, so a whole pixel of total RMS grows stars about 17% in
+FWHM, and one axis at 1/√2 of a pixel elongates them to an eccentricity of
+about 0.5: both common points for rejecting subs. The axes count only for
+danger, since RA running at about twice Dec is normal on many mounts.
+
+The holds are about twice what N.I.N.A.'s RMS covers, its last 100 guide
+steps, so one bad step that holds the figure high for a couple of minutes does
+not alert on its own. The RMS reads `unknown` whenever PHD2 is not guiding,
+which restarts a hold, and an RMS alert needs the guider status to read
+`Guiding`.
+
+While the guider reports no pixel scale of its own, `guider_pixel_scale` is
+`null`, the RMS is in guide pixels rather than arcseconds, and nothing is
+judged. *Fixed danger limit* (`rms_threshold`) above 0 replaces the danger
+limit with that number, which applies even then, and the early warning is 0.75
+of it. At 0, the default, the limits follow the sensor. *Early warning after*
+at 0 turns the early warning off.
+
+The third alert is for patchy cloud, which makes PHD2 lose the star and find
+it again, over and over. Each loss sends the RMS `unknown` and restarts the
+holds, and guiding again ends the guider not guiding blueprint's stretch, so
+neither of those notices. `sensor.<instance>_guider_status` counts the losses
+in its `star_losses_30m` attribute, and the blueprint alerts at 3 in 30
+minutes, by default (*Star losses*; 0 turns it off). A loss is the guider read
+`Guiding` on one poll and `LostLock` on the next. N.I.N.A. stops the guider
+itself for autofocus, slews and meridian flips, and the stop leaves `LostLock`
+behind, so a loss under a stop the integration has seen, a meridian flip or an
+autofocus run does not count. The count is held in memory and starts again
+when Home Assistant restarts.
+
+Each message gives the total and per-axis RMS in arcseconds and in
+imaging-camera pixels, and the limit that applied. The split points to the
+cause: Dec high suggests polar alignment, backlash or a cable; RA spiking
+suggests wind; both rising together suggests seeing. The star-loss message
+gives the newest light's star count and HFR: a falling star count with a flat
+HFR suggests cloud. The axes and the newest light come from the optional
+*Guiding RMS RA*, *Guiding RMS Dec* and *Last image HFR* inputs; without the
+axes, danger judges the total alone.
+
+After an RMS alert it waits for the RMS to read under 0.8 × the early warning
+for 10 minutes, and then sends "cleared". It gives up silently after 3 hours,
+or when the sequence stops, if the optional *Sequencer running* input is set.
+A new alert replaces the wait, so one "cleared" follows the last of them.
+
+Danger always alerts, so a danger alert after an early warning is a second
+notification. An early warning or a star-loss alert waits out the cooldown, 15
+minutes by default, after the last alert of any kind, and no early warning is
+sent while the RMS is already past the danger limit. Each tier fires once per
+stretch past its limit; dipping under and going past again starts a new one.
+
+Known limits:
+
+- After a Home Assistant restart with the RMS already high, nothing fires
+  until it dips under the limit once.
+- A Home Assistant restart loses a pending "cleared".
+
 ## The guider not guiding blueprint
 
 `guider_not_guiding_alert.yaml` notifies when lights are saved while the
@@ -689,7 +763,8 @@ stretch again, so the same stretch can then alert again inside the cooldown.
 
 Patchy cloud that makes PHD2 alternate between `LostLock` and `Guiding` ends
 the stretch each time it guides, so this never fires for it, and neither does
-the card; a cloud sensor covers that case.
+the card. The [guiding alert](#the-guiding-alert-blueprint)'s star-loss alert
+covers that case.
 
 The light gate compares when a light began, from N.I.N.A.'s stamp less its
 exposure, with when Home Assistant saw guiding stop. N.I.N.A. stops guiding a
@@ -1242,6 +1317,17 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   no focal length is known. The sensor also has `guider_pixel_scale`, the
   guide camera's arcseconds per pixel, which the guider converts RMS from
   guide pixels with; while it is `null` the RMS is not in arcseconds.
+  `rms_early_warning` and `rms_danger` are the total RMS, in arcseconds, past
+  which guiding earns an early warning and is hurting the subs: max(0.75 px,
+  0.75″) and max(1 px, 1″) of the imaging scale, with a 2″ per pixel rig's
+  standing in while `image_scale` is `null`. Both are `null` while
+  `guider_pixel_scale` is. The [guiding alert](#the-guiding-alert-blueprint)
+  alerts on them, and the observatory card grades against `rms_danger`.
+- `sensor.<instance>_guider_status` has `star_losses_30m`: how often the guide
+  star was lost mid-guiding in the last 30 minutes, read `Guiding` on one poll
+  and `LostLock` on the next, leaving out a loss under a stop N.I.N.A. made, a
+  meridian flip or an autofocus run. It is held in memory, so it starts again
+  at 0 when Home Assistant restarts.
 - `sensor.<instance>_mount_time_to_meridian_flip` has `flip_fires_at_minutes`,
   the reading at which the flip window opens: N.I.N.A. flips at the first item
   boundary from then on. It is `MaxMinutesAfterMeridian − MinutesAfterMeridian`
@@ -1284,8 +1370,8 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
 
 - `sensor.<instance>_last_image_hfr` has `recent_lights`: the session's
   newest 60 lights, oldest first, each with when it was taken, its target,
-  filter, exposure, gain, offset, HFR, star count, and mean, median and max
-  ADU. N.I.N.A. does not report a frame's binning, so it is not among them.
+  filter, exposure, gain, offset, HFR, star count, guide RMS in arcseconds, and
+  mean, median and max ADU. N.I.N.A. does not report a frame's binning, so it is not among them.
   The frame statistics card draws its charts from these, so it cannot tell a
   change of binning within one filter from a change in focus: HFR is in
   pixels, and 2×2 roughly halves it.
