@@ -193,10 +193,14 @@ class StarLosses:
     guider itself for an autofocus run, a slew and a meridian flip, and a stop
     that interrupts guiding leaves `LostLock` behind, so most `LostLock`s are
     a stop's. An autofocus run that keeps guiding can also defocus an
-    off-axis guider's star out of reach. Across an outage the `Guiding`
-    before it says nothing about what came between, so that counts neither.
+    off-axis guider's star out of reach. Those are known from events, so
+    while events may be missing, nothing counts. Across an outage the
+    `Guiding` before it says nothing about what came between, so that counts
+    neither.
 
-    Held in memory only: the count starts again with Home Assistant.
+    A lower bound: a star PHD2 finds again between two polls is never seen.
+    Held in memory only, so the count starts again with Home Assistant or a
+    reload of the entry.
     """
 
     def __init__(self) -> None:
@@ -212,15 +216,18 @@ class StarLosses:
         stopped: bool,
         flipping: bool,
         autofocusing: bool,
+        events_known: bool,
     ) -> None:
-        """One poll: the guider `state` read at `at`, and whether a stop, a
-        meridian flip or an autofocus run is in force.
+        """One poll: the guider `state` read at `at`, whether a stop, a
+        meridian flip or an autofocus run is in force, and whether the events
+        those are read from are complete.
         """
         if (
             state == "LostLock"
             and self._state == "Guiding"
             and self._polled_at is not None
             and at - self._polled_at <= _POLL_GAP
+            and events_known
             and not (stopped or flipping or autofocusing)
         ):
             self._losses.append(at)

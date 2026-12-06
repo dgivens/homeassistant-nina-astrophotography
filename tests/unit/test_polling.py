@@ -471,6 +471,16 @@ def _loss(seconds: int, **flags: bool) -> list[Poll]:
         (_loss(0, stopped=True), 10, 0),
         (_loss(0, flipping=True), 10, 0),
         (_loss(0, autofocusing=True), 10, 0),
+        (_loss(0, events_known=False), 10, 0),
+        (
+            [
+                ("Guiding", 0, {}),
+                ("LostLock", 10, {"events_known": False}),
+                ("LostLock", 20, {}),
+            ],
+            20,
+            0,
+        ),
         ([("Guiding", 0, {}), ("LostLock", 120, {})], 120, 0),
         ([("Looping", 0, {}), ("LostLock", 10, {})], 10, 0),
         ([*_loss(0), *_loss(600)], 10 + WINDOW - 1, 2),
@@ -482,6 +492,8 @@ def _loss(seconds: int, **flags: bool) -> list[Poll]:
         "a stop's leftover",
         "a meridian flip",
         "an autofocus run",
+        "while events may be missing",
+        "a loss in a gap in the events, still lost once they are complete",
         "across an outage",
         "lost while looping, not guiding",
         "inside the window",
@@ -499,6 +511,7 @@ def test_a_star_lost_mid_guiding_is_counted_over_the_window(
             stopped=flags.get("stopped", False),
             flipping=flags.get("flipping", False),
             autofocusing=flags.get("autofocusing", False),
+            events_known=flags.get("events_known", True),
         )
     assert star_losses.count(LOST + timedelta(seconds=at)) == losses
 

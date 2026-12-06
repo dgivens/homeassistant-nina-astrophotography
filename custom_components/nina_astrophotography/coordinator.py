@@ -394,6 +394,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             stopped=self._guider_stopped(),
             flipping=self._meridian_flip(read_at) is not None,
             autofocusing=autofocus_running(self.events, self.generation, now=polled_at),
+            events_known=self._events_missing_since is None,
         )
         return self._assemble(snapshot)
 

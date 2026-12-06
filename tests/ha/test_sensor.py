@@ -240,22 +240,35 @@ async def test_guide_rms_carries_the_limits_it_is_judged_against(
 
 
 @pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("socket_up", "losses"), [(True, 3), (False, 0)], ids=["socket up", "socket down"]
+)
 async def test_the_guider_status_counts_guide_stars_lost_mid_guiding(
-    hass: HomeAssistant, advance
+    hass: HomeAssistant,
+    loaded_entry,
+    advance,
+    socket_state,
+    socket_up: bool,
+    losses: int,
 ) -> None:
+    """With the event socket down, a stop N.I.N.A. made may not have arrived,
+    so nothing counts.
+    """
+    socket_state(loaded_entry, socket_up)
     for state in ("imaging_guiding", "guider_lost_lock") * 3:
         await advance(state)
 
-    assert state_of(hass, GUIDER_STATUS).attributes["star_losses_30m"] == 3
+    assert state_of(hass, GUIDER_STATUS).attributes["star_losses_30m"] == losses
 
 
 @pytest.mark.synthetic
 async def test_a_lock_lost_to_a_stop_is_not_counted_as_a_star_lost(
-    hass: HomeAssistant, advance, push
+    hass: HomeAssistant, loaded_entry, advance, push, socket_state
 ) -> None:
     """N.I.N.A. stops the guider itself for autofocus and slews, and the stop
     leaves `LostLock` behind. Fabricates the bare `GUIDER-STOP` push.
     """
+    socket_state(loaded_entry, True)
     await advance("imaging_guiding")
     push({"Event": "GUIDER-STOP"})
     await advance("guider_lost_lock")
