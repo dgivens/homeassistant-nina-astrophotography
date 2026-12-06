@@ -89,8 +89,6 @@ const BRIGHT_STARS = [
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
 
-function hmsToRad(h) { return h * 15 * DEG; }
-
 /** Equatorial (ra_hours, dec_deg) → horizontal (alt_deg, az_deg), given
     observer latitude and local sidereal time. */
 function equToHoriz(ra_h, dec_deg, lat_deg, lst_h) {
@@ -99,8 +97,7 @@ function equToHoriz(ra_h, dec_deg, lat_deg, lst_h) {
   const lat = lat_deg * DEG;
   const sinAlt = Math.sin(dec) * Math.sin(lat)
                + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
-  const alt = Math.asin(Math.clamp ? Math.clamp(sinAlt, -1, 1)
-                                   : Math.max(-1, Math.min(1, sinAlt))) * RAD;
+  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD;
   const cosAz = (Math.sin(dec) - Math.sin(alt * DEG) * Math.sin(lat))
               / (Math.cos(alt * DEG) * Math.cos(lat));
   const az0 = Math.acos(Math.max(-1, Math.min(1, cosAz))) * RAD;
@@ -207,9 +204,8 @@ const STYLE = `
     display: flex; justify-content: center;
   }
   /* The sky is painted, and dark whatever the theme. */
-  canvas#sky { display: block; border-radius: 50%; cursor: crosshair; }
+  canvas#sky { display: block; border-radius: 50%; }
 
-  /* Compass labels positioned around the canvas via JS */
   .compass-label {
     position: absolute;
     font-size: 0.65rem;
@@ -247,19 +243,13 @@ const STYLE = `
 
   /* Readings N.I.N.A. has not confirmed since it stopped answering */
   ha-card.stale #hdr-sub, ha-card.stale .map-wrap, ha-card.stale .info-row { opacity: 0.5; }
-
-  .no-mount {
-    padding: 32px 16px; text-align: center;
-    color: var(--muted); font-size: 0.82rem;
-  }
-  .no-mount .icon { font-size: 2.2rem; margin-bottom: 8px; }
 `;
 
 class NinaSkyMapCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._trail = []; // {alt, az, ts}, recent pointing history
+    this._trail = []; // {alt, az}, recent pointing history
     this._lastAlt = null;
     this._lastAz  = null;
     this._frame = null;
@@ -360,8 +350,9 @@ class NinaSkyMapCard extends HTMLElement {
     ].map((id) => this._hass.states[id]).concat(this._hass.config?.latitude);
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves; every read here is
-  // a mount entity whose name matches its key.
+  // Falls back to a prefixed `slug` when nothing resolves; every entity read
+  // here, the mount's and `site_latitude` and `sequence_target`, is named after
+  // its key.
   _eid(domain, key, slug = key) {
     return this._rig.id(domain, key, slug);
   }
@@ -410,11 +401,14 @@ class NinaSkyMapCard extends HTMLElement {
   _updateTrail() {
     const alt = this._f(this._eid("sensor", "mount_altitude")) ?? 0;
     const az  = this._f(this._eid("sensor", "mount_azimuth")) ?? 0;
+    // A point per change in position, not per update: a parked or stopped
+    // mount adds nothing however long it sits.
     if (alt === this._lastAlt && az === this._lastAz) return;
     this._lastAlt = alt;
     this._lastAz  = az;
+    // Below the horizon is off the map.
     if (alt > 0) {
-      this._trail.push({ alt, az, ts: Date.now() });
+      this._trail.push({ alt, az });
       this._trimTrail();
     }
   }
@@ -431,7 +425,7 @@ class NinaSkyMapCard extends HTMLElement {
         <div class="header"${this._collapse.attrs("card")}>
           <span style="font-size:1.3rem">🌌</span>
           <div>
-            <div class="title" id="hdr-title">Sky Map</div>
+            <div class="title">Sky Map</div>
             <div class="sub" id="hdr-sub">Telescope pointing</div>
           </div>
           ${CHEVRON}
@@ -439,10 +433,10 @@ class NinaSkyMapCard extends HTMLElement {
         ${this._collapse.banner()}
         <div class="map-wrap" id="map-wrap">
           <canvas id="sky"></canvas>
-          <span class="compass-label" id="cl-n"  style="top:8px;   left:50%">N</span>
-          <span class="compass-label" id="cl-s"  style="bottom:8px;left:50%">S</span>
-          <span class="compass-label" id="cl-e"  style="top:50%;   left:6px">E</span>
-          <span class="compass-label" id="cl-w"  style="top:50%;   right:6px">W</span>
+          <span class="compass-label" style="top:8px;   left:50%">N</span>
+          <span class="compass-label" style="bottom:8px;left:50%">S</span>
+          <span class="compass-label" style="top:50%;   left:6px">E</span>
+          <span class="compass-label" style="top:50%;   right:6px">W</span>
         </div>
         <div class="info-row" id="info-row">
           <div class="info-cell"><div class="lbl">Altitude</div><div class="val" id="inf-alt">—</div></div>
@@ -457,8 +451,6 @@ class NinaSkyMapCard extends HTMLElement {
     this._canvas = this.shadowRoot.getElementById("sky");
     this._sizeCanvas();
     this._ctx    = this._canvas.getContext("2d");
-    this._canvas.addEventListener("click", e => this._onCanvasClick(e));
-    this._canvas.addEventListener("mousemove", e => this._onCanvasHover(e));
     this._applyFolds();
   }
 
@@ -526,48 +518,24 @@ class NinaSkyMapCard extends HTMLElement {
     // Nothing to show at all: the link was lost before this card saw it up.
     const unreachable = this._link.lost && !this._link.stale;
 
-    const chips = [];
     // Before the mount: a lost link makes it unavailable too.
+    let chip;
     if (this._link.stale) {
-      chips.push(`<span class="dot warn"></span> N.I.N.A. ${
-        this._link.lost ? "unreachable" : "not answering"} · last readings`);
+      chip = `<span class="dot warn"></span> N.I.N.A. ${
+        this._link.lost ? "unreachable" : "not answering"} · last readings`;
     } else if (unreachable) {
-      chips.push(`<span class="dot warn"></span> N.I.N.A. unreachable`);
+      chip = `<span class="dot warn"></span> N.I.N.A. unreachable`;
     } else if (!connected) {
-      chips.push(`<span class="dot off"></span> Mount disconnected`);
+      chip = `<span class="dot off"></span> Mount disconnected`;
     } else if (parked) {
-      chips.push(`<span class="dot warn"></span> Parked`);
+      chip = `<span class="dot warn"></span> Parked`;
     } else if (tracking) {
-      chips.push(`<span class="dot on"></span> Tracking`);
+      chip = `<span class="dot on"></span> Tracking`;
     } else {
-      chips.push(`<span class="dot off"></span> Not tracking`);
+      chip = `<span class="dot off"></span> Not tracking`;
     }
-    bar.innerHTML = chips.join("&nbsp;&nbsp;");
+    bar.innerHTML = chip;
   }
-
-  // ── Canvas interaction ────────────────────────────────────────────────
-
-  _canvasCoordToAltAz(cx, cy) {
-    const size = this._config.map_size;
-    const R = size / 2;
-    const nx = (cx - R) / R;
-    const ny = (cy - R) / R;
-    const r  = Math.sqrt(nx * nx + ny * ny);
-    if (r > 1) return null;
-    const sinAlt = (1 - r * r) / (1 + r * r);
-    const alt = Math.asin(sinAlt) * RAD;
-    const az  = ((Math.atan2(nx, -ny) * RAD) + 360 + 180) % 360;
-    return { alt: alt.toFixed(1), az: az.toFixed(1) };
-  }
-
-  _onCanvasClick(e) {
-    const rect  = this._canvas.getBoundingClientRect();
-    const coord = this._canvasCoordToAltAz(e.clientX - rect.left, e.clientY - rect.top);
-    if (!coord) return;
-    console.info(`[NINA Sky Map] Clicked: Alt ${coord.alt}° Az ${coord.az}°`);
-  }
-
-  _onCanvasHover(e) {}
 
   // Paints on the next animation frame, once however often it is asked before
   // then. A hidden page fires no frames, so neither paints nor pulses; a
@@ -702,7 +670,6 @@ class NinaSkyMapCard extends HTMLElement {
       for (let i = 0; i < this._trail.length; i++) {
         const pt = this._trail[i];
         const p  = proj(pt.alt, pt.az);
-        const alpha = (i / this._trail.length) * 0.6;
         if (i === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       }
@@ -815,8 +782,9 @@ class NinaSkyMapCard extends HTMLElement {
       {
         name: "trail_length",
         label: "Trail length",
-        helper: "Past pointing positions to draw, one per poll: 60 is about 10 minutes "
-          + "at the default interval. Starts empty when the page loads.",
+        helper: "Past pointing positions to draw, one per change in position: 60 is "
+          + "about 10 minutes of tracking at the default interval. Starts empty when "
+          + "the page loads.",
         default: DEFAULT_TRAIL_LENGTH,
         selector: { number: { min: 0, mode: "box" } },
       },
@@ -841,7 +809,6 @@ class NinaSkyMapCard extends HTMLElement {
 }
 
 function raToString(ra_h) {
-  if (!ra_h && ra_h !== 0) return "—";
   const h  = Math.floor(ra_h);
   const m  = Math.floor((ra_h - h) * 60);
   const s  = Math.floor(((ra_h - h) * 60 - m) * 60);
@@ -849,7 +816,6 @@ function raToString(ra_h) {
 }
 
 function decToString(dec) {
-  if (dec === null || dec === undefined) return "—";
   const sign = dec >= 0 ? "+" : "−";
   const abs  = Math.abs(dec);
   const d    = Math.floor(abs);

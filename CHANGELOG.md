@@ -45,6 +45,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   unit test holds it to `manifest.json`'s, so a release bumps it in one place
   and CI fails if it is forgotten (#353). Every card registers itself through
   `registerCard()`, which logs the card's version to the browser console.
+- **The image panel card keeps one field for whether a frame is on screen** (#356).
+  `_shown` holds the frame on screen, and the refresh check and the click
+  handler test it against `null`; there is no separate `_hasImage` flag to
+  keep in step with it. Behaviour is unchanged.
 
 ### Removed
 
@@ -177,6 +181,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   exactly as the rig reports them** (#326). A filter named in the profile, or
   a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
   and markup in either shows as text rather than running in the dashboard.
+- **The sky map shows the ordinary pointer over the map** (#355), which
+  answers neither a click nor a hover. The trail length's editor help and
+  `docs/reference.md` say the trail gains a point per change in position: a
+  parked or stopped mount adds none, and nor does one below the horizon.
 
 ## [2.11.0] - 2026-12-04
 
