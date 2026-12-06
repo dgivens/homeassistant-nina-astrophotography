@@ -173,6 +173,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   exactly as the rig reports them** (#326). A filter named in the profile, or
   a weather driver's own name, that holds `<`, `>`, `&` or `"` reads as typed,
   and markup in either shows as text rather than running in the dashboard.
+- **The sky map shows the ordinary pointer over the map** (#355), which
+  answers neither a click nor a hover. The trail length's editor help and
+  `docs/reference.md` say the trail gains a point per change in position: a
+  parked or stopped mount adds none, and nor does one below the horizon.
 
 ## [2.11.0] - 2026-12-04
 

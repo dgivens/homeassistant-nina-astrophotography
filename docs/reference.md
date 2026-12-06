@@ -440,7 +440,7 @@ No options of its own.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `trail_length` | `60` | Past pointing positions to draw, one per poll, 0 or more: 60 is about 10 minutes. |
+| `trail_length` | `60` | Past pointing positions to draw, one per change in position, 0 or more: 60 is about 10 minutes of tracking. |
 | `map_size` | `320` | The map's width and height in px, 200 to 800. |
 | `latitude` | the site N.I.N.A. reports, else Home Assistant's location | Override the site latitude, north positive. Moves only the star field. A value outside -90 to 90 is ignored, like an empty one. |
 
