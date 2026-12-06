@@ -143,41 +143,36 @@ export function galacticToEquatorial(l_deg, b_deg) {
   return { ra: (((ra % 360) + 360) % 360) / 15, dec };
 }
 
+// How far below the horizon the band is drawn: far enough that the disc's clip,
+// not the end of a stroke, cuts it along the horizon, while the projection
+// stays finite.
+const BAND_BELOW_HORIZON = -60;
+
 /** The galactic equator between longitudes `from` and `to`, as runs of
-    {alt, az} points above the horizon. A run ends exactly on the horizon
-    wherever the equator sets, so no stroke joins two points across the disc.
-    A whole circle that is up at l = 0 is one run through it, not two meeting
-    there. */
+    {alt, az} points down to `BAND_BELOW_HORIZON`. A whole circle starts and
+    ends at its lowest point, which is below the horizon, so the arc above it
+    is one run. */
 export function galacticEquator(lat_deg, lst_h, from = 0, to = 360, step = 2) {
   const at = (l) => {
     const { ra, dec } = galacticToEquatorial(l, 0);
-    return { l, ...equToHoriz(ra, dec, lat_deg, lst_h) };
+    return equToHoriz(ra, dec, lat_deg, lst_h);
   };
-  const horizon = (a, b) => {
-    const p = at(a.l + (b.l - a.l) * a.alt / (a.alt - b.alt));
-    return { alt: 0, az: p.az };
-  };
+  const n = Math.ceil((to - from) / step);
+  let points = Array.from({ length: n + 1 }, (_, i) => at(Math.min(from + i * step, to)));
+  if (to - from >= 360) {
+    points.pop();
+    const low = points.reduce((m, p, i) => (p.alt < points[m].alt ? i : m), 0);
+    points = [...points.slice(low), ...points.slice(0, low + 1)];
+  }
   const runs = [];
   let run = null;
-  let prev = null;
-  const n = Math.ceil((to - from) / step);
-  for (let i = 0; i <= n; i++) {
-    const p = at(Math.min(from + i * step, to));
-    const up = p.alt >= 0;
-    if (prev && up !== prev.alt >= 0) {
-      const edge = horizon(prev, p);
-      if (up) runs.push(run = [edge]);
-      else { run.push(edge); run = null; }
+  for (const p of points) {
+    if (p.alt < BAND_BELOW_HORIZON) {
+      run = null;
+      continue;
     }
-    if (up) {
-      if (!run) runs.push(run = []);
-      run.push({ alt: p.alt, az: p.az });
-    }
-    prev = p;
-  }
-  if (to - from >= 360 && runs.length > 1 && run) {
-    runs[0] = [...run, ...runs[0].slice(1)];
-    runs.pop();
+    if (!run) runs.push(run = []);
+    run.push(p);
   }
   return runs;
 }
@@ -799,6 +794,8 @@ class NinaSkyMapCard extends HTMLElement {
       { from: -45, to: 45, width: 0.24, color: "rgba(150,170,220,0.02)" },
       { from: -25, to: 25, width: 0.3, color: "rgba(150,170,220,0.02)" },
     ];
+    ctx.save();
+    ctx.lineCap = "round";
     for (const { from, to, width, color } of bands) {
       ctx.beginPath();
       for (const run of galacticEquator(lat, lst, from, to)) {
@@ -812,6 +809,7 @@ class NinaSkyMapCard extends HTMLElement {
       ctx.lineWidth = width * R;
       ctx.stroke();
     }
+    ctx.restore();
   }
 
   static getConfigForm() {

@@ -112,9 +112,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The sky map's Milky Way is the galactic equator** (#346), projected from
   the mount's sidereal time and the site latitude as the stars are, so it
   turns with them through the night and passes through Cygnus, Cassiopeia,
-  Auriga, Orion and Scorpius where they are up. It is wider and brighter
-  across the galactic centre, ends at the horizon, and is drawn only while the
-  mount reports a sidereal time, like the stars.
+  Auriga, Gemini and Monoceros beside Orion, and the tail of Scorpius into
+  Sagittarius where they are up. It is wider and brighter across the galactic
+  centre, is cut along the horizon, and is drawn only while the mount reports
+  a sidereal time, like the stars.
 - **The cards' charts read a theme's text colour in any CSS colour syntax.**
   A theme whose `--primary-text-color` is written as `color-mix()`,
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
