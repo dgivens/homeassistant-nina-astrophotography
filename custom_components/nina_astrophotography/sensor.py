@@ -754,6 +754,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         kind="guider",
         # `switch.guider` cannot tell a lost lock from a settled one; this can.
         value=read_field("guider", "state"),
+        attributes=lambda data: {"star_losses_30m": data.star_losses},
     ),
     NinaSensorDescription(
         key="guider_rms_total",

@@ -33,6 +33,7 @@ WAIT_ENDS_AT = "sensor.n_i_n_a_wait_ends_at"
 LAST_FRAME_AT = "sensor.n_i_n_a_last_frame_at"
 EXPOSURE_END = "sensor.n_i_n_a_camera_exposure_end"
 COVER_STATE = "sensor.n_i_n_a_flat_panel_cover_state"
+GUIDER_STATUS = "sensor.n_i_n_a_guider_status"
 GUIDER_RMS = (
     "sensor.n_i_n_a_guider_rms_total",
     "sensor.n_i_n_a_guider_rms_ra",
@@ -236,6 +237,30 @@ async def test_guide_rms_carries_the_limits_it_is_judged_against(
     attributes = state_of(hass, GUIDER_RMS[0]).attributes
 
     assert (attributes["rms_early_warning"], attributes["rms_danger"]) == limits
+
+
+@pytest.mark.synthetic
+async def test_the_guider_status_counts_guide_stars_lost_mid_guiding(
+    hass: HomeAssistant, advance
+) -> None:
+    for state in ("imaging_guiding", "guider_lost_lock") * 3:
+        await advance(state)
+
+    assert state_of(hass, GUIDER_STATUS).attributes["star_losses_30m"] == 3
+
+
+@pytest.mark.synthetic
+async def test_a_lock_lost_to_a_stop_is_not_counted_as_a_star_lost(
+    hass: HomeAssistant, advance, push
+) -> None:
+    """N.I.N.A. stops the guider itself for autofocus and slews, and the stop
+    leaves `LostLock` behind. Fabricates the bare `GUIDER-STOP` push.
+    """
+    await advance("imaging_guiding")
+    push({"Event": "GUIDER-STOP"})
+    await advance("guider_lost_lock")
+
+    assert state_of(hass, GUIDER_STATUS).attributes["star_losses_30m"] == 0
 
 
 async def test_the_sequence_target_is_the_one_the_scheduler_announced(

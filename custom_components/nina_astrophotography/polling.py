@@ -180,6 +180,59 @@ class StaleLostLockLatch:
         )
 
 
+# How far back repeated star losses are counted.
+STAR_LOSS_WINDOW = timedelta(minutes=30)
+
+
+class StarLosses:
+    """How often the guide star was lost mid-guiding over the last
+    `STAR_LOSS_WINDOW`, as patchy cloud loses it again and again: `Guiding`
+    on one poll and `LostLock` on the next.
+
+    A loss counts only when nothing else explains it. N.I.N.A. stops the
+    guider itself for an autofocus run, a slew and a meridian flip, and a stop
+    that interrupts guiding leaves `LostLock` behind, so most `LostLock`s are
+    a stop's. An autofocus run that keeps guiding can also defocus an
+    off-axis guider's star out of reach. Across an outage the `Guiding`
+    before it says nothing about what came between, so that counts neither.
+
+    Held in memory only: the count starts again with Home Assistant.
+    """
+
+    def __init__(self) -> None:
+        self._state: str | None = None
+        self._polled_at: datetime | None = None
+        self._losses: deque[datetime] = deque()
+
+    def observe(
+        self,
+        state: str | None,
+        at: datetime,
+        *,
+        stopped: bool,
+        flipping: bool,
+        autofocusing: bool,
+    ) -> None:
+        """One poll: the guider `state` read at `at`, and whether a stop, a
+        meridian flip or an autofocus run is in force.
+        """
+        if (
+            state == "LostLock"
+            and self._state == "Guiding"
+            and self._polled_at is not None
+            and at - self._polled_at <= _POLL_GAP
+            and not (stopped or flipping or autofocusing)
+        ):
+            self._losses.append(at)
+        self._state, self._polled_at = state, at
+
+    def count(self, now: datetime) -> int:
+        """The losses inside the window ending `now`."""
+        while self._losses and now - self._losses[0] >= STAR_LOSS_WINDOW:
+            self._losses.popleft()
+        return len(self._losses)
+
+
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.
 _COVER_FAULTS = frozenset({"NeitherOpenNorClosed", "Error"})
 
