@@ -17,7 +17,7 @@ import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
 import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
-import { THEME, applyTheme, palette } from "./nina-theme.js";
+import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
 
@@ -203,29 +203,18 @@ function filterColours(slots, names) {
 }
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
   :host {
     /* A custom element is inline by default, and a ResizeObserver watching an
        inline box does not report the card getting wider, which is what
        redraws the charts. */
     display: block;
-    --card-bg: var(--ha-card-background, var(--card-background-color, #1c1c2e));
-    --card-border: var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-  ha-card {
-    background: var(--card-bg);
-    color: var(--text);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    overflow: hidden;
-    padding: 0;
   }
   .header {
     display: flex; align-items: center; gap: 10px;
     padding: 14px 18px 10px;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--border);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title { font-size: 1.05rem; font-weight: 600; flex: 1; }
@@ -239,7 +228,7 @@ const STYLE = `
   .stat-box {
     flex: 1;
     background: color-mix(in srgb, var(--ink) 4%, transparent);
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 10px 12px;
     display: flex; flex-direction: column; gap: 2px;

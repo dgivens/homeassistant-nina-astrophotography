@@ -62,7 +62,7 @@ import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js"
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { aduFullScale, clock, hfrGrade, quantityIn, safe, shown } from "./nina-units.js";
-import { ON_IMAGE, THEME, applyTheme, palette } from "./nina-theme.js";
+import { CARD_STYLE, ON_IMAGE, applyTheme, palette } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
 
@@ -136,24 +136,13 @@ function hideUntilLoaded(img) {
 }
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
   :host {
     /* A custom element is inline by default, and a ResizeObserver watching an
        inline box does not report the card getting wider — which is what
        redraws the ADU range. */
     display: block;
-    --bg:      var(--ha-card-background, var(--card-background-color, #12121e));
-    --border:  var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-  ha-card {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
-    padding: 0;
   }
 
   .header {

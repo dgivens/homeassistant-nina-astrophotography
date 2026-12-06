@@ -26,7 +26,7 @@ import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
   flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, missing,
 } from "./nina-units.js";
-import { THEME, applyTheme } from "./nina-theme.js";
+import { CARD_STYLE, applyTheme } from "./nina-theme.js";
 
 const VERSION = "2.11.0";
 
@@ -175,22 +175,9 @@ export function galacticEquator(lat_deg, lst_h, from = 0, to = 360, step = 2) {
 }
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
-  :host {
-    --bg: var(--ha-card-background, var(--card-background-color, #12121e));
-    --border: var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-  ha-card {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
-    padding: 0;
-    user-select: none;
-  }
+  ha-card { user-select: none; }
   .header {
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;
