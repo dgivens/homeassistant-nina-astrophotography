@@ -11,7 +11,7 @@
  *   cover_stuck_after: 60   # seconds a flat cover may read part-way, 20–600
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -181,7 +181,7 @@ const STYLE = `
     gap: 10px;
     padding: 14px 18px 10px;
     border-bottom: 1px solid var(--card-border);
-    background: rgba(123,141,232,0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title {
     font-size: 1.05rem;
@@ -204,8 +204,8 @@ const STYLE = `
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: rgba(91,207,207,0.08);
-    border: 1px solid rgba(91,207,207,0.2);
+    background: color-mix(in srgb, var(--accent2) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent2) 20%, transparent);
     border-radius: 10px;
     padding: 10px 14px;
   }
@@ -229,8 +229,8 @@ const STYLE = `
   .session-banner.unreachable {
     justify-content: flex-start;
     gap: 12px;
-    background: rgba(244,162,97,0.10);
-    border-color: rgba(244,162,97,0.30);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+    border-color: color-mix(in srgb, var(--warn) 30%, transparent);
   }
   .session-banner .icon { font-size: 1.5rem; flex-shrink: 0; }
   .session-banner .label { font-size: 1rem; font-weight: 700; color: var(--warn); }
@@ -256,7 +256,7 @@ const STYLE = `
     font-size: 0.72rem;
     font-weight: 500;
   }
-  .equip-chip.connected { border-color: rgba(87,204,153,0.4); }
+  .equip-chip.connected { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
   .equip-chip.disconnected { opacity: 0.5; }
   .equip-chip.fault { border-color: var(--danger); color: var(--danger); }
   .equip-chip.warn { border-color: var(--warn); color: var(--warn); }
@@ -345,9 +345,9 @@ const STYLE = `
   }
   .nina-btn:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
   .nina-btn:not(:disabled):active { transform: scale(0.97); }
-  .nina-btn.primary { background: rgba(123,141,232,0.18); border-color: var(--accent); color: var(--accent); }
-  .nina-btn.danger  { background: rgba(231,111,81,0.15); border-color: var(--danger); color: var(--danger); }
-  .nina-btn.success { background: rgba(87,204,153,0.15); border-color: var(--success); color: var(--success); }
+  .nina-btn.primary { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent); }
+  .nina-btn.danger  { background: color-mix(in srgb, var(--danger) 15%, transparent); border-color: var(--danger); color: var(--danger); }
+  .nina-btn.success { background: color-mix(in srgb, var(--success) 15%, transparent); border-color: var(--success); color: var(--success); }
   .nina-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   /* ── Status dots ── */
@@ -374,8 +374,8 @@ const STYLE = `
   /* ── Flip alert ── */
   .flip-alert {
     display: flex; align-items: center; gap: 8px;
-    background: rgba(244,162,97,0.12);
-    border: 1px solid rgba(244,162,97,0.4);
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
     border-radius: 8px; padding: 7px 12px;
     font-size: 0.78rem; color: var(--warn);
   }
@@ -399,12 +399,13 @@ class NinaObservatoryCard extends HTMLElement {
   }
 
   setConfig(config) {
-    const stuckAfter = Number(config?.cover_stuck_after);
     this._config = {
       ...config,
-      cover_stuck_after: stuckAfter > 0
-        ? Math.min(Math.max(stuckAfter, MIN_COVER_STUCK_AFTER), MAX_COVER_STUCK_AFTER)
-        : DEFAULT_COVER_STUCK_AFTER,
+      cover_stuck_after: numberOption(config?.cover_stuck_after, {
+        min: MIN_COVER_STUCK_AFTER,
+        max: MAX_COVER_STUCK_AFTER,
+        fallback: DEFAULT_COVER_STUCK_AFTER,
+      }),
     };
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);

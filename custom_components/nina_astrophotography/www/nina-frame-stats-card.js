@@ -226,7 +226,7 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 14px 18px 10px;
     border-bottom: 1px solid var(--card-border);
-    background: rgba(123,141,232,0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title { font-size: 1.05rem; font-weight: 600; flex: 1; }
   .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
@@ -247,9 +247,9 @@ const STYLE = `
   .stat-box .label { font-size: 0.6rem; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
   .stat-box .value { font-size: 1.05rem; font-weight: 700; }
   .stat-box .sub { font-size: 0.65rem; color: var(--muted); }
-  .stat-box.trend-improving { border-color: rgba(87,204,153,0.4); }
-  .stat-box.trend-degrading { border-color: rgba(231,111,81,0.4); }
-  .stat-box.trend-stable    { border-color: rgba(91,207,207,0.3); }
+  .stat-box.trend-improving { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+  .stat-box.trend-degrading { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+  .stat-box.trend-stable    { border-color: color-mix(in srgb, var(--accent2) 30%, transparent); }
   .stat-box.scoped { min-width: 0; }
   .stat-box.scoped .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stat-box .sub .when { white-space: nowrap; }

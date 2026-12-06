@@ -321,3 +321,34 @@ def test_the_documented_action_fields_are_the_translated_ones() -> None:
     }
 
     assert documented == translated
+
+
+# The sky map paints its sky dark in every theme, so the literals in its
+# `_draw…` methods are right there; its header and CSS are on the themed card.
+SKY_PAINTED = {"nina-sky-map-card.js"}
+CANVAS_METHOD = re.compile(r"^  _draw\w*\(.*?^  \}$", re.MULTILINE | re.DOTALL)
+PALETTE = re.compile(r'\w+: "#([0-9a-f]{6})"')
+
+
+@cache
+def _palette_literal() -> re.Pattern[str]:
+    """An `rgb()` or `rgba()` spelling any accent of either palette."""
+    theme = (WWW_DIR / "nina-theme.js").read_text(encoding="utf-8")
+    triples = {
+        r"\s*,\s*".join(str(int(hex_[i : i + 2], 16)) for i in (0, 2, 4))
+        for hex_ in PALETTE.findall(theme)
+    }
+    assert len(triples) == 10, "nina-theme.js should declare five accents, twice"
+    return re.compile(rf"rgba?\(\s*(?:{'|'.join(sorted(triples))})\s*[,)]")
+
+
+@pytest.mark.parametrize("card", CARDS, ids=lambda p: p.name)
+def test_no_card_spells_an_accent_as_a_colour_literal(card: Path) -> None:
+    """A literal keeps the dark accent on a light theme, which swaps in darker
+    ones through the `--accent` variables; mix a wash with `color-mix()`, and a
+    canvas colour through `palette()`.
+    """
+    code = _code(card)
+    if card.name in SKY_PAINTED:
+        code = CANVAS_METHOD.sub("", code)
+    assert not _palette_literal().findall(code)

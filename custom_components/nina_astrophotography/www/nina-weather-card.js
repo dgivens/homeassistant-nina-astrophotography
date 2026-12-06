@@ -32,7 +32,7 @@
  * "Conditions safe" banner over them gives way to the warning.
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -58,7 +58,7 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;
     border-bottom: 1px solid var(--border);
-    background: rgba(123,141,232,0.07);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   .title { font-size: 1rem; font-weight: 600; flex: 1; }
   .sub { font-size: 0.68rem; color: var(--muted); margin-top: 1px; }
@@ -71,24 +71,24 @@ const STYLE = `
     transition: background 0.4s, border-color 0.4s;
   }
   .safety-banner.safe {
-    background: rgba(87,204,153,0.10);
-    border-bottom-color: rgba(87,204,153,0.25);
+    background: color-mix(in srgb, var(--success) 10%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--success) 25%, transparent);
   }
   .safety-banner.unsafe {
-    background: rgba(231,111,81,0.14);
-    border-bottom-color: rgba(231,111,81,0.35);
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--danger) 35%, transparent);
     animation: pulse-unsafe 2s ease-in-out infinite;
   }
   .safety-banner.unknown {
     background: color-mix(in srgb, var(--ink) 4%, transparent);
   }
   .safety-banner.unreachable, .safety-banner.frozen {
-    background: rgba(244,162,97,0.10);
-    border-bottom-color: rgba(244,162,97,0.30);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--warn) 30%, transparent);
   }
   @keyframes pulse-unsafe {
-    0%,100%{ background: rgba(231,111,81,0.14); }
-    50%    { background: rgba(231,111,81,0.22); }
+    0%,100%{ background: color-mix(in srgb, var(--danger) 14%, transparent); }
+    50%    { background: color-mix(in srgb, var(--danger) 22%, transparent); }
   }
   .safety-icon { font-size: 1.8rem; flex-shrink: 0; }
   .safety-text .label { font-size: 1rem; font-weight: 700; }
@@ -123,8 +123,8 @@ const STYLE = `
     display: flex; flex-direction: column; gap: 3px;
     transition: border-color 0.2s;
   }
-  .w-cell.warn  { border-color: rgba(244,162,97,0.45); }
-  .w-cell.danger{ border-color: rgba(231,111,81,0.55); }
+  .w-cell.warn  { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+  .w-cell.danger{ border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
   .w-cell .icon { font-size: 1rem; margin-bottom: 1px; }
   .w-cell .lbl  { font-size: 0.6rem; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
   .w-cell .val  { font-size: 0.9rem; font-weight: 700; }
@@ -159,8 +159,8 @@ const STYLE = `
   .dew-alert {
     display: flex; align-items: center; gap: 8px;
     padding: 8px 12px; border-radius: 8px;
-    background: rgba(244,162,97,0.12);
-    border: 1px solid rgba(244,162,97,0.35);
+    background: color-mix(in srgb, var(--warn) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
     font-size: 0.75rem; color: var(--warn);
   }
 
@@ -195,14 +195,7 @@ const LIMITS = {
   seeing_warn: 3,
   seeing_danger: 5,
 };
-
-// Coerced, because YAML hands back a string as readily as a number, and `null`
-// for a key left empty. `Number` reads `null` and a blank string as 0.
-function limit(value, fallback) {
-  const text = typeof value === "string" ? value.trim() : value;
-  const n = text === null || text === "" ? NaN : Number(text);
-  return Number.isFinite(n) ? n : fallback;
-}
+const PERCENT = { min: 0, max: 100 };
 
 // " since HH:MM", or nothing without a time.
 function since(ms) {
@@ -232,17 +225,18 @@ class NinaWeatherCard extends HTMLElement {
     const cfg = config || {};
     this._config = cfg;
     this._limits = {
-      dewMargin: limit(cfg.dew_margin, LIMITS.dew_margin),
-      tempHigh: limit(cfg.temperature_high, LIMITS.temperature_high),
-      tempLow: limit(cfg.temperature_low, LIMITS.temperature_low),
-      humidWarn: limit(cfg.humidity_warn, LIMITS.humidity_warn),
-      humidDanger: limit(cfg.humidity_danger, LIMITS.humidity_danger),
-      windWarn: limit(cfg.wind_warn, LIMITS.wind_warn),
-      windDanger: limit(cfg.wind_danger, LIMITS.wind_danger),
-      cloudWarn: limit(cfg.cloud_warn, LIMITS.cloud_warn),
-      cloudDanger: limit(cfg.cloud_danger, LIMITS.cloud_danger),
-      seeingWarn: limit(cfg.seeing_warn, LIMITS.seeing_warn),
-      seeingDanger: limit(cfg.seeing_danger, LIMITS.seeing_danger),
+      // Each held to the range its editor field offers.
+      dewMargin: numberOption(cfg.dew_margin, { min: 0, fallback: LIMITS.dew_margin }),
+      tempHigh: numberOption(cfg.temperature_high, { fallback: LIMITS.temperature_high }),
+      tempLow: numberOption(cfg.temperature_low, { fallback: LIMITS.temperature_low }),
+      humidWarn: numberOption(cfg.humidity_warn, { ...PERCENT, fallback: LIMITS.humidity_warn }),
+      humidDanger: numberOption(cfg.humidity_danger, { ...PERCENT, fallback: LIMITS.humidity_danger }),
+      windWarn: numberOption(cfg.wind_warn, { min: 0, fallback: LIMITS.wind_warn }),
+      windDanger: numberOption(cfg.wind_danger, { min: 0, fallback: LIMITS.wind_danger }),
+      cloudWarn: numberOption(cfg.cloud_warn, { ...PERCENT, fallback: LIMITS.cloud_warn }),
+      cloudDanger: numberOption(cfg.cloud_danger, { ...PERCENT, fallback: LIMITS.cloud_danger }),
+      seeingWarn: numberOption(cfg.seeing_warn, { min: 0, fallback: LIMITS.seeing_warn }),
+      seeingDanger: numberOption(cfg.seeing_danger, { min: 0, fallback: LIMITS.seeing_danger }),
     };
     // Off only when set false: the editor sends a cleared toggle as `undefined`.
     this._showSkyBrightness = cfg.show_sky_brightness !== false;
@@ -673,7 +667,7 @@ class NinaWeatherCard extends HTMLElement {
     const number = (unit, extra = {}) => ({
       selector: { number: { step: "any", mode: "box", unit_of_measurement: unit, ...extra } },
     });
-    const percent = number("%", { min: 0, max: 100 });
+    const percent = number("%", PERCENT);
     // Nameless, so each limit stays a top-level key instead of nesting under it.
     const pair = (schema) => ({ type: "grid", name: "", schema });
     return configForm([

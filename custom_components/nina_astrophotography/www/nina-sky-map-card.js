@@ -20,7 +20,7 @@
  *   prefix: n_i_n_a     # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
+import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
@@ -32,6 +32,8 @@ const VERSION = "2.11.0";
 
 const DEFAULT_TRAIL_LENGTH = 60;
 const DEFAULT_MAP_SIZE = 320;
+const MIN_MAP_SIZE = 200;
+const MAX_MAP_SIZE = 800;
 
 // The map is painted when what it shows changes. The flip warning's pulse is
 // the only motion between two reports, and runs at this interval; a viewer who
@@ -141,7 +143,7 @@ const STYLE = `
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;
     border-bottom: 1px solid var(--border);
-    background: rgba(123,141,232,0.07);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   .header .title { font-size: 1rem; font-weight: 600; flex: 1; }
   .header .sub { font-size: 0.68rem; color: var(--muted); margin-top: 1px; }
@@ -221,8 +223,14 @@ class NinaSkyMapCard extends HTMLElement {
     // Per key: the editor sends a cleared field as `undefined`.
     this._config = {
       ...config,
-      trail_length: config.trail_length ?? DEFAULT_TRAIL_LENGTH,
-      map_size: config.map_size ?? DEFAULT_MAP_SIZE,
+      trail_length: numberOption(config.trail_length, {
+        min: 0, integer: true, fallback: DEFAULT_TRAIL_LENGTH,
+      }),
+      map_size: numberOption(config.map_size, {
+        min: MIN_MAP_SIZE, max: MAX_MAP_SIZE, integer: true, fallback: DEFAULT_MAP_SIZE,
+      }),
+      // `null` falls through to the site, and so does a latitude no place has.
+      latitude: numberOption(config.latitude, { min: -90, max: 90, clamp: false }),
       prefix: config.prefix || DEFAULT_PREFIX,
     };
     this._rig = new RigEntities(this._config.prefix, this._config.device_id);
@@ -339,7 +347,7 @@ class NinaSkyMapCard extends HTMLElement {
   // configured site (readable with the mount disconnected), else Home
   // Assistant's own location.
   _latitude() {
-    if (this._config.latitude !== undefined) return this._config.latitude;
+    if (this._config.latitude !== null) return this._config.latitude;
     const site = this._f(this._eid("sensor", "site_latitude"));
     if (site !== null) return site;
     const home = this._hass?.config?.latitude;
@@ -757,7 +765,9 @@ class NinaSkyMapCard extends HTMLElement {
         label: "Map size",
         helper: "Width and height. Fixed; does not follow the card's width.",
         default: DEFAULT_MAP_SIZE,
-        selector: { number: { min: 200, max: 800, mode: "box", unit_of_measurement: "px" } },
+        selector: {
+          number: { min: MIN_MAP_SIZE, max: MAX_MAP_SIZE, mode: "box", unit_of_measurement: "px" },
+        },
       },
       {
         name: "latitude",

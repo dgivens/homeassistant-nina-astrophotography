@@ -55,6 +55,20 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **Every card reads its numeric options the same way** (#328). A number
+  given as text counts, a number outside the option's range is taken as the
+  nearest end of it, and an empty value or one that is not a number is the
+  default, as [docs/reference.md](docs/reference.md#card-options) says. The
+  image panel's main frame loads at any `quality` rather than showing "No
+  image captured yet" outside 1 to 100, and its `strip_count` stays within 1
+  to 20 rather than dropping the oldest frames below 1. Out of range, the live
+  stack's `quality` and the site camera's `refresh_interval` take the nearest
+  end of 1 to 100 and 2 to 3600, the autofocus card's `temperature_delta` of
+  0.1 to 10, and the weather card's limits of the ranges its editor offers. A
+  `temperature_delta` of 0 or less uses the sequence's trigger, as an empty
+  one does. A sky map `latitude` left empty projects the star field from
+  N.I.N.A.'s site, then Home Assistant's location, rather than the equator,
+  and so does one outside -90 to 90.
 - **The sky map, autofocus and frame statistics cards tell a lost link to
   N.I.N.A. from a mount that is off or a rig with nothing to report** (#329).
   As the other cards do, they dim their last readings from the first missed
@@ -93,6 +107,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   `oklch()`, `lab()` or `color()` draws the ADU range, autofocus curve,
   sparklines and wind rose in its own text colour, and a dark theme keeps the
   cards' pale accents, rather than near-black ink on a dark card (#335).
+- **The autofocus, frame statistics, image panel, observatory, weather and
+  sky map cards tint in the light theme's darker accents** (#336). Their
+  header washes, badges, alert boxes, status borders and buttons mix the
+  card's accent variables, as the live stack and site camera do, so a light
+  theme draws them in the same darker blue, teal, orange, red and green as the
+  text they frame; a dark theme draws them unchanged. The unit suite fails a
+  card that spells an accent as an `rgb()` or `rgba()` literal, outside the
+  sky map's drawing of its sky.
 - **The frame statistics card's exposure box shows a sub-second or
   fractional exposure as it was taken** (#333), to three significant figures:
   a 0.5 s light reads `0.5`, a 2.5 s one `2.5` and a 600 s one `600`.
