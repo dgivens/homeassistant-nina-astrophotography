@@ -303,6 +303,7 @@ def _recent_lights(data: NinaData) -> tuple[Mapping[str, Any], ...]:
             "offset": frame.offset,
             "hfr": frame.hfr,
             "stars": frame.stars,
+            "rms": frame.rms_arcsec,
             "mean": frame.mean,
             "median": frame.median,
             "max": frame.max,
