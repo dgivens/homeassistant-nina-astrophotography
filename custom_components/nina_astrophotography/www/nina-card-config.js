@@ -14,8 +14,9 @@ const DOCUMENTATION = "https://github.com/dgivens/homeassistant-nina-astrophotog
 /**
  * Define the card's element, list it in the card picker, and log its version.
  *
- * Guarded: a stale 1.4.5 `/local/` resource defining the same tag would
- * otherwise throw and abort the rest of the card's module.
+ * Guarded: a second definition of the same tag, from a stale 1.4.5 `/local/`
+ * resource or a second copy of the module under another URL, would otherwise
+ * throw and abort the rest of the card's module.
  */
 export function registerCard(tag, element, { name, description, preview }) {
   if (!customElements.get(tag)) customElements.define(tag, element);

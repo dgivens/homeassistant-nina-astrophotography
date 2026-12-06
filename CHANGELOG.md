@@ -42,10 +42,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   beside one of their warnings, and the collapsed cards with what they keep
   on screen (#378).
 - **The cards' version is defined once**, in `nina-card-config.js`, and a
-  unit test holds it to `manifest.json`'s, so a release bumps one card file
-  rather than eight (#353). Every card registers itself through the same
-  `registerCard()`, and logs its version to the browser console in one
-  colour scheme.
+  unit test holds it to `manifest.json`'s, so a release bumps it in one place
+  and CI fails if it is forgotten (#353). Every card registers itself through
+  `registerCard()`, which logs the card's version to the browser console.
 
 ### Removed
 
