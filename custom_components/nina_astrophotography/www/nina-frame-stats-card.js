@@ -218,7 +218,11 @@ const STYLE = `
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title { font-size: 1.05rem; font-weight: 600; flex: 1; }
-  .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
+  .header .heading { flex: 1; min-width: 0; }
+  .header .subtitle {
+    font-size: 0.72rem; color: var(--muted); margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
   /* Readings N.I.N.A. has not confirmed since it stopped answering */
   .body.stale { opacity: 0.5; }
@@ -239,14 +243,14 @@ const STYLE = `
   .stat-box.trend-improving { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
   .stat-box.trend-degrading { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
   .stat-box.trend-stable    { border-color: color-mix(in srgb, var(--accent2) 30%, transparent); }
-  .stat-box.scoped { min-width: 0; }
   .stat-box.scoped .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stat-box .sub .when { white-space: nowrap; }
-  /* A filter's name, whatever its length, is cut short before its label wraps
-     or loses the words after it. */
-  .stat-box:has(> .label.named) { min-width: 0; }
-  .stat-box .label.named { display: flex; gap: 0.35em; white-space: nowrap; }
+  /* A filter's name, whatever its length, is cut short rather than wrapped:
+     in a label before the words after it, and in a line under a reading. */
+  .stat-row > .stat-box { min-width: 0; }
+  .stat-box .label.named { display: flex; align-items: center; gap: 0.35em; white-space: nowrap; }
   .stat-box .label.named .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .stat-box .sub.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* ── Chart section ── */
   .chart-section { display: flex; flex-direction: column; gap: 4px; }
@@ -342,10 +346,11 @@ function rowHours(row) {
   return typeof hours === "number" ? hours.toFixed(1) : "—";
 }
 
-// A stat box's label naming a filter: the name is cut short, never the words
-// after it.
-function namedLabel(name, rest) {
-  return `<div class="label named"><span class="name">${name}</span><span>${rest}</span></div>`;
+// A stat box's label naming a filter, after its dot from the table's legend:
+// the name is cut short, never the words after it, and hovering shows it whole.
+function namedLabel(name, rest, colour) {
+  return `<div class="label named"><span class="filter-dot" style="background:${colour}"></span>`
+    + `<span class="name" title="${name}">${name}</span><span>${rest}</span></div>`;
 }
 
 class NinaFrameStatsCard extends HTMLElement {
@@ -528,6 +533,9 @@ class NinaFrameStatsCard extends HTMLElement {
     const integration  = hours === null ? "—" : hours.toFixed(1);
     const lastFilter   = safe(shown(stateOf(this._hass, this._eid("sensor", "last_image_filter"))));
     const byFilter = this._byFilter();
+    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
+    const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
+    const theme = palette(this);
     const { lost, stale } = this._link;
     // Nothing to show at all: the link was lost before this card saw it up.
     const unreachable = lost && !stale;
@@ -543,6 +551,9 @@ class NinaFrameStatsCard extends HTMLElement {
     const anchor = pinned === null ? null : this._lights[this._anchor] ?? null;
     const noLight = pinned !== null && anchor === null;
     const absent = `No recent ${pinnedName} light`;
+    // The first row's boxes are a third of the card wide, and the HFR box's
+    // label already names the filter.
+    const absentHere = "No recent light";
     let hfrLabel, lastHfr, lastStars, lastExposure, starsSub, exposureSub;
     if (pinned === null) {
       hfrLabel = `<div class="label">Last HFR</div>`;
@@ -553,15 +564,15 @@ class NinaFrameStatsCard extends HTMLElement {
       starsSub = "Last frame";
       exposureSub = lastFilter;
     } else {
-      hfrLabel = namedLabel(pinnedName, "HFR");
+      hfrLabel = namedLabel(pinnedName, "HFR", shade(colours.get(pinned), theme));
       lastHfr = anchor?.hfr ?? "—";
       lastStars = shown(anchor?.stars);
       lastExposure = seconds(anchor?.exposure);
-      starsSub = noLight ? absent : `Last ${pinnedName} frame`;
+      starsSub = noLight ? absentHere : "Last frame";
       // A light older than the newest says when it was taken, so its readings
       // do not pass for the sky as it is now.
       const taken = this._anchor === this._lights.length - 1 ? null : this._taken(anchor?.date);
-      exposureSub = noLight ? absent : [
+      exposureSub = noLight ? absentHere : [
         anchor.target && safe(anchor.target), taken && `<span class="when">${taken}</span>`,
       ].filter(Boolean).join(" · ");
     }
@@ -590,9 +601,6 @@ class NinaFrameStatsCard extends HTMLElement {
 
     const hasData = this._hfr.some(v => v !== null);
 
-    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
-    const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
-    const theme = palette(this);
     // In wheel order, as an imager reads a wheel; names it does not list last.
     const slotOf = (name) => (slots.includes(name) ? slots.indexOf(name) : slots.length);
     const filterEntries = Object.entries(byFilter).sort(([a], [b]) => slotOf(a) - slotOf(b));
@@ -615,8 +623,8 @@ class NinaFrameStatsCard extends HTMLElement {
     let sessionLabel, sessionAvgHfr, sessionBestHfr, sessionSub;
     if (boxFilter !== null) {
       const name = safe(boxFilter);
-      const row = byFilter[boxFilter];
-      sessionLabel = namedLabel(name, "avg / best");
+      const row = Object.hasOwn(byFilter, boxFilter) ? byFilter[boxFilter] : undefined;
+      sessionLabel = namedLabel(name, "avg / best", shade(colours.get(boxFilter), theme));
       sessionAvgHfr = row?.hfr_mean;
       sessionBestHfr = row?.hfr_best;
       sessionSub = row
@@ -647,7 +655,11 @@ class NinaFrameStatsCard extends HTMLElement {
       const hours = rowHours(row);
       const [avg, best] = [px(row?.hfr_mean), px(row?.hfr_best)];
       const title = on ? "Show the newest light again" : `Show the ${label} statistics`;
-      const spoken = `${label}: ${count} lights, ${hours} hours, HFR ${avg} average, ${best} best`;
+      const spoken = [
+        `${label}: ${count} light${row?.count === 1 ? "" : "s"}`,
+        hours !== "—" && `${hours} hours`,
+        `HFR ${avg} average, ${best} best`,
+      ].filter(Boolean).join(", ");
       return `<button type="button" class="filter-row" id="filter-row-${i}" aria-pressed="${on}"
           data-focus="filter:${label}" title="${title}" aria-label="${spoken}"
           style="--filter:${colour}">
@@ -670,9 +682,9 @@ class NinaFrameStatsCard extends HTMLElement {
       <ha-card>
         <div class="header"${fold.attrs("card")}>
           <span style="font-size:1.3rem">📊</span>
-          <div>
+          <div class="heading">
             <div class="title">Frame Statistics</div>
-            <div class="subtitle">${subtitle}</div>
+            <div class="subtitle" title="${subtitle}">${subtitle}</div>
           </div>
           ${CHEVRON}
         </div>
@@ -695,7 +707,7 @@ class NinaFrameStatsCard extends HTMLElement {
               <div class="stat-box trend-${trend}">
                 ${hfrLabel}
                 <div class="value">${parseFloat(lastHfr) ? parseFloat(lastHfr).toFixed(2) : "—"} <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">px</span></div>
-                <div class="sub">${noLight ? absent : `Rolling avg: ${parseFloat(rollingHfr) ? parseFloat(rollingHfr).toFixed(2) : "—"} px`}</div>
+                <div class="sub">${noLight ? absentHere : `Rolling avg: ${parseFloat(rollingHfr) ? parseFloat(rollingHfr).toFixed(2) : "—"} px`}</div>
               </div>
               <div class="stat-box">
                 <div class="label">Stars</div>
@@ -705,7 +717,9 @@ class NinaFrameStatsCard extends HTMLElement {
               <div class="stat-box">
                 <div class="label">Exposure</div>
                 <div class="value">${lastExposure} <span style="font-size:0.7rem;font-weight:400;color:var(--muted)">s</span></div>
-                <div class="sub">${exposureSub}</div>
+                ${pinned === null
+                  ? `<div class="sub clip" title="${lastFilter}">${exposureSub}</div>`
+                  : `<div class="sub">${exposureSub}</div>`}
               </div>
             </div>
 

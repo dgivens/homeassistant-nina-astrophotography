@@ -25,13 +25,12 @@
  * read that filter's newest light and its breakdown row, and the run ending at
  * that light scales the charts and bounds the trend. The `pinned_` scenarios
  * press rows, each followed by a `frame` step that draws what the press
- * queued. Pinning L reaches an
- * earlier run read across interleaved filters, and pinning O a run of one. A
- * filter with a breakdown row but no light in the series is reached by taking
- * the night's oldest light, its only O, out of the series: a night longer than
- * the series loses its first filters' lights that way while their rows stay.
- * A pin outlives a later update and a lost link, and goes with a breakdown
- * that no longer holds its filter.
+ * queued. Pinning L reaches an earlier run read across interleaved filters,
+ * and pinning O a run of one. A filter with a breakdown row but no light in
+ * the series is reached by taking the night's oldest light, its only O, out of
+ * the series: a night longer than the series loses its first filters' lights
+ * that way while their rows stay. A pin outlives a later update and a lost
+ * link, and goes with a breakdown that no longer holds its filter.
  *
  * No captured light lacks a reading or repeats one across a run, so those
  * scenarios edit the lights. None is shorter than 180 s either, so the short
@@ -220,8 +219,9 @@ export const scenarios = {
   // over the other filters.
   unfiltered_newest: { hass: (dump) => relabelled(dump, { S: null }).build() },
 
-  // Names as long as an owner types them: each is cut short in its table row
-  // and in the avg / best box's label, and no row wraps.
+  // Names as long as an owner types them: each is cut short in its table row,
+  // the avg / best box's label, the Exposure box and the header, and nothing
+  // wraps.
   long_names: {
     hass: (dump) =>
       relabelled(dump, {
@@ -229,7 +229,8 @@ export const scenarios = {
       }).build(),
   },
 
-  // `long_names` with the long S pinned: the HFR box's label is cut short too.
+  // `long_names` with the long S pinned: the HFR box's label is cut short too,
+  // and no box in the first row grows a line.
   long_names_pinned: {
     hass: (dump) =>
       relabelled(dump, {

@@ -44,6 +44,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   coloured dots are the charts' legend. Pressing a row shows that filter's
   statistics, and pressing it again goes back to the newest light. The table
   folds like the charts, and the fold is remembered per browser.
+- **The frame statistics card keeps a long filter name to one line** (#400).
+  On the narrowest 320 px column the name is cut short rather than wrapped,
+  and hovering shows it whole: a box label that names a filter starts with its
+  coloured dot, and the header and the Exposure box keep to one line.
 - **The card harness renders each card 320 px wide** (#343), the narrowest
   column a Sections view lays out, and `&width=500` renders at the widest.
 - **The README is shorter.** Each card has its own section with its type,
