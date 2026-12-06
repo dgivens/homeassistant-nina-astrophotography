@@ -14,6 +14,10 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
         with:
           enable-cache: true
+      # As in the ha job: the `needs_node` tests skip without node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
       - run: uv sync
       # -p no:homeassistant makes the runtime half of the seam guard meaningful
       # as a secondary; tests/unit/test_seam.py is the real check.

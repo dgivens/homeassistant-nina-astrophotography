@@ -474,7 +474,10 @@ class NinaObservatoryCard extends HTMLElement {
       wait.atMost ? "by" : wait.approx ? "until about" : "until"} ${
       new Date(wait.ends).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     const camConnected = reads(h, this._eid("sensor", "camera_state"));
-    const mntConnected = reads(h, this._eid("sensor", "mount_right_ascension"));
+    const parkedId     = this._eid("binary_sensor", "mount_at_park");
+    // The park row, which the status line and the fault read too: a user may
+    // disable the RA row.
+    const mntConnected = reads(h, parkedId);
     const focConnected = reads(h, this._eid("number", "focuser_position"));
     const fwConnected  = reads(h, this._eid("select", "filter", "filter_wheel_filter"));
     const gdrStatusId  = this._eid("sensor", "guider_status");
@@ -497,7 +500,6 @@ class NinaObservatoryCard extends HTMLElement {
     const guiderId     = this._eid("switch", "guider");
     const guiding      = onOff(h, guiderId) ?? trackingOn(h, gdrStatusId);
     const cooling      = onOff(h, this._eid("switch", "camera_cooler"));
-    const parkedId     = this._eid("binary_sensor", "mount_at_park");
     // No state reads as unparked on purpose: Park is an emergency control, and
     // a parked mount sent it again does nothing.
     const parked       = isOn(h, parkedId);
@@ -653,8 +655,7 @@ class NinaObservatoryCard extends HTMLElement {
       : autofocusing ? ["Autofocus", "dot-on"]
       : wait ? [waitCountdown(wait), "dot-on"]
       : seqRunning ? ["Session active", "dot-on"] : ["Standby", "dot-off"];
-    // The park row, not the RA probe, which a user may disable.
-    const mountStatus = !reads(h, parkedId) ? ""
+    const mountStatus = !mntConnected ? ""
       : parked ? " · Parked" : tracking ? " · Tracking" : " · Idle";
 
     // `off` is why the button is disabled, or empty for a live one.
@@ -735,9 +736,9 @@ class NinaObservatoryCard extends HTMLElement {
     // — guide RMS past its limit, the cooler off mid-session, a guider not
     // guiding while lights are saved, a device lost mid-session, or a mount
     // not known parked with the link down.
-    // Lost is a row reading `unavailable`, not a missing one: a user may disable
-    // an entity, and a disabled entity has no row at all.
-    const lost = (id) => seqRunning && !quiet && h.states[id]?.state === "unavailable";
+    // Lost is a row present with no reading, as the chips read it. An absent
+    // row is a disabled entity, which says nothing about the device.
+    const lost = (id) => seqRunning && !quiet && !!h.states[id] && !reads(h, id);
     const camLost = lost(this._eid("sensor", "camera_state"));
     const mntLost = lost(parkedId);
     const worstRms = worst([totalClass, rmsClass(rmsRa), rmsClass(rmsDec)]);

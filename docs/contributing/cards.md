@@ -29,10 +29,13 @@ self-registers each as a Lovelace resource — nothing for a user to copy into
 Both suites read the cards **as text** — `tests/unit/test_cards.py` checks the
 entity and attribute names they use, and `tests/ha/test_entity_resolver.py` and
 `test_card_units.py` run only `nina-entity-resolver.js` and `nina-units.js`,
-under node. Nothing below `setConfig`/`set hass`
-executes in CI: the shadow DOM, the canvases, and every branch deciding what to
-draw are reached by no test. Do not report a card change as verified on a green
-suite; say which of the two things below you actually ran.
+under node. Below `setConfig`/`set hass`, CI reaches only what a few unit
+tests drive through the harness: when the sky map paints and where its Milky
+Way lies, and the observatory's Camera and Mount chips, folded cues and fault
+line (`test_observatory_lost.py`). The shadow DOM, the layout, and every other
+branch deciding what to draw are reached by no test. Do not report a card
+change as verified on a green suite; say which of the two things below you
+actually ran.
 
 `tools/card-harness/` (its README has the commands) is how you reach them:
 
