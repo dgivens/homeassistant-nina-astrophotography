@@ -22,7 +22,7 @@
 
 import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
-import { RigEntities } from "./nina-entity-resolver.js";
+import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
   flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, missing,
 } from "./nina-units.js";
@@ -192,6 +192,9 @@ const STYLE = `
   .dot.warn { background: var(--warn); }
   .dot.off { background: var(--muted); }
 
+  /* Readings N.I.N.A. has not confirmed since it stopped answering */
+  ha-card.stale #hdr-sub, ha-card.stale .map-wrap, ha-card.stale .info-row { opacity: 0.5; }
+
   .no-mount {
     padding: 32px 16px; text-align: center;
     color: var(--muted); font-size: 0.82rem;
@@ -210,10 +213,12 @@ class NinaSkyMapCard extends HTMLElement {
     this._pulse = null;
     this._onMotion = () => this._paint();
     this._dpr = window.devicePixelRatio || 1;
+    this._view = new LinkView();
     this._collapse = new Collapse(this, "nina-sky-map-card", () => this._applyFolds());
   }
 
   setConfig(config) {
+    const previous = this._config;
     const mount = this._rig && this._eid("sensor", "mount_altitude");
     // Per key: the editor sends a cleared field as `undefined`.
     this._config = {
@@ -226,11 +231,14 @@ class NinaSkyMapCard extends HTMLElement {
       }),
       // `null` falls through to the site, and so does a latitude no place has.
       latitude: numberOption(config.latitude, { min: -90, max: 90, clamp: false }),
+      prefix: config.prefix || DEFAULT_PREFIX,
     };
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.prefix, this._config.device_id);
     this._collapse.scope(this._config);
-    if (this._hass) this._rig.refresh(this._hass);
+    if (this._live) this._rig.refresh(this._live);
+    const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
+    // The last live readings are this rig's, and outlast any other edit.
+    if (changed("prefix", "device_id")) this._view.reset();
     // The trail is where another mount pointed.
     if (mount && this._eid("sensor", "mount_altitude") !== mount) {
       this._trail = [];
@@ -242,7 +250,7 @@ class NinaSkyMapCard extends HTMLElement {
     if (this._rendered) {
       this._sizeCanvas();
       this._applyFolds();
-      if (this._hass) this.hass = this._hass;
+      if (this._live) this.hass = this._live;
     }
   }
 
@@ -261,14 +269,19 @@ class NinaSkyMapCard extends HTMLElement {
   }
 
   set hass(hass) {
-    this._hass = hass;
+    this._live = hass;
     this._rig.refresh(hass);
     applyTheme(this);
+    const link = this._view.read(hass, this._rig);
+    // While N.I.N.A. is not answering, the readings are its last ones.
+    this._hass = link.hass;
+    this._link = link;
     this._updateTrail();
     if (!this._rendered) {
       this._buildDOM();
       this._rendered = true;
     }
+    this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
     this._updateInfoRow();
     this._updateStatusBar();
     const rows = this._drawnFrom();
@@ -457,8 +470,17 @@ class NinaSkyMapCard extends HTMLElement {
     const tracking  = this._tracking(this._eid("select", "mount_tracking_rate"));
     const parked    = this._on(this._eid("binary_sensor", "mount_at_park"));
 
+    // Nothing to show at all: the link was lost before this card saw it up.
+    const unreachable = this._link.lost && !this._link.stale;
+
     const chips = [];
-    if (!connected) {
+    // Before the mount: a lost link makes it unavailable too.
+    if (this._link.stale) {
+      chips.push(`<span class="dot warn"></span> N.I.N.A. ${
+        this._link.lost ? "unreachable" : "not answering"} · last readings`);
+    } else if (unreachable) {
+      chips.push(`<span class="dot warn"></span> N.I.N.A. unreachable`);
+    } else if (!connected) {
       chips.push(`<span class="dot off"></span> Mount disconnected`);
     } else if (parked) {
       chips.push(`<span class="dot warn"></span> Parked`);

@@ -15,7 +15,7 @@
 
 import { DEFAULT_PREFIX, configForm, numberOption } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
-import { RigEntities } from "./nina-entity-resolver.js";
+import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { interval, inUnit, quantity, quantityIn, safe, shown } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
 
@@ -164,6 +164,8 @@ const STYLE = `
   .header .title { font-size: 1.05rem; font-weight: 600; }
   .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
   .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  /* Readings N.I.N.A. has not confirmed since it stopped answering */
+  .body.stale { opacity: 0.5; }
 
   .banner {
     display: flex; align-items: center; gap: 10px;
@@ -227,6 +229,7 @@ class NinaAutofocusCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._signature = null;
+    this._view = new LinkView();
     this._collapse = new Collapse(this, "nina-autofocus-card", () => {
       this._signature = null;
       this._render();
@@ -245,6 +248,7 @@ class NinaAutofocusCard extends HTMLElement {
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
+    this._view.reset();
   }
 
   connectedCallback() {
@@ -278,8 +282,10 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   set hass(hass) {
-    this._hass = hass;
     this._rig.refresh(hass);
+    this._link = this._view.read(hass, this._rig);
+    // While N.I.N.A. is not answering, the readings are its last ones.
+    this._hass = this._link.hass;
     // The card draws only on a new run, so a theme change has to ask.
     if (applyTheme(this)) this._signature = null;
     this._render();
@@ -416,7 +422,8 @@ class NinaAutofocusCard extends HTMLElement {
     // The signature is everything the card renders: a `hass` batch can carry
     // the new run's timestamp beside the previous run's HFR, and the HFR's
     // later update must still re-render.
-    const signature = JSON.stringify(run);
+    const { lost, stale } = this._link;
+    const signature = JSON.stringify({ run, lost, stale });
     if (signature === this._signature) return;
     this._run = run;
 
@@ -448,8 +455,11 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   _subtitle(run) {
+    const { lost, stale } = this._link;
+    if (lost && !stale) return "N.I.N.A. unreachable";
     const when = run.timestamp ? ago(run.timestamp) : null;
     return [
+      stale && `N.I.N.A. ${lost ? "unreachable" : "not answering"}`,
       when && `<span id="ago">${when}</span>`,
       shown(run.filter) === "—" ? null : `${safe(run.filter)} filter`,
       Number.isFinite(run.temperature) ? `${fixed(run.temperature, 1)} ${run.degrees}` : null,
@@ -458,8 +468,9 @@ class NinaAutofocusCard extends HTMLElement {
 
   // Folded, the card keeps a failed run's warning and nothing else.
   _content(run) {
-    if (this._collapse.open("card")) return `<div class="body">${this._body(run)}</div>`;
-    if (this._reported(run) && run.failed) return `<div class="body">${this._banner(run, true)}</div>`;
+    const body = `body${this._link.stale ? " stale" : ""}`;
+    if (this._collapse.open("card")) return `<div class="${body}">${this._body(run)}</div>`;
+    if (this._reported(run) && run.failed) return `<div class="${body}">${this._banner(run, true)}</div>`;
     return "";
   }
 
@@ -512,6 +523,15 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   _body(run) {
+    // Nothing to show at all: the link was lost before this card saw it up.
+    if (this._link.lost && !this._link.stale) {
+      return `
+        <div class="no-data">
+          <div class="icon">📡</div>
+          <div>N.I.N.A. is not answering</div>
+          <div style="font-size:0.72rem;margin-top:4px">The last run will return when it does.</div>
+        </div>`;
+    }
     if (!this._reported(run)) {
       return `
         <div class="no-data">

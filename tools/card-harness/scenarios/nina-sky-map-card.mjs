@@ -5,7 +5,7 @@
  * `equipment_disconnected` is the same rig with the drivers down.
  */
 
-import { flipScenarios, rig } from "../hass.mjs";
+import { flipScenarios, linkScenarios, rig } from "../hass.mjs";
 
 const FLIP = "sensor.n_i_n_a_mount_time_to_meridian_flip";
 const CAMERA = "sensor.n_i_n_a_camera_gain";
@@ -81,6 +81,10 @@ export const scenarios = attached({
 
   // The drivers down: no stars, no pointing, and the disconnected chip.
   mount_down: { hass: (dump) => rig(dump, "equipment_disconnected").build() },
+
+  // The lost link, which is not the mount disconnected: the last pointing
+  // held and dimmed, or nothing to show and the link named.
+  ...linkScenarios(),
 
   // Folded to its header: the map is not painted.
   folded: { hass: (dump) => rig(dump, "site_configured").build(), folded: ["card"] },

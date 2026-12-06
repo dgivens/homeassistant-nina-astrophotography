@@ -14,7 +14,7 @@
 
 import { DEFAULT_PREFIX, configForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
-import { RigEntities } from "./nina-entity-resolver.js";
+import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
 import { aduFullScale, quantityIn, safe, shown, significant } from "./nina-units.js";
 import { THEME, applyTheme, palette } from "./nina-theme.js";
@@ -231,6 +231,8 @@ const STYLE = `
   .header .title { font-size: 1.05rem; font-weight: 600; flex: 1; }
   .header .subtitle { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
   .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  /* Readings N.I.N.A. has not confirmed since it stopped answering */
+  .body.stale { opacity: 0.5; }
 
   /* ── Stat row ── */
   .stat-row { display: flex; gap: 8px; }
@@ -319,6 +321,7 @@ class NinaFrameStatsCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._collapse = new Collapse(this, "nina-frame-stats-card", () => this._render());
+    this._view = new LinkView();
     this._hfr = [];
     this._stars = [];
     this._adu = [];
@@ -339,6 +342,7 @@ class NinaFrameStatsCard extends HTMLElement {
     this._rig = new RigEntities(
       this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
     this._collapse.scope(this._config);
+    this._view.reset();
     this._html = undefined;
   }
 
@@ -369,14 +373,12 @@ class NinaFrameStatsCard extends HTMLElement {
   }
 
   set hass(hass) {
-    this._hass = hass;
     this._rig.refresh(hass);
-    // A breakdown without the pinned filter is another night, or none. An
-    // unavailable sensor carries no breakdown at all, so one failed poll or a
-    // lost link keeps the pin, as `_updateData` keeps the series.
-    const session = this._hass.states[this._eid("sensor", "session_avg_hfr")];
-    if (this._selected !== null && session?.state !== "unavailable"
-        && !Object.hasOwn(this._byFilter(), this._selected)) {
+    this._link = this._view.read(hass, this._rig);
+    // While N.I.N.A. is not answering, the readings are its last ones.
+    this._hass = this._link.hass;
+    // A breakdown without the pinned filter is another night, or none.
+    if (this._selected !== null && !Object.hasOwn(this._byFilter(), this._selected)) {
       this._selected = null;
     }
     this._updateData();
@@ -408,11 +410,9 @@ class NinaFrameStatsCard extends HTMLElement {
 
   // The series is the last-HFR sensor's `recent_lights` attribute (oldest
   // first, bounded, lights only), re-read on every update so a page reload
-  // keeps it. An unavailable entity carries no attributes at all, so one
-  // failed poll keeps the last series rather than blanking the charts.
+  // keeps it.
   _updateData() {
     const entity = this._hass?.states[this._eid("sensor", "last_image_hfr")];
-    if (entity?.state === "unavailable") return;
     const lights = entity?.attributes.recent_lights ?? [];
     if (lights === this._lights) return;
     const series = JSON.stringify(lights);
@@ -504,6 +504,13 @@ class NinaFrameStatsCard extends HTMLElement {
     const integration  = hours === null ? "—" : hours.toFixed(1);
     const lastFilter   = safe(shown(this._state(this._eid("sensor", "last_image_filter"))));
     const byFilter = this._byFilter();
+    const { lost, stale } = this._link;
+    // Nothing to show at all: the link was lost before this card saw it up.
+    const unreachable = lost && !stale;
+    const subtitle = unreachable ? "N.I.N.A. unreachable" : [
+      stale && `N.I.N.A. ${lost ? "unreachable" : "not answering"}`,
+      `${lightCount} lights`, `${integration} h`, lastFilter,
+    ].filter(Boolean).join(" · ");
 
     // A pinned filter's boxes read its newest light in the series and its row
     // of the breakdown; the header keeps the session's totals and newest filter.
@@ -614,13 +621,19 @@ class NinaFrameStatsCard extends HTMLElement {
           <span style="font-size:1.3rem">📊</span>
           <div>
             <div class="title">Frame Statistics</div>
-            <div class="subtitle">${lightCount} lights · ${integration} h · ${lastFilter}</div>
+            <div class="subtitle">${subtitle}</div>
           </div>
           ${CHEVRON}
         </div>
         ${fold.banner()}
-        ${fold.open("card") ? `<div class="body">
-          ${!hasData ? `
+        ${fold.open("card") ? `<div class="body${stale ? " stale" : ""}">
+          ${unreachable ? `
+            <div class="no-data">
+              <div class="icon">📡</div>
+              <div>N.I.N.A. is not answering</div>
+              <div style="font-size:0.72rem;margin-top:4px">The statistics will return when it does.</div>
+            </div>
+          ` : !hasData ? `
             <div class="no-data">
               <div class="icon">🔭</div>
               <div>Waiting for lights…</div>

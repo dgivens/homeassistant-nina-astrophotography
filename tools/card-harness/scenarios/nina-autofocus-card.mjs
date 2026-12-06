@@ -7,7 +7,7 @@
  * `equipment_disconnected` never observed a focuser at all.
  */
 
-import { rig } from "../hass.mjs";
+import { linkScenarios, rig } from "../hass.mjs";
 
 const UP = "site_configured";
 const VERDICT = "binary_sensor.n_i_n_a_focuser_autofocus_failed";
@@ -328,6 +328,19 @@ export const scenarios = {
   held_us_customary: {
     hass: (dump) => rig(dump, "site_configured_us_customary").build(),
     config: { temperature_delta: 0.3 },
+  },
+
+  // The lost link, which is not a rig that never ran autofocus: the last run
+  // held and dimmed, or nothing to show and the link named.
+  ...linkScenarios(),
+
+  // `rejected`, then the link lost past the grace: the banner stays with the
+  // run it judged. Its R² is invented there.
+  rejected_lost: {
+    hass: (dump) => scenarios.rejected.hass(dump),
+    after: (dump) => [
+      rig(dump, "nina_unreachable").changedAt(new Date(Date.now() - 45_000)).build(),
+    ],
   },
 
   // No focuser ever observed, so nothing resolves and no id has a state —
