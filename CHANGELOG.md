@@ -8,6 +8,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Added
 
+- **The card harness's `render.html` shows the image cards with a picture
+  loaded** (#405). `node tools/card-harness/serve.mjs` serves it, and answers
+  every picture a card asks Home Assistant for with a synthetic 3:2 star field,
+  so the image panel, live stack and site camera draw their overlays over an
+  image. `&images=fail` renders each card's failed state instead.
 - **The observatory card judges guide RMS against the imaging scale** (#340).
   The total RMS warns past half a pixel of the main camera and is in danger
   past a whole one, never under 0.5″ and 1″, where seeing dominates; RA and

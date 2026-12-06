@@ -92,9 +92,20 @@ the only thing here that exercises layout, fonts, `<canvas>` and the shadow DOM
 for real.
 
 ```bash
-python3 -m http.server 8901 --directory .     # from the repo root
+node tools/card-harness/serve.mjs              # from the repo root; a port may follow
 open "http://127.0.0.1:8901/tools/card-harness/render.html?card=nina-sky-map-card"
 ```
+
+`serve.mjs` serves the repo on the loopback address, and answers every picture
+a card asks Home Assistant for with a sample: a synthetic 3:2 star field it
+draws itself, never a captured frame. That covers the image panel's frames and
+thumbnails, the live stack, and the site camera's `entity_picture`, at whatever
+width each asks for. So the image cards render loaded, with their overlays,
+pills and spinner hand-off over a picture, and the live stack and site camera
+take its shape. `&images=fail` has the server refuse every one of them
+instead, which is each card's failed state: the image panel's no-image panel
+and dimmed thumbnails, and the live stack's and site camera's "Could not
+load". It goes by the page asking, so two tabs can show both.
 
 Each card is laid out 320 px wide, the narrowest column a Sections view
 uses, and `&width=500` lays it out at the widest.
@@ -159,14 +170,14 @@ what it set off. `render.html` fires none.
 function of the card, run in order and logged as `act <name>`. An element's
 `click()` runs the card's own click handlers, and each action a press calls is
 logged as `callService <domain>.<service> <data>`, carried out by nothing.
-Every image fails at once unless `images` is `"hold"`; then each stays in
-flight until a step calls `load()`, so a scenario can act while one is
-loading. `log` lets a step record what is on
-screen at that point, which the final markup cannot show, and `hand(hass)`
-gives the card a later state built from `dump`, as `after` does, between two
-steps. Neither a step nor `hand` fires the animation frame a render queues;
-`frame()` does, so a step that changes what a canvas shows is followed by one.
-`render.html` runs no steps.
+Under `ops.mjs` every image fails at once unless `images` is `"hold"`; then
+each stays in flight until a step calls `load()`, so a scenario can act while
+one is loading. `log` lets a step record what is on screen at that point,
+which the final markup cannot show, and `hand(hass)` gives the card a later
+state built from `dump`, as `after` does, between two steps. Neither a step
+nor `hand` fires the animation frame a render queues; `frame()` does, so a step
+that changes what a canvas shows is followed by one. `render.html` runs no
+steps.
 
 Node has no `localStorage`, so a card's stored choices are neither read nor
 written unless the scenario has `storage`: the keys the browser holds before

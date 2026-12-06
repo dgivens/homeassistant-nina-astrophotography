@@ -1,15 +1,15 @@
 /**
  * Rig states for `nina-image-panel-card`, composed out of the committed dump.
  *
- * No image bytes are in the corpus, so no scenario shows a frame: every load
- * fails and the panel shows its no-image state, and in `render.html` every
- * thumbnail dims too. The load that succeeds — the frame on screen, the active
- * thumbnail following it — is reached by nothing here. What the scenarios do
- * reach is everything around the picture — the overlay pills, the stats row,
- * the header, the ADU range, the strip's labels, all off the newest frame's
- * own `recent_frames` entry — and, in `ops.mjs`, the image paths the card
- * signs: the entity the proxy resolves a rig by, the frame's date, and which
- * frames a new save makes it fetch.
+ * No image bytes are in the corpus. In `ops.mjs` every load fails unless the
+ * scenario holds it, and the panel shows its no-image state; `render.html`
+ * shows every frame and thumbnail as `serve.mjs`'s sample star field, or with
+ * `&images=fail` the no-image state and every thumbnail dimmed. What the
+ * scenarios reach is everything around the picture — the overlay pills, the
+ * stats row, the header, the ADU range, the strip's labels, all off the newest
+ * frame's own `recent_frames` entry — and, in `ops.mjs`, the image paths the
+ * card signs: the entity the proxy resolves a rig by, the frame's date, and
+ * which frames a new save makes it fetch.
  *
  * `dawn_flats` is dumped from inside its own night, and its newest twenty
  * `recent_frames` are its dawn flats: the strip's six thumbnails are tagged
@@ -302,7 +302,8 @@ export const scenarios = {
   },
 
   // The same with `refresh_on_save` off. With a frame on screen that frame
-  // stays; here every load fails, so the panel, showing none, takes the new one.
+  // stays; in `ops.mjs` every load fails, so the panel, showing none, takes
+  // the new one.
   saved_without_refresh: {
     hass: (dump) => before(dump).build(),
     after: (dump) => [rig(dump, NIGHT).build()],
