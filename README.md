@@ -236,7 +236,7 @@ best HFR. Each chart marks the high and low of the current filter's run, its
 average, and the latest frame's value. The average and best HFR box is the
 newest light's filter's. Press a filter's row to see its statistics.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card over a night of five filters: HFR, star count and mean ADU charts, each with its high and low, the S run's average, and the latest value" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card over a night of five filters: S average and best HFR beside the HFR trend; HFR, star count and median ADU charts, each with its high and low, the S run's average, and the latest value; and a table of each filter's lights, hours, and average and best HFR" width="400">
 
 ### Sky Map
 
