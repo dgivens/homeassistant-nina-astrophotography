@@ -74,6 +74,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The folded observatory card flags a camera or mount whose state reads
+  `unknown` mid-sequence, as its equipment chip does** (#396). A row with no
+  reading, `unknown` or `unavailable`, puts "Camera disconnected" or "Mount
+  disconnected" on the folded card and the danger cue on the section's
+  heading. A disabled entity is never a fault. The Mount chip, its heading and
+  the fault line all read the mount's park row, so disabling its right
+  ascension sensor leaves the chip connected.
 - **The frame statistics card's ADU chart plots each light's median ADU, the
   sky background** (#344). The mean is pulled up by stars, hot pixels and
   bright cores and moves with star count, so passing cirrus, which dims the

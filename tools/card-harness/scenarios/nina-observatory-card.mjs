@@ -512,6 +512,42 @@ export const scenarios = {
     folded: ["card"],
   },
 
+  // The camera's state reading `unknown` mid-sequence: a row with no reading.
+  // Invented: no capture has a connected camera without a `CameraState`, and
+  // `NoState` is itself a reading. Its heading folded, so the chip and the
+  // heading's cue show together; then the card folded, for its fault line.
+  camera_unknown: {
+    hass: (dump) => rig(dump, UP).override(CAMERA, "unknown").build(),
+    folded: ["camera"],
+  },
+  camera_unknown_folded: {
+    hass: (dump) => rig(dump, UP).override(CAMERA, "unknown").build(),
+    folded: ["card"],
+  },
+
+  // The same for the mount's park row, which the Mount chip, its heading and
+  // the fault line all read. Invented: every connected mount in the corpus
+  // reports `AtPark`.
+  mount_unknown: {
+    hass: (dump) => rig(dump, UP).override(PARK, "unknown").build(),
+    folded: ["mount"],
+  },
+  mount_unknown_folded: {
+    hass: (dump) => rig(dump, UP).override(PARK, "unknown").build(),
+    folded: ["card"],
+  },
+
+  // Both rows `unknown` as above, with no sequence running: a rig idle has
+  // every reason to be down, so the folded card warns of nothing.
+  unknown_idle_folded: {
+    hass: (dump) => rig(dump, UP).override(SEQUENCER, "off")
+      .override(CAMERA, "unknown").override(PARK, "unknown").build(),
+    folded: ["card"],
+  },
+
+  // The mount's right ascension disabled: the Mount chip stays connected.
+  mount_ra_disabled: { hass: (dump) => rig(dump, UP).without("mount_right_ascension").build() },
+
   // 1.2″ RA and 0.6″ Dec, a 1.34″ total: past half a pixel on the reference
   // rig, and RA alone past its share of a whole one.
   guiding_poor: { hass: (dump) => guiding(dump, 1.2, 0.6, 1.551).build() },
