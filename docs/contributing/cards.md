@@ -12,7 +12,8 @@ countdown, `clock()` for a time left, a guider not guiding, guide RMS limits
 from the imaging scale, the camera's ADU full scale, a light's HFR graded
 against its run, and `safe()` for any rig text bound for `innerHTML`),
 `nina-theme.js` (the
-colours, on a dark theme or a light one) and `nina-patch.js` (a re-render
+colours, on a dark theme or a light one, and `CARD_STYLE`, the frame every
+card's stylesheet starts with) and `nina-patch.js` (a re-render
 applied in place). Every card resolves its entity ids
 from the registry by `translation_key` and keeps the configured instance
 prefix only as a per-entity fallback — but for `nina-site-camera-card`, which

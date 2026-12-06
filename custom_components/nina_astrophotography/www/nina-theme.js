@@ -1,5 +1,6 @@
 /**
- * The colours every card draws in, on a dark theme or a light one.
+ * The colours every card draws in, on a dark theme or a light one, and the
+ * frame around it.
  *
  * Text comes from the theme, falling back to white for a page with none. The
  * accents were picked for a dark card, where they are pale; on white three of
@@ -25,7 +26,7 @@ const declare = (colours) =>
  * washes and tracks a card mixes from it with `color-mix()` so they read on
  * either background.
  */
-export const THEME = `
+const THEME = `
   :host {
     --text: var(--primary-text-color, rgba(255,255,255,0.92));
     --muted: var(--secondary-text-color, rgba(255,255,255,0.45));
@@ -33,6 +34,30 @@ export const THEME = `
     ${declare(DARK)}
   }
   :host([light]) { ${declare(LIGHT)} }
+`;
+
+/**
+ * What every card's stylesheet starts with: the palette, and the `ha-card`
+ * frame drawn from the theme's card background and divider. `--bg` and
+ * `--border` are there for the card's own sections to reuse. Home Assistant
+ * always sets a card background; the dark fallback is for a page that does
+ * not, such as the card harness.
+ */
+export const CARD_STYLE = `
+  ${THEME}
+  :host {
+    --bg: var(--ha-card-background, var(--card-background-color, #1c1c2e));
+    --border: var(--divider-color, rgba(255,255,255,0.1));
+    font-family: var(--primary-font-family, Roboto, sans-serif);
+  }
+  ha-card {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    padding: 0;
+  }
 `;
 
 /**

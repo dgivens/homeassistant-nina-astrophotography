@@ -24,7 +24,7 @@
 import { numberOption, registerCard, standaloneForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { safe } from "./nina-units.js";
-import { ON_IMAGE, THEME, applyTheme } from "./nina-theme.js";
+import { CARD_STYLE, ON_IMAGE, applyTheme } from "./nina-theme.js";
 
 const DEFAULT_TITLE = "Site Cameras";
 const DEFAULT_REFRESH_SECONDS = 10;
@@ -50,21 +50,10 @@ function ageText(date) {
 const webLink = (url) => (/^https?:\/\//i.test(url ?? "") ? url : null);
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
   :host {
     display: block;
-    --bg:      var(--ha-card-background, var(--card-background-color, #12121e));
-    --border:  var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-  ha-card {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
-    padding: 0;
   }
 
   .header {

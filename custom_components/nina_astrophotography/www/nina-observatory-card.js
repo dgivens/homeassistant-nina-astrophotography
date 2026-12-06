@@ -15,7 +15,7 @@ import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-c
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
-import { THEME, applyTheme } from "./nina-theme.js";
+import { CARD_STYLE, applyTheme } from "./nina-theme.js";
 import {
   displayed, flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, guiderStatus,
   missing, notGuiding, quantity, rmsGrade, rmsLimits, safe, sequenceWait, shown,
@@ -155,22 +155,8 @@ function statusDot(on) {
 // ─── Template ────────────────────────────────────────────────────────────────
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
-  :host {
-    --card-bg: var(--ha-card-background, var(--card-background-color, #1c1c2e));
-    --card-border: var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-
-  ha-card {
-    background: var(--card-bg);
-    color: var(--text);
-    border: 1px solid var(--card-border);
-    border-radius: 16px;
-    overflow: hidden;
-    padding: 0;
-  }
 
   /* ── Header ── */
   .header {
@@ -178,7 +164,7 @@ const STYLE = `
     align-items: center;
     gap: 10px;
     padding: 14px 18px 10px;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--border);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .header .title {
@@ -248,7 +234,7 @@ const STYLE = `
     align-items: center;
     gap: 5px;
     background: color-mix(in srgb, var(--ink) 6%, transparent);
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 20px;
     padding: 4px 10px;
     font-size: 0.72rem;
@@ -275,7 +261,7 @@ const STYLE = `
     text-transform: uppercase;
     color: var(--muted);
     padding-bottom: 2px;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--border);
   }
   .metric-grid {
     display: grid;
@@ -284,7 +270,7 @@ const STYLE = `
   }
   .metric {
     background: color-mix(in srgb, var(--ink) 4%, transparent);
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 8px 10px;
     display: flex;
@@ -300,7 +286,7 @@ const STYLE = `
   .guider-meter {
     flex: 1;
     background: color-mix(in srgb, var(--ink) 4%, transparent);
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 8px 10px;
   }
@@ -330,7 +316,7 @@ const STYLE = `
     flex: 1;
     min-width: 80px;
     padding: 8px 12px;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 8px;
     background: color-mix(in srgb, var(--ink) 6%, transparent);
     color: var(--text);
@@ -361,7 +347,7 @@ const STYLE = `
   .img-stat {
     flex: 1;
     background: color-mix(in srgb, var(--ink) 4%, transparent);
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 6px 8px;
     text-align: center;

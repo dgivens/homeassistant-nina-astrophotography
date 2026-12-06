@@ -40,21 +40,11 @@ import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
 import { displayed, interval, inUnit, missing, quantity, safe, significant } from "./nina-units.js";
-import { THEME, applyTheme, palette } from "./nina-theme.js";
+import { CARD_STYLE, applyTheme, palette } from "./nina-theme.js";
 
 const STYLE = `
-  ${THEME}
+  ${CARD_STYLE}
   ${COLLAPSE_STYLE}
-  :host {
-    --bg:      var(--ha-card-background, var(--card-background-color, #1c1c2e));
-    --border:  var(--divider-color, rgba(255,255,255,0.1));
-    font-family: var(--primary-font-family, Roboto, sans-serif);
-  }
-  ha-card {
-    background: var(--bg); color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 16px; overflow: hidden; padding: 0;
-  }
   .header {
     display: flex; align-items: center; gap: 10px;
     padding: 12px 16px 10px;

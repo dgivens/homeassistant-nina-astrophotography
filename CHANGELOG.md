@@ -49,6 +49,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   `_shown` holds the frame on screen, and the refresh check and the click
   handler test it against `null`; there is no separate `_hasImage` flag to
   keep in step with it. Behaviour is unchanged.
+- **Every card draws its frame from one shared stylesheet** (#352): the
+  background, border, corners and font come from the theme the same way on
+  all eight. On a page whose theme sets no card background, every card falls
+  back to the same dark one, `#1c1c2e`.
 
 ### Removed
 
