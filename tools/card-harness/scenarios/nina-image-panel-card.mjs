@@ -47,6 +47,9 @@ const before = (dump) => {
 
 const LAST_HFR = "sensor.n_i_n_a_last_image_hfr";
 
+// A mosaic panel's name, as a sequence or Target Scheduler gives one.
+const LONG_TARGET = "NGC 281 Pacman Nebula Mosaic Panel 2";
+
 // `rigState` with every HFR `factor` times as many pixels, as a finer image
 // scale — a longer focal length, or smaller pixels — measures the same stars.
 // Star counts are kept, which such a scale would move a little; nothing grades
@@ -176,6 +179,21 @@ export const scenarios = {
       const soft = { ...newest, hfr: newest.hfr * 1.25, stars: Math.round(newest.stars * 0.75) };
       return rig(dump, "site_configured")
         .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: [soft, ...older] })
+        .build();
+    },
+  },
+
+  // `exposing` under a target name longer than any the corpus holds: at 320 px
+  // the overlay caps it at 45% of the row and ends it in an ellipsis, beside
+  // four pills. Renamed across its whole run, as the sequence would name it.
+  long_target: {
+    hass: (dump) => {
+      const row = dump.site_configured.states[MEAN_ADU];
+      const [{ target }] = row.attributes.recent_frames;
+      const frames = row.attributes.recent_frames.map((frame) =>
+        frame.target === target ? { ...frame, target: LONG_TARGET } : frame);
+      return rig(dump, "site_configured")
+        .override(MEAN_ADU, row.state, { ...row.attributes, recent_frames: frames })
         .build();
     },
   },

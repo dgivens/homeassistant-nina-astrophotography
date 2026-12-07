@@ -61,9 +61,12 @@ export const IMAGE_STYLE = `
     font-size: 0.65rem; font-weight: 600; white-space: nowrap;
   }
   .pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); }
+  /* Unshrinkable, so the pills wrap before the name is cut; max-width still
+     bounds a long one. */
   .overlay .target {
     font-size: 0.65rem; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
+    flex-shrink: 0;
   }
 
   .empty {
