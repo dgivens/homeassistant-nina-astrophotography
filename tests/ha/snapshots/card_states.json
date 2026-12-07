@@ -4040,7 +4040,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -5906,7 +5906,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -7307,7 +7307,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -9003,7 +9003,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -10784,7 +10784,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -12565,7 +12565,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -14346,7 +14346,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -16091,7 +16091,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -17872,7 +17872,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -19491,7 +19491,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -21357,7 +21357,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -23270,7 +23270,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
@@ -24871,7 +24871,7 @@
     "device_id": "guider",
     "entity_id": "switch.n_i_n_a_guider",
     "platform": "nina_astrophotography",
-    "translation_key": null
+    "translation_key": "guider"
    },
    "switch.n_i_n_a_livestack": {
     "device_id": "hub",
