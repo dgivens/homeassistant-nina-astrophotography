@@ -527,11 +527,12 @@ class NinaAutofocusCard extends HTMLElement {
     // one detected star, and a point the fit should not have leaned on.
     const lonely = run.curve.filter(
       (point) => Number.isFinite(point.value) && point.error === 0).length;
-    // The best measured HFR is the lowest of several noisy points, so it
-    // beats one start frame even on a run that began in focus. Only a gap
-    // wider than the median error bar is called better or worse: that bar is
-    // the spread across one frame's stars, which outstrips the noise between
-    // frames, so a gap past it is no artefact of the minimum.
+    // The best measured HFR is the lowest of the sweep's points and the start
+    // is one more measurement, so on a run that began in focus they differ by
+    // a few hundredths either way by chance. Only a gap wider than the median
+    // error bar is called better or worse. That bar is the spread across one
+    // frame's stars, not the noise between frames, but it runs about as large:
+    // a rule of thumb, not a bound. With no error bars there is no bar.
     const spread = median(run.curve
       .filter((point) => Number.isFinite(point.value) && point.error > 0)
       .map((point) => point.error));
@@ -570,6 +571,7 @@ class NinaAutofocusCard extends HTMLElement {
           <div class="value">${fixed(run.hfr, 2)} <span class="unit">${run.unit}</span></div>
           <div class="sub">${gained === null
             ? (Number.isFinite(run.fittedHfr) ? `Fitted ${fixed(run.fittedHfr, 2)} ${run.unit}` : "&nbsp;")
+            : spread === null ? `Start ${fixed(run.startHfr, 2)}`
             : !clear ? `Start ${fixed(run.startHfr, 2)} · within noise`
             : `${fixed(run.startHfr, 2)} → ${fixed(run.hfr, 2)} · ${
                 gained > 0 ? `${fixed(gained, 2)} better` : `${fixed(-gained, 2)} worse`}`}</div>

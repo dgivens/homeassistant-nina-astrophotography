@@ -225,9 +225,10 @@ back to where the run started.
 
 **Best measured** is the sharpest HFR among the sweep's points. It reads better
 or worse than the starting HFR only when the two differ by more than the
-sweep's median error bar; otherwise it reads **within noise**. The best of
-several noisy points beats one starting frame by a few hundredths even when the
-run started in focus.
+sweep's median error bar; otherwise it reads **within noise**. On a run that
+started in focus, the sweep's best point and the starting measurement differ by
+a few hundredths either way by chance. A sweep with no error bars gets no
+verdict at all.
 
 <p>
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run that worked: focus position 2340, 12 steps from where it started, and the focuser 13 steps past it since" width="380">
