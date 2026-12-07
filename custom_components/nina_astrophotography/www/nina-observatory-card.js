@@ -266,6 +266,21 @@ const STYLE = `
   .metric .label { font-size: 0.62rem; color: var(--muted); font-weight: 500; }
   .metric .value { font-size: 0.88rem; font-weight: 600; }
   .metric .unit { font-size: 0.6rem; color: var(--muted); margin-left: 2px; }
+  .metric.warn {
+    border-color: var(--warn);
+    animation: metric-warn 2s ease-in-out infinite;
+  }
+  .metric.warn .value { color: var(--warn); }
+  @keyframes metric-warn {
+    0%,100% { background: color-mix(in srgb, var(--warn) 6%, transparent); }
+    50%     { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .metric.warn {
+      animation: none;
+      background: color-mix(in srgb, var(--warn) 14%, transparent);
+    }
+  }
 
   /* ── Guiding section ── */
   .guider-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -883,8 +898,8 @@ class NinaObservatoryCard extends HTMLElement {
 
           ${section("camera", `Camera ${cooling ? "· ❄️ Cooling" : ""}`, `
             <div class="metric-grid">
-              ${metric("Temp", camTemp.value, camTemp.unit)}
-              ${metric("Setpoint", camTargTemp.value, camTargTemp.unit)}
+              ${metric("Temp", camTemp.value, camTemp.unit, coolingWarning && "warn")}
+              ${metric("Setpoint", camTargTemp.value, camTargTemp.unit, coolingWarning && "warn")}
               ${metric("Cooler", coolerPwr, "%")}
               ${metric("Gain", camGain, "")}
               ${metric("Filter", camFilter, "")}
@@ -1053,8 +1068,9 @@ function chip(label, connected, fault = "") {
 }
 
 // `value` is escaped here, since a filter name or cover state is rig text.
-function metric(label, value, unit) {
-  return `<div class="metric">
+// `level` is a warning the reading is part of, which pulses it.
+function metric(label, value, unit, level = "") {
+  return `<div class="metric${level ? ` ${level}` : ""}">
     <div class="label">${label}</div>
     <div class="value">${safe(value)}<span class="unit">${value === "—" ? "" : unit}</span></div>
   </div>`;

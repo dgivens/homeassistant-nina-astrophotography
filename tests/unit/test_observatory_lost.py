@@ -66,6 +66,9 @@ def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
         "cue": heading and heading[2],
         "fault": any(f"{device} disconnected" in line for line in faults),
         "faults": " · ".join(faults),
+        "pulsing": ", ".join(
+            re.findall(r'class="metric warn">\s*<div class="label">([^<]*)', html)
+        ),
     }
 
 
@@ -114,3 +117,17 @@ def test_a_folded_card_says_how_far_the_camera_is_off_its_setpoint() -> None:
     assert "Camera 7.0 °C above its setpoint" in str(
         shown("camera_off_setpoint_folded", "Camera")["faults"]
     )
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("scenario", "pulsing"),
+    [
+        ("camera_off_setpoint_open", "Temp, Setpoint"),
+        ("camera_cooling_down_open", ""),
+    ],
+)
+def test_the_open_camera_section_pulses_the_readings_off_setpoint(
+    scenario: str, pulsing: str
+) -> None:
+    assert shown(scenario, "Camera")["pulsing"] == pulsing

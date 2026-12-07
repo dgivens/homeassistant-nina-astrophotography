@@ -573,7 +573,7 @@ export const scenarios = {
     folded: ["card"],
   },
 
-  // `test_observatory_lost.py` reads the next four by name too. The camera
+  // `test_observatory_lost.py` reads the next six by name too. The camera
   // 7 °C above its −5 °C setpoint with the cooler flat out, as on a warm
   // night, set 20 minutes ago and seen off it for two and a half; then the
   // card folded, for its fault line. Invented: every captured cooler holds its
@@ -589,11 +589,20 @@ export const scenarios = {
     act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 20).build()),
     folded: ["card"],
   },
+  // Open, so the Temp and Setpoint readings show, pulsing.
+  camera_off_setpoint_open: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
+    act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 20).build()),
+  },
   // The same with the setpoint set five minutes ago: still cooling to it.
   camera_cooling_down: {
     hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 5).build(),
     act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 5).build()),
     folded: ["camera"],
+  },
+  camera_cooling_down_open: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 5).build(),
+    act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 5).build()),
   },
   // Off its setpoint, but only just seen so.
   camera_drift_brief: {

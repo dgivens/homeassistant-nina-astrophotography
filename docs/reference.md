@@ -388,8 +388,10 @@ setpoint no longer match the lights. Below the setpoint, the air is colder
 than it: a cooler only cools. The drift has to last two minutes, and the
 setpoint has to have been set, and the cooler on, for 15 minutes, so a camera
 still cooling down is left alone. The warning clears once the camera is back
-within 0.7 °C. The Camera chip turns orange, a collapsed Camera heading shows
-a warning dot, and a collapsed card says how far off the camera is, such as
+within 0.7 °C. The Camera chip turns orange, the open Camera section's Temp
+and Setpoint pulse amber (they hold steady where the browser is set to reduce
+motion), a collapsed Camera heading shows a warning dot, and a collapsed card
+says how far off the camera is, such as
 "Camera 7.0 °C above its setpoint". A cooler at 100% that still holds its
 setpoint is not warned of: the lights are fine, and changing the setpoint
 mid-session would spoil the darks more.

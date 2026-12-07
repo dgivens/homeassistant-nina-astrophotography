@@ -10,8 +10,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 - **The observatory card warns when the camera is not holding its setpoint**
   (#345). While a sequence runs with the cooler on, a sensor more than 1 °C off
-  its setpoint for two minutes turns the Camera chip orange and cues the
-  collapsed Camera heading and card, which says how far off the camera is.
+  its setpoint for two minutes turns the Camera chip orange, pulses the Temp
+  and Setpoint readings amber, and cues the collapsed Camera heading and card,
+  which says how far off the camera is.
   Lights taken that far off no longer match darks taken at the setpoint. It
   waits 15 minutes after the setpoint changes or the cooler turns on, so a
   camera cooling down is not warned of, and clears back within 0.7 °C.
