@@ -266,7 +266,10 @@ actions:
         {%- set text = 'The guide star has been lost ' ~ lost
               ~ ' times in 30 minutes while guiding.' %}
         {%- if newest is not none %}
-        {%- set same = ns.lights | selectattr('filter', 'eq', newest.filter) | list %}
+        {#- Star counts differ several-fold between fields, so only the same
+            target on the same filter is a fair comparison. #}
+        {%- set same = ns.lights | selectattr('target', 'eq', newest.target)
+              | selectattr('filter', 'eq', newest.filter) | list %}
         {%- set on = ' on ' ~ newest.filter if newest.filter else '' %}
         {%- set stars = same | map(attribute='stars') | select('number') | list %}
         {%- set hfrs = same | map(attribute='hfr') | select('number') | list %}

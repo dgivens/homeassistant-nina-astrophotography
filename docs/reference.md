@@ -712,12 +712,10 @@ split points to the cause. High Dec suggests polar alignment, backlash or a
 cable. RA spikes suggest wind or a mechanical snag, and RA that stays high
 suggests periodic error or balance. Both rising together suggests seeing, or thin
 cloud weakening the guide star's signal. The star-loss message gives the newest
-light's star count and HFR beside the median of the session's recent lights on
-the same filter, read from `recent_lights` on the same rig's
-`sensor.<instance>_last_image_hfr`. The median covers every recent light on
-that filter, whatever the target. If they are of the same target, a star count
-well under typical with a typical HFR suggests cloud; dew or a brightening sky
-can do the same.
+light's star count and HFR beside the median of the recent lights of the same
+target on the same filter, read from `recent_lights` on the same rig's
+`sensor.<instance>_last_image_hfr`. A star count well under typical with a
+typical HFR suggests cloud; dew or a brightening sky can do the same.
 
 After an RMS alert, the blueprint waits for the RMS to stay under 0.9 × the
 early warning for 10 minutes, then sends "cleared". It gives up silently after

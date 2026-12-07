@@ -491,6 +491,57 @@ async def test_only_entities_of_one_rig_alert(
     assert _titles(notified) == alerts
 
 
+def _light(target: str, stars: int, hfr: float) -> dict:
+    return {"target": target, "filter": "Ha", "stars": stars, "hfr": hfr}
+
+
+@pytest.mark.synthetic
+async def test_a_star_loss_alert_compares_stars_with_the_same_target_only(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    installed,
+    notified,
+) -> None:
+    """Star counts differ several-fold between fields, so a night that changes
+    target must not make the new one look clouded over.
+    """
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    status = "sensor.n_i_n_a_guider_status"
+    await installed(
+        BLUEPRINT,
+        {
+            "rms_sensor": "sensor.n_i_n_a_guider_rms_total",
+            "guider_status": status,
+            "notify_target": ["notify.phone"],
+        },
+    )
+    lights = [
+        _light("M 31", 3000, 1.40),
+        _light("M 31", 3200, 1.42),
+        _light("NGC 7000", 900, 1.46),
+        _light("NGC 7000", 940, 1.44),
+    ]
+    hass.states.async_set(
+        "sensor.n_i_n_a_last_image_hfr", "1.44", {"recent_lights": lights}
+    )
+    hass.states.async_set(status, "Guiding", {"star_losses_30m": 2})
+    await _settle()
+
+    hass.states.async_set(status, "Guiding", {"star_losses_30m": 3})
+    await _settle()
+
+    assert _messages(notified) == [
+        (
+            "The guide star has been lost 3 times in 30 minutes while guiding."
+            " The newest light has 940 stars (typical 920 on Ha), HFR 1.44 px"
+            " (typical 1.45)."
+        )
+    ]
+
+
 # The attributes the blueprint reads, by the entity that carries them.
 READS = {
     "sensor.n_i_n_a_guider_rms_total": {
