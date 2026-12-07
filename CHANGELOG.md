@@ -76,6 +76,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   background, border, corners and font come from the theme the same way on
   all eight. On a page whose theme sets no card background, every card falls
   back to the same dark one, `#1c1c2e`.
+- **The image panel, live stack and site camera load a picture the same way**
+  (#351), through one shared module, `nina-image.js`, and draw the same
+  spinner, overlay, pills and empty state over it. The image panel's overlay
+  matches the live stack's: each pill keeps its text on one line, an overlay
+  with nothing in it draws no shade, and the target name is the same muted
+  white, cut short at 45% of the overlay's width.
 - **Every open dashboard showing a frame costs N.I.N.A. one render of it**
   (#350). The image proxy rounds a card's width up to the next of a few fixed
   widths, keeps each rig's recent renders in memory, keyed on the frame's
