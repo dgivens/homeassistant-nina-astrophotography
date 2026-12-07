@@ -92,18 +92,18 @@ def test_the_mount_chip_reads_the_park_row() -> None:
     assert shown("mount_ra_disabled", "Mount")["chip"] == "connected"
 
 
-# A cooler not holding its setpoint warns as the open card's chip, the folded
-# heading's cue, and the folded card's fault line.
+# A camera off its setpoint warns as the open card's chip, the folded heading's
+# cue, and the folded card's fault line, once past its grace and held.
 OFF_SETPOINT = {
     "camera_off_setpoint": {"chip": "connected warn", "cue": "warn"},
-    "camera_cooler_full": {"chip": "connected warn", "cue": "warn"},
     "camera_cooling_down": {"chip": "connected", "cue": None},
+    "camera_drift_brief": {"chip": "connected", "cue": None},
 }
 
 
 @needs_node
 @pytest.mark.parametrize("scenario", OFF_SETPOINT)
-def test_a_cooler_off_its_setpoint_past_the_grace_warns(scenario: str) -> None:
+def test_a_camera_off_its_setpoint_warns_once_cooled_and_held(scenario: str) -> None:
     expected = OFF_SETPOINT[scenario]
     seen = shown(scenario, "Camera")
     assert {key: seen[key] for key in expected} == expected

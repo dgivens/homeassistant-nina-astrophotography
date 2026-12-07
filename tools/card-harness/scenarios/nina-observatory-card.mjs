@@ -133,6 +133,16 @@ const offSetpoint = (r, temperature, minutes) => r
   .override(COOLER_POWER, "100.0")
   .changedAt(new Date(Date.now() - minutes * 60_000));
 
+// A step that moves the pinned clock on 150 s, past the two minutes a drift
+// must last, and hands the card `build`'s state then.
+const heldFor = (build) => ({ dump, hand }) => ({
+  "150 s later": () => {
+    const later = Date.now() + 150_000;
+    Date.now = () => later;
+    hand(build(dump));
+  },
+});
+
 // `site_configured` guiding at `ra` and `dec`, the total their quadrature sum,
 // on an imaging scale of `scale` ″/px, or none, and with the guider's own
 // scale unless `guideScale` is false. The corpus guides at 0.41″ alone, on the
@@ -565,24 +575,29 @@ export const scenarios = {
 
   // `test_observatory_lost.py` reads the next four by name too. The camera
   // 7 °C above its −5 °C setpoint with the cooler flat out, as on a warm
-  // night; then the card folded, for its fault line. Invented: every captured
-  // cooler holds its setpoint.
+  // night, set 20 minutes ago and seen off it for two and a half; then the
+  // card folded, for its fault line. Invented: every captured cooler holds its
+  // setpoint. `render.html` runs no steps, so there the warning shows two
+  // minutes after the page loads.
   camera_off_setpoint: {
     hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
+    act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 20).build()),
     folded: ["camera"],
   },
   camera_off_setpoint_folded: {
     hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
+    act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 20).build()),
     folded: ["card"],
   },
-  // The same three minutes after the setpoint was set: still cooling to it.
+  // The same with the setpoint set five minutes ago: still cooling to it.
   camera_cooling_down: {
-    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 3).build(),
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 5).build(),
+    act: heldFor((dump) => offSetpoint(rig(dump, UP), "2.0", 5).build()),
     folded: ["camera"],
   },
-  // Holding its setpoint, but only at 100%.
-  camera_cooler_full: {
-    hass: (dump) => offSetpoint(rig(dump, UP), "-5.0", 20).build(),
+  // Off its setpoint, but only just seen so.
+  camera_drift_brief: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
     folded: ["camera"],
   },
 

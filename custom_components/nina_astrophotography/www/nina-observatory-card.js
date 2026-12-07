@@ -70,9 +70,12 @@ const WAIT_TICK_MS = 1000;
 // seconds: longer than PHD2 takes to find a lost star again, or to loop while
 // guiding restarts. `docs/reference.md` has the measurements.
 const NOT_GUIDING_GRACE = 180;
-// How long a cooler may run off its setpoint, or flat out, before the card
-// warns, in seconds: long enough for a camera to cool to a new setpoint.
-const COOLING_GRACE = 600;
+// How long after its setpoint changes or its cooler turns on a camera may be
+// off its setpoint before the card warns, in seconds: long enough for a CCD,
+// or a driver that limits its cooling rate, to cool 30 °C.
+const COOLING_GRACE = 900;
+// How long a drift must last, in seconds, so a brief one does not warn.
+const DRIFT_HOLD = 120;
 // The Guider chip's words for what guiding is doing instead.
 const GUIDER_CHIP = {
   Stopped: "guiding stopped",
@@ -763,10 +766,10 @@ class NinaObservatoryCard extends HTMLElement {
       ? offSetpoint(h, {
         temperature: this._eid("sensor", "camera_temperature"),
         setpoint: this._eid("number", "camera_target_temperature"),
-        power: this._eid("sensor", "camera_cooler_power"),
         cooler: this._eid("switch", "camera_cooler"),
-      }, COOLING_GRACE)
+      }, { grace: COOLING_GRACE, hold: DRIFT_HOLD, since: this._driftSince })
       : null;
+    this._driftSince = offCooling?.since ?? null;
     const coolingWarning = offCooling?.left === 0 ? offCooling.warning : "";
     // A light saved is a new state, so only the graces need a timer.
     const graces = [offGuide?.lit && offGuide.left, offCooling?.left].filter((left) => left > 0);

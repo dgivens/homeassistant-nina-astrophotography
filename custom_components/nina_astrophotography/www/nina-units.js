@@ -347,47 +347,48 @@ export function waitCountdown({ left, atMost, approx }) {
 }
 
 // How far, in °C, the sensor may sit from its setpoint before darks taken at
-// the setpoint stop matching its lights.
+// the setpoint stop matching its lights, and how near it must come back before
+// a drift is over, so a reading hovering at the limit does not flicker.
 const SETPOINT_TOLERANCE = 1;
+const SETPOINT_RETURN = 0.7;
 
 /**
- * A cooled camera not holding its setpoint, or `null`. `ids` names the rows of
- * the camera `temperature`, its `setpoint`, the cooler's `power`, and the
- * `cooler` switch, which must read on.
+ * A cooled camera more than a degree Celsius from its setpoint either way, so
+ * that the setpoint's darks no longer calibrate its lights, or `null`. `ids`
+ * names the rows of the camera `temperature`, its `setpoint`, and the `cooler`
+ * switch, which must read on. Below it, the air is colder than the setpoint:
+ * a cooler only cools.
  *
- * `kind` is `drift` for a sensor more than a degree Celsius from its setpoint
- * either way, whose lights the setpoint's darks no longer calibrate, or `full`
- * for a cooler at 100% that still holds it, with nothing left for a warmer
- * night. `warning` says which, `chip` in fewer words, a difference in the
- * temperature's own unit.
- *
- * Either is timed from the setpoint changing or the cooler turning on,
- * whichever is later, since a camera runs its cooler flat out for minutes to
- * reach a new setpoint; `full` also from the power reaching 100%. `left` is
- * the seconds until that has lasted `grace`, and `null` where no start is
- * known.
+ * `since` is when the caller first saw this drift, or `null`; a drift seen
+ * lasts until the sensor is back within 0.7 °C, and the result's `since` is
+ * when it began. `left` is the seconds until it has lasted `hold`, and the
+ * setpoint `grace`: that runs from the setpoint changing or the cooler turning
+ * on, whichever is later, since a camera takes minutes to cool to a new
+ * setpoint. `left` is `null` where neither change is known. `warning` and, in
+ * fewer words, `chip` say how far off it is, in the temperature's own unit.
  */
-export function offSetpoint(hass, { temperature, setpoint, power, cooler }, grace, now = Date.now()) {
+export function offSetpoint(
+  hass, { temperature, setpoint, cooler }, { grace, hold, since = null }, now = Date.now(),
+) {
   if (hass.states[cooler]?.state !== "on") return null;
   const temp = quantity(hass, temperature);
   const target = temp && inUnit(quantity(hass, setpoint), temp.unit);
   if (target == null) return null;
   const delta = temp.value - target;
   const off = interval(delta, temp.unit, "°C");
-  if (off === null) return null;
-  const drift = Math.abs(off) > SETPOINT_TOLERANCE;
-  if (!drift && !(numberOf(hass, power) >= 100)) return null;
+  const limit = since === null ? SETPOINT_TOLERANCE : SETPOINT_RETURN;
+  if (off === null || Math.abs(off) <= limit) return null;
+  const began = since ?? now;
   const changed = (id) => Date.parse(hass.states[id]?.last_changed ?? "");
-  const starts = [setpoint, cooler, ...(drift ? [] : [power])]
-    .map(changed).filter(Number.isFinite);
-  const side = delta > 0 ? "above" : "below";
+  const starts = [setpoint, cooler].map(changed).filter(Number.isFinite);
+  const by = `${Math.abs(delta).toFixed(1)} ${temp.unit}`;
   return {
-    kind: drift ? "drift" : "full",
-    warning: drift
-      ? `Camera ${Math.abs(delta).toFixed(1)} ${temp.unit} ${side} its setpoint`
-      : "Camera cooler at 100%",
-    chip: drift ? `${side} setpoint` : "cooler at 100%",
-    left: starts.length ? Math.max(grace - (now - Math.max(...starts)) / 1000, 0) : null,
+    warning: delta > 0 ? `Camera ${by} above its setpoint`
+      : `Camera ${by} below its setpoint: ambient is colder`,
+    chip: delta > 0 ? "above setpoint" : "ambient below setpoint",
+    since: began,
+    left: starts.length ? Math.max(
+      grace - (now - Math.max(...starts)) / 1000, hold - (now - began) / 1000, 0) : null,
   };
 }
 
