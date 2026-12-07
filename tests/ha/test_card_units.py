@@ -910,3 +910,133 @@ def test_a_lost_link_badges_the_card(
     link: dict[str, object], badge: str | None
 ) -> None:
     assert _run([["linkBadge", link]]) == [badge]
+
+
+CAMERA_TEMP = "sensor.n_i_n_a_camera_temperature"
+SETPOINT = "number.n_i_n_a_camera_target_temperature"
+COOLER_POWER = "sensor.n_i_n_a_camera_cooler_power"
+COOLER = "switch.n_i_n_a_camera_cooler"
+COOLING = {
+    "temperature": CAMERA_TEMP,
+    "setpoint": SETPOINT,
+    "power": COOLER_POWER,
+    "cooler": COOLER,
+}
+COOLING_GRACE = 600
+# Any instant: every row is stamped relative to it.
+SET_AT = datetime.fromisoformat("2026-09-16T03:00:00+00:00")
+
+
+def _cooling(
+    dump: str = "site_configured",
+    changed: dict[str, float] | None = None,
+    **readings: str,
+) -> dict[str, object]:
+    """`dump`'s camera rows, each last changed at `SET_AT` or as many minutes
+    after it as `changed` says. `readings` moves a row's state, keyed as in
+    `COOLING`.
+    """
+    states = CARD_STATES[dump]["states"]
+    rows = {}
+    for key, entity_id in COOLING.items():
+        minutes = (changed or {}).get(entity_id, 0.0)
+        rows[entity_id] = {
+            **states[entity_id],
+            "last_changed": (SET_AT + timedelta(minutes=minutes)).isoformat(),
+        }
+        if key in readings:
+            rows[entity_id]["state"] = readings[key]
+    return {"states": rows}
+
+
+def _off_setpoint(rows: dict[str, object], minutes: float = 20) -> dict | None:
+    now = _ms((SET_AT + timedelta(minutes=minutes)).isoformat())
+    [read] = _run([["offSetpoint", rows, COOLING, COOLING_GRACE, now]])
+    assert read is None or isinstance(read, dict)
+    return read
+
+
+def _moved(rows: dict[str, object], warning: str | None, name: str) -> object:
+    return pytest.param(rows, warning, id=name, marks=pytest.mark.synthetic)
+
+
+# `site_configured` holds −5 °C on a −5 °C setpoint at 66%, which its US
+# customary twin shows as 23 °F. Every captured cooler holds its setpoint.
+@pytest.mark.parametrize(
+    ("rows", "warning"),
+    [
+        pytest.param(_cooling(), None, id="holding"),
+        _moved(
+            _cooling(temperature="2.0", power="100.0"),
+            "Camera 7.0 °C above its setpoint",
+            "warm night",
+        ),
+        _moved(
+            _cooling(temperature="-6.5", power="0.0"),
+            "Camera 1.5 °C below its setpoint",
+            "colder than its setpoint",
+        ),
+        _moved(_cooling(temperature="-4.0"), None, "a degree off"),
+        _moved(_cooling(power="100.0"), "Camera cooler at 100%", "holding at 100%"),
+        _moved(
+            _cooling("site_configured_us_customary", temperature="25.0"),
+            "Camera 2.0 °F above its setpoint",
+            "1.1 °C off, shown in °F",
+        ),
+        _moved(
+            _cooling("site_configured_us_customary", temperature="24.5"),
+            None,
+            "0.8 °C off, shown in °F",
+        ),
+        _moved(
+            _cooling(temperature="2.0", power="100.0", cooler="off"),
+            None,
+            "cooler off",
+        ),
+        _moved(_cooling(temperature="2.0", setpoint="unknown"), None, "no setpoint"),
+    ],
+)
+def test_a_camera_off_its_setpoint_is_named(
+    rows: dict[str, object], warning: str | None
+) -> None:
+    read = _off_setpoint(rows)
+    assert (read and read["warning"]) == warning
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("changed", "readings", "left"),
+    [
+        ({}, {"temperature": "2.0"}, 0),
+        ({SETPOINT: 15}, {"temperature": "2.0"}, 300),
+        ({SETPOINT: 15, COOLER: 18}, {"temperature": "2.0"}, 480),
+        # Off its setpoint, the cooler's power is no cue to wait on.
+        ({COOLER_POWER: 18}, {"temperature": "2.0"}, 0),
+        ({COOLER_POWER: 15}, {"power": "100.0"}, 300),
+    ],
+    ids=[
+        "set long ago",
+        "setpoint just changed",
+        "cooler just on",
+        "drifted, power just pinned",
+        "power just pinned",
+    ],
+)
+def test_off_setpoint_is_timed_from_the_setpoint_or_the_cooler(
+    changed: dict[str, float], readings: dict[str, str], left: float
+) -> None:
+    read = _off_setpoint(_cooling(changed=changed, **readings))
+    assert read is not None
+    assert read["left"] == pytest.approx(left)
+
+
+@pytest.mark.synthetic
+def test_off_setpoint_of_unknown_age_is_never_due() -> None:
+    rows = {
+        entity_id: {**CARD_STATES["site_configured"]["states"][entity_id]}
+        for entity_id in COOLING.values()
+    }
+    rows[CAMERA_TEMP]["state"] = "2.0"
+    read = _off_setpoint({"states": rows})
+    assert read is not None
+    assert read["left"] is None

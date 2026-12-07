@@ -382,6 +382,16 @@ The red limit is the total RMS sensor's `rms_danger`, the one the guiding
 alert blueprint uses; the orange is the card's own, below the blueprint's early
 warning, since a glance can take more than a notification.
 
+While a sequence runs with the cooler on, the card warns when the camera is not
+holding its setpoint. That means more than 1 °C (1.8 °F) from it either way,
+where darks taken at the setpoint no longer match the lights, or a cooler at
+100%, with nothing left if the night warms. Either has to last ten minutes
+from the setpoint last changing or the cooler turning on, so a camera still
+cooling down is left alone, and a cooler at 100% has to have been there ten
+minutes too. The Camera chip turns orange and says which, a collapsed Camera
+heading shows a warning dot, and a collapsed card says how far off the camera
+is, such as "Camera 7.0 °C above its setpoint", or "Camera cooler at 100%".
+
 ### Image Panel card
 
 | Option | Default | Meaning |

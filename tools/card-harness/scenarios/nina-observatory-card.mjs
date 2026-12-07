@@ -37,6 +37,8 @@ const FLIPPING = "binary_sensor.n_i_n_a_mount_meridian_flip";
 const HFR = "sensor.n_i_n_a_last_image_hfr";
 const CAMERA = "sensor.n_i_n_a_camera_state";
 const COOLER = "switch.n_i_n_a_camera_cooler";
+const CAMERA_TEMP = "sensor.n_i_n_a_camera_temperature";
+const COOLER_POWER = "sensor.n_i_n_a_camera_cooler_power";
 const FLATS = "dawn_flats";
 const COVER_STATE = "sensor.n_i_n_a_flat_panel_cover_state";
 const COVER = "switch.n_i_n_a_flat_panel_cover";
@@ -123,6 +125,13 @@ const guider = (dump, r, status, minutes, lit = true, running = "on") => {
     .override(GUIDER_STATUS, status)
     .changedAt(new Date(Date.now() - minutes * 60_000));
 };
+
+// `r`'s camera at `temperature` °C with its cooler at 100%, which a cooler
+// short of its setpoint runs at, and every row last changed `minutes` ago.
+const offSetpoint = (r, temperature, minutes) => r
+  .override(CAMERA_TEMP, temperature)
+  .override(COOLER_POWER, "100.0")
+  .changedAt(new Date(Date.now() - minutes * 60_000));
 
 // `site_configured` guiding at `ra` and `dec`, the total their quadrature sum,
 // on an imaging scale of `scale` ″/px, or none, and with the guider's own
@@ -552,6 +561,29 @@ export const scenarios = {
   unknown_idle_folded: {
     hass: (dump) => rig(dump, FLATS).override(CAMERA, "unknown").override(PARK, "unknown").build(),
     folded: ["card"],
+  },
+
+  // `test_observatory_lost.py` reads the next four by name too. The camera
+  // 7 °C above its −5 °C setpoint with the cooler flat out, as on a warm
+  // night; then the card folded, for its fault line. Invented: every captured
+  // cooler holds its setpoint.
+  camera_off_setpoint: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
+    folded: ["camera"],
+  },
+  camera_off_setpoint_folded: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 20).build(),
+    folded: ["card"],
+  },
+  // The same three minutes after the setpoint was set: still cooling to it.
+  camera_cooling_down: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "2.0", 3).build(),
+    folded: ["camera"],
+  },
+  // Holding its setpoint, but only at 100%.
+  camera_cooler_full: {
+    hass: (dump) => offSetpoint(rig(dump, UP), "-5.0", 20).build(),
+    folded: ["camera"],
   },
 
   // The mount's right ascension disabled: the Mount chip stays connected.

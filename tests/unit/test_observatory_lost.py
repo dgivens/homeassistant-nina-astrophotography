@@ -54,7 +54,9 @@ def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
         result.stdout.split("--- nodes ---")[0],
         flags=re.DOTALL,
     )
-    chip = re.search(rf"equip-chip (\w+)[^>]*>\s*<span[^>]*></span>\s*{device}\b", html)
+    chip = re.search(
+        rf'equip-chip ([\w ]+)"[^>]*>\s*<span[^>]*></span>\s*{device}\b', html
+    )
     heading = re.search(
         rf'data-fold="{device.lower()}"[^>]*>[^<]*(<span class="fold-cue (\w+)")?', html
     )
@@ -63,6 +65,7 @@ def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
         "chip": chip and chip[1],
         "cue": heading and heading[2],
         "fault": any(f"{device} disconnected" in line for line in faults),
+        "faults": " · ".join(faults),
     }
 
 
@@ -87,3 +90,27 @@ def test_an_idle_rig_or_a_disabled_row_is_never_a_fault(
 @needs_node
 def test_the_mount_chip_reads_the_park_row() -> None:
     assert shown("mount_ra_disabled", "Mount")["chip"] == "connected"
+
+
+# A cooler not holding its setpoint warns as the open card's chip, the folded
+# heading's cue, and the folded card's fault line.
+OFF_SETPOINT = {
+    "camera_off_setpoint": {"chip": "connected warn", "cue": "warn"},
+    "camera_cooler_full": {"chip": "connected warn", "cue": "warn"},
+    "camera_cooling_down": {"chip": "connected", "cue": None},
+}
+
+
+@needs_node
+@pytest.mark.parametrize("scenario", OFF_SETPOINT)
+def test_a_cooler_off_its_setpoint_past_the_grace_warns(scenario: str) -> None:
+    expected = OFF_SETPOINT[scenario]
+    seen = shown(scenario, "Camera")
+    assert {key: seen[key] for key in expected} == expected
+
+
+@needs_node
+def test_a_folded_card_says_how_far_the_camera_is_off_its_setpoint() -> None:
+    assert "Camera 7.0 °C above its setpoint" in str(
+        shown("camera_off_setpoint_folded", "Camera")["faults"]
+    )

@@ -8,6 +8,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Added
 
+- **The observatory card warns when the camera is not holding its setpoint**
+  (#345). While a sequence runs with the cooler on, a sensor more than 1 °C off
+  its setpoint, or a cooler at 100%, turns the Camera chip orange and cues the
+  collapsed Camera heading and card, which says how far off the camera is.
+  Lights taken that far off no longer match darks taken at the setpoint. Both
+  wait ten minutes after the setpoint changes or the cooler turns on, so a
+  camera cooling down is not warned of.
 - **The card harness's `render.html` shows the image cards with a picture
   loaded** (#405). `node tools/card-harness/serve.mjs` serves it, and answers
   every picture a card asks Home Assistant for with a synthetic 3:2 star field,
