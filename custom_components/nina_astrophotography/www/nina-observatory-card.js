@@ -18,7 +18,7 @@ import { patch } from "./nina-patch.js";
 import { CARD_STYLE, applyTheme } from "./nina-theme.js";
 import {
   displayed, flipRange, flipSoon, flipStatus, flipUnderway, flipWindow, guiderStatus,
-  missing, notGuiding, numberOf, quantity, reads, rmsGrade, rmsLimits, safe, sequenceWait,
+  missing, notGuiding, numberOf, offSetpoint, quantity, reads, rmsGrade, rmsLimits, safe, sequenceWait,
   shown, since, stateOf, trackingOn, waitCountdown, waitReason,
 } from "./nina-units.js";
 
@@ -70,6 +70,12 @@ const WAIT_TICK_MS = 1000;
 // seconds: longer than PHD2 takes to find a lost star again, or to loop while
 // guiding restarts. `docs/reference.md` has the measurements.
 const NOT_GUIDING_GRACE = 180;
+// How long after its setpoint changes or its cooler turns on a camera may be
+// off its setpoint before the card warns, in seconds: long enough for a CCD,
+// or a driver that limits its cooling rate, to cool 30 °C.
+const COOLING_GRACE = 900;
+// How long a drift must last, in seconds, so a brief one does not warn.
+const DRIFT_HOLD = 120;
 // The Guider chip's words for what guiding is doing instead.
 const GUIDER_CHIP = {
   Stopped: "guiding stopped",
@@ -260,6 +266,21 @@ const STYLE = `
   .metric .label { font-size: 0.62rem; color: var(--muted); font-weight: 500; }
   .metric .value { font-size: 0.88rem; font-weight: 600; }
   .metric .unit { font-size: 0.6rem; color: var(--muted); margin-left: 2px; }
+  .metric.warn {
+    border-color: var(--warn);
+    animation: metric-warn 2s ease-in-out infinite;
+  }
+  .metric.warn .value { color: var(--warn); }
+  @keyframes metric-warn {
+    0%,100% { background: color-mix(in srgb, var(--warn) 6%, transparent); }
+    50%     { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .metric.warn {
+      animation: none;
+      background: color-mix(in srgb, var(--warn) 14%, transparent);
+    }
+  }
 
   /* ── Guiding section ── */
   .guider-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -397,7 +418,7 @@ class NinaObservatoryCard extends HTMLElement {
 
   disconnectedCallback() {
     this._awaitStuck(null);
-    this._awaitNotGuiding(null);
+    this._awaitGrace(null);
     this._tickWait(false);
   }
 
@@ -408,10 +429,11 @@ class NinaObservatoryCard extends HTMLElement {
       ? setTimeout(() => this._render(), ms) : undefined;
   }
 
-  // Renders again in `ms`, once a guider not guiding has lasted the grace.
-  _awaitNotGuiding(ms) {
-    clearTimeout(this._notGuidingTimer);
-    this._notGuidingTimer = ms > 0 && this.isConnected
+  // Renders again in `ms`, once a guider not guiding or a camera off its
+  // setpoint has lasted its grace.
+  _awaitGrace(ms) {
+    clearTimeout(this._graceTimer);
+    this._graceTimer = ms > 0 && this.isConnected
       ? setTimeout(() => this._render(), ms) : undefined;
   }
 
@@ -733,8 +755,8 @@ class NinaObservatoryCard extends HTMLElement {
           </div>`;
 
     // What a folded heading cues: what needs attention in the section it hides
-    // — guide RMS past its limit, the cooler off mid-session, a guider not
-    // guiding while lights are saved, a device lost mid-session, or a mount
+    // — guide RMS past its limit, the cooler off mid-session or not holding its
+    // setpoint, a guider not guiding while lights are saved, a device lost mid-session, or a mount
     // not known parked with the link down.
     // Lost is a row present with no reading, as the chips read it. An absent
     // row is a disabled entity, which says nothing about the device.
@@ -754,15 +776,26 @@ class NinaObservatoryCard extends HTMLElement {
         lights: this._eid("sensor", "last_image_hfr"),
       }, NOT_GUIDING_GRACE)
       : null;
-    // A light saved is a new state, so only the grace needs a timer.
-    this._awaitNotGuiding(offGuide?.lit && offGuide.left ? Math.ceil(offGuide.left * 1000) : null);
+    // Darks taken at the setpoint calibrate only lights taken at it.
+    const offCooling = seqRunning && !quiet && cooling
+      ? offSetpoint(h, {
+        temperature: this._eid("sensor", "camera_temperature"),
+        setpoint: this._eid("number", "camera_target_temperature"),
+        cooler: this._eid("switch", "camera_cooler"),
+      }, { grace: COOLING_GRACE, hold: DRIFT_HOLD, since: this._driftSince })
+      : null;
+    this._driftSince = offCooling?.since ?? null;
+    const coolingWarning = offCooling?.left === 0 ? offCooling.warning : "";
+    // A light saved is a new state, so only the graces need a timer.
+    const graces = [offGuide?.lit && offGuide.left, offCooling?.left].filter((left) => left > 0);
+    this._awaitGrace(graces.length ? Math.ceil(Math.min(...graces) * 1000) : null);
     const notGuidingWarning = offGuide?.lit && offGuide.left === 0 ? offGuide.warning : "";
     // The open card's word for what the folded one warns of.
     const guiderChip = notGuidingWarning ? GUIDER_CHIP[offGuide.kind] : "";
     const guidingLevel = guided && worstRms ? worstRms
       : notGuidingWarning ? "warn" : null;
     const cameraLevel = camLost ? "danger"
-      : seqRunning && !quiet && cooling === false ? "warn" : null;
+      : (seqRunning && !quiet && cooling === false) || coolingWarning ? "warn" : null;
     const mountLevel = quiet && !parked ? "warn" : mntLost ? "danger" : null;
 
     // What a folded card still says is wrong. Only during a sequence, since a
@@ -774,6 +807,7 @@ class NinaObservatoryCard extends HTMLElement {
       behindCover ? "Light frames behind the closed flat cover" : "",
       camLost ? "Camera disconnected" : "",
       mntLost ? "Mount disconnected" : "",
+      coolingWarning,
       notGuidingWarning,
     ].filter(Boolean);
     const faultAlert = faults.length
@@ -845,7 +879,7 @@ class NinaObservatoryCard extends HTMLElement {
 
           ${unreachable ? "" : `
           <div class="equip-row">
-            ${chip("Camera", camConnected)}
+            ${coolingWarning ? chip(`Camera · ${offCooling.chip}`, true, "warn") : chip("Camera", camConnected)}
             ${chip("Mount", mntConnected)}
             ${chip("Focuser", focConnected)}
             ${chip("Filter Wheel", fwConnected)}
@@ -864,8 +898,8 @@ class NinaObservatoryCard extends HTMLElement {
 
           ${section("camera", `Camera ${cooling ? "· ❄️ Cooling" : ""}`, `
             <div class="metric-grid">
-              ${metric("Temp", camTemp.value, camTemp.unit)}
-              ${metric("Setpoint", camTargTemp.value, camTargTemp.unit)}
+              ${metric("Temp", camTemp.value, camTemp.unit, coolingWarning && "warn")}
+              ${metric("Setpoint", camTargTemp.value, camTargTemp.unit, coolingWarning && "warn")}
               ${metric("Cooler", coolerPwr, "%")}
               ${metric("Gain", camGain, "")}
               ${metric("Filter", camFilter, "")}
@@ -1034,8 +1068,9 @@ function chip(label, connected, fault = "") {
 }
 
 // `value` is escaped here, since a filter name or cover state is rig text.
-function metric(label, value, unit) {
-  return `<div class="metric">
+// `level` is a warning the reading is part of, which pulses it.
+function metric(label, value, unit, level = "") {
+  return `<div class="metric${level ? ` ${level}` : ""}">
     <div class="label">${label}</div>
     <div class="value">${safe(value)}<span class="unit">${value === "—" ? "" : unit}</span></div>
   </div>`;

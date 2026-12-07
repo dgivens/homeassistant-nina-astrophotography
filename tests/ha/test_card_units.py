@@ -910,3 +910,163 @@ def test_a_lost_link_badges_the_card(
     link: dict[str, object], badge: str | None
 ) -> None:
     assert _run([["linkBadge", link]]) == [badge]
+
+
+CAMERA_TEMP = "sensor.n_i_n_a_camera_temperature"
+SETPOINT = "number.n_i_n_a_camera_target_temperature"
+COOLER = "switch.n_i_n_a_camera_cooler"
+COOLING = {"temperature": CAMERA_TEMP, "setpoint": SETPOINT, "cooler": COOLER}
+COOLING_GRACE = 900
+DRIFT_HOLD = 120
+# Any instant: every row is stamped relative to it.
+SET_AT = datetime.fromisoformat("2026-09-16T03:00:00+00:00")
+
+
+def _cooling(
+    dump: str = "site_configured",
+    changed: dict[str, float] | None = None,
+    **readings: str,
+) -> dict[str, object]:
+    """`dump`'s camera rows, each last changed at `SET_AT` or as many minutes
+    after it as `changed` says. `readings` moves a row's state, keyed as in
+    `COOLING`.
+    """
+    states = CARD_STATES[dump]["states"]
+    rows = {}
+    for key, entity_id in COOLING.items():
+        minutes = (changed or {}).get(entity_id, 0.0)
+        rows[entity_id] = {
+            **states[entity_id],
+            "last_changed": (SET_AT + timedelta(minutes=minutes)).isoformat(),
+        }
+        if key in readings:
+            rows[entity_id]["state"] = readings[key]
+    return {"states": rows}
+
+
+def _off_setpoint(
+    rows: dict[str, object], seen: float | None = 150, minutes: float = 20
+) -> dict | None:
+    """`offSetpoint` `minutes` after `SET_AT`, of a drift first seen `seen`
+    seconds before then, or never.
+    """
+    now = _ms((SET_AT + timedelta(minutes=minutes)).isoformat())
+    since = None if seen is None else now - seen * 1000
+    options = {"grace": COOLING_GRACE, "hold": DRIFT_HOLD, "since": since}
+    [read] = _run([["offSetpoint", rows, COOLING, options, now]])
+    assert read is None or isinstance(read, dict)
+    return read
+
+
+def _moved(rows: dict[str, object], warning: str | None, name: str) -> object:
+    return pytest.param(rows, warning, id=name, marks=pytest.mark.synthetic)
+
+
+# `site_configured` holds −5 °C on a −5 °C setpoint, which its US customary
+# twin shows as 23 °F. Every captured cooler holds its setpoint.
+@pytest.mark.parametrize(
+    ("rows", "warning"),
+    [
+        pytest.param(_cooling(), None, id="holding"),
+        _moved(
+            _cooling(temperature="2.0"),
+            "Camera 7.0 °C above its setpoint",
+            "warm night",
+        ),
+        _moved(
+            _cooling(temperature="-6.5"),
+            "Camera 1.5 °C below its setpoint: ambient is colder",
+            "colder than its setpoint",
+        ),
+        _moved(
+            _cooling("site_configured_us_customary", temperature="25.0"),
+            "Camera 2.0 °F above its setpoint",
+            "1.1 °C off, shown in °F",
+        ),
+        _moved(_cooling(temperature="2.0", cooler="off"), None, "cooler off"),
+        _moved(_cooling(temperature="2.0", setpoint="unknown"), None, "no setpoint"),
+    ],
+)
+def test_a_camera_off_its_setpoint_is_named(
+    rows: dict[str, object], warning: str | None
+) -> None:
+    read = _off_setpoint(rows)
+    assert (read and read["warning"]) == warning
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("dump", "temperature", "seen", "drifting"),
+    [
+        ("site_configured", "-4.0", None, False),
+        ("site_configured", "-3.9", None, True),
+        # A drift seen ends only back within 0.7 °C.
+        ("site_configured", "-4.2", None, False),
+        ("site_configured", "-4.2", 150, True),
+        ("site_configured", "-4.4", 150, False),
+        # 0.8 °C, then 1.1 °C.
+        ("site_configured_us_customary", "24.5", None, False),
+        ("site_configured_us_customary", "25.0", None, True),
+    ],
+    ids=[
+        "a degree off",
+        "past a degree",
+        "0.8 off, not seen",
+        "0.8 off, seen",
+        "0.6 off, seen",
+        "0.8 off in °F",
+        "1.1 off in °F",
+    ],
+)
+def test_a_drift_starts_past_a_degree_and_ends_within_0_7(
+    dump: str, temperature: str, seen: float | None, drifting: bool
+) -> None:
+    rows = _cooling(dump, temperature=temperature)
+    assert (_off_setpoint(rows, seen) is not None) == drifting
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    ("changed", "seen", "left"),
+    [
+        ({}, 150, 0),
+        ({}, None, DRIFT_HOLD),
+        ({}, 60, 60),
+        ({SETPOINT: 15}, 150, 600),
+        ({SETPOINT: 15, COOLER: 18}, 150, 780),
+    ],
+    ids=[
+        "set long ago, held",
+        "just seen",
+        "seen a minute ago",
+        "setpoint just changed",
+        "cooler just on",
+    ],
+)
+def test_a_drift_warns_once_held_and_past_the_setpoint_grace(
+    changed: dict[str, float], seen: float | None, left: float
+) -> None:
+    read = _off_setpoint(_cooling(changed=changed, temperature="2.0"), seen)
+    assert read is not None
+    assert read["left"] == pytest.approx(left)
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize("seen", [None, 150])
+def test_a_drift_is_dated_from_when_it_was_first_seen(seen: float | None) -> None:
+    now = _ms((SET_AT + timedelta(minutes=20)).isoformat())
+    read = _off_setpoint(_cooling(temperature="2.0"), seen)
+    assert read is not None
+    assert read["since"] == now - (seen or 0) * 1000
+
+
+@pytest.mark.synthetic
+def test_off_setpoint_of_unknown_age_is_never_due() -> None:
+    rows = {
+        entity_id: {**CARD_STATES["site_configured"]["states"][entity_id]}
+        for entity_id in COOLING.values()
+    }
+    rows[CAMERA_TEMP]["state"] = "2.0"
+    read = _off_setpoint({"states": rows})
+    assert read is not None
+    assert read["left"] is None

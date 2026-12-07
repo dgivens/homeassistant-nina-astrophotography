@@ -12,7 +12,7 @@ device connected and a mount tracking, `missing()` and
 the meridian flip window and `flipUnderway()`, `sequenceWait()` and its
 countdown, `clock()` for a time left, `since()`, `sinceDated()` and `ago()`
 for a time past, `linkBadge()` for a card's lost-link badge, a guider not
-guiding, guide RMS limits from the imaging scale, the camera's ADU full
+guiding, a camera not holding its setpoint, guide RMS limits from the imaging scale, the camera's ADU full
 scale, a light's HFR graded against its run, and `safe()` for any rig text
 bound for `innerHTML`),
 `nina-theme.js` (the
