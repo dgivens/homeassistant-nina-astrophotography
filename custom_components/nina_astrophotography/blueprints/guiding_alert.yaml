@@ -1,25 +1,13 @@
 blueprint:
   name: "N.I.N.A. – Guiding Quality Alert"
   description: >
-    Notifies when guiding is getting bad enough to hurt the subs, and when the
-    guide star keeps dropping out, as patchy cloud makes it do.
-
-    Two tiers judge total guide RMS against the imaging scale, the RMS
-    sensor's limits: an early warning past max(0.75 px, 0.75″) held for 10
-    minutes, and danger past max(1 px, 1″) held for 5 minutes, or either axis
-    past the danger limit ÷ √2. Set the holds to at least twice the time
-    N.I.N.A.'s RMS covers, so one bad guide step does not alert on its own.
-    Nothing is judged while the guider reports no pixel scale of its own,
-    unless a fixed danger limit is set below.
-
-    The RMS reads unknown whenever PHD2 is not guiding, which restarts each
-    hold. A third alert counts guide stars lost mid-guiding over 30 minutes,
-    leaving out the stops N.I.N.A. makes itself for autofocus, slews and
-    meridian flips.
-
-    After an RMS alert it sends "cleared" once the RMS has stayed under 0.9 ×
-    the early warning for 10 minutes. It gives up after 3 hours, or once the
-    guider status has held one state other than `Guiding` for 30 minutes.
+    Notifies when guide RMS stays above an early-warning or danger limit
+    derived from your imaging scale, and when the guide star keeps dropping
+    out. After an RMS alert, it sends "cleared" once the RMS has stayed under
+    0.9 × the early warning for 10 minutes. While the guider reports no pixel
+    scale, RMS is judged only against a fixed danger limit. It only sends
+    notifications. The integration's reference docs cover the limits, holds
+    and cooldown.
   domain: automation
   author: dgivens
   homeassistant:
@@ -32,7 +20,8 @@ blueprint:
         rms_sensor:
           name: Total guiding RMS
           description: >
-            Its limits and per-axis figures come from its attributes.
+            The rig's total guide RMS sensor. Its attributes carry the limits
+            and the per-axis RMS.
           selector:
             entity:
               integration: nina_astrophotography
@@ -40,10 +29,7 @@ blueprint:
         guider_status:
           name: Guider status
           description: >
-            The rig's guider status sensor. It counts the guide stars lost,
-            and the wait for "cleared" ends once it has held one state other
-            than `Guiding` for 30 minutes, counted from a change: a wait that
-            begins off `Guiding` waits out its 3 hours.
+            The same rig's guider status sensor, which counts star losses.
           selector:
             entity:
               integration: nina_astrophotography
@@ -56,10 +42,9 @@ blueprint:
         rms_threshold:
           name: Fixed danger limit
           description: >
-            0 follows the RMS sensor's danger limit, from the imaging scale.
-            Any other value is a fixed danger limit, which applies even where
-            the guider reports no pixel scale, and the early warning is then
-            0.75 of it.
+            0 follows the imaging scale, and judges nothing while the guider
+            reports no pixel scale. Any other value is a fixed danger limit that
+            always applies, and the early warning is 75% of it.
           default: 0
           selector:
             number:
@@ -69,7 +54,10 @@ blueprint:
               unit_of_measurement: arcsec
         sustained_minutes:
           name: Danger after
-          description: How long RMS must stay past the danger limit.
+          description: >
+            How long RMS must stay above the danger limit. Keep both holds at
+            least twice N.I.N.A.'s RMS window: 100 guide steps by default, times
+            your guide cycle.
           default: 5
           selector:
             number:
@@ -79,8 +67,7 @@ blueprint:
         warn_minutes:
           name: Early warning after
           description: >
-            How long RMS must stay past the early warning. 0 turns the early
-            warning off.
+            How long RMS must stay above the early warning. 0 turns it off.
           default: 10
           selector:
             number:
@@ -90,9 +77,8 @@ blueprint:
         star_losses:
           name: Star losses
           description: >
-            Alert when the guide star has been lost this many times in 30
-            minutes, and at each loss after that once the cooldown has passed.
-            0 turns it off.
+            Alert at this many guide star losses in 30 minutes, and again at
+            each later loss once the cooldown has passed. 0 turns it off.
           default: 3
           selector:
             number:
@@ -101,9 +87,8 @@ blueprint:
         cooldown_minutes:
           name: Cooldown between alerts
           description: >
-            An early warning or star-loss alert waits this long after the last
-            alert. An early warning held back still goes out once it has
-            passed, if RMS is still high. Danger always alerts.
+            Early warnings and star-loss alerts wait this long after the last
+            alert. Danger always alerts.
           default: 15
           selector:
             number:
@@ -117,9 +102,8 @@ blueprint:
               domain: notify
               multiple: true
 
-# A run waits for "cleared", and a new alert replaces that wait, carrying it
-# on. Conditions are checked before a restart, so a held-back alert leaves the
-# wait alone.
+# A new alert replaces a pending "cleared" wait and carries it on. Conditions
+# run before the restart, so a held-back alert leaves the wait alone.
 mode: restart
 
 # A template trigger sees only these.
@@ -141,14 +125,13 @@ variables:
   early_warning: >-
     {{ 0.75 * fixed_danger if fixed_danger > 0
        else state_attr(rms_sensor, 'rms_early_warning') }}
-  # Not judged, the RMS is in guide pixels.
+  # Without a guider pixel scale, the RMS is in guide pixels.
   judged: "{{ state_attr(rms_sensor, 'guider_pixel_scale') is number }}"
   last_alert: "{{ as_timestamp(this.attributes.last_triggered, none) }}"
   # `this` is read before a restart cancels the run waiting for "cleared".
   was_waiting: "{{ (this.attributes.current | default(0)) > 0 }}"
 
-# An unknown RMS is false, which restarts a hold. Each fires once per stretch
-# past its limit.
+# An unknown RMS is false, which restarts a hold.
 triggers:
   - id: early_warning
     trigger: template
@@ -159,15 +142,14 @@ triggers:
       {{ warn_minutes > 0 and r is number and limit is number and r > limit }}
     for:
       minutes: !input warn_minutes
-  # The same stretch once the cooldown has run as well, for an early warning
-  # the cooldown held back.
+  # Fires again after the cooldown, for an early warning it held back.
   - id: early_warning
     trigger: template
     value_template: *early_warning
     for:
       minutes: "{{ warn_minutes + cooldown_minutes }}"
-  # One trigger for the total and the axes: the total past the limit puts an
-  # axis past 1/√2 of it, so two would alert twice.
+  # One trigger covers the total and the axes: a total above the limit always
+  # puts one axis above 1/√2 of it, so two would send two alerts.
   - id: danger
     trigger: template
     value_template: >-
@@ -181,7 +163,8 @@ triggers:
          or dec is number and dec > limit / 2 ** 0.5) }}
     for:
       minutes: !input sustained_minutes
-  # Every change, so a loss held back by the cooldown goes out at the next.
+  # Fires on every change, so a loss the cooldown held back goes out with the
+  # next one.
   - id: star_losses
     trigger: state
     entity_id: !input guider_status
@@ -225,9 +208,7 @@ actions:
       kind: >-
         {% set id = trigger.id | default('') %}
         {{ id if id in ['early_warning', 'danger', 'star_losses'] else 'manual' }}
-      # The messages' figures: the total and per-axis RMS, what is past the
-      # danger limit, and the limits. In arcseconds and imaging-camera pixels
-      # where judged, in guide pixels where not.
+      # The messages' figures, in guide pixels where not judged.
       readings: &readings >-
         {%- set scale = state_attr(rms_sensor, 'image_scale') if judged else none %}
         {%- macro fmt(v) %}
