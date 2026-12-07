@@ -81,6 +81,16 @@ export const scenarios = {
     ]).build(),
   },
 
+  // The newest stack's target under a name longer than any the corpus holds,
+  // as a sequence or Target Scheduler names a mosaic panel: at 320 px the
+  // overlay caps it at 45% of the row and ends it in an ellipsis.
+  long_target: {
+    hass: (dump) => withStacks(dump, (stacks) => stacks.map((stack) =>
+      stack.target === stacks[0].target
+        ? { ...stack, target: "NGC 281 Pacman Nebula Mosaic Panel 2" }
+        : stack)).build(),
+  },
+
   // Folded to its header, which keeps the session's count, the badge and
   // start/stop: no stack is signed, even when the stack shown updates.
   folded: {

@@ -134,6 +134,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The image panel and live stack show a short target name in full beside a
+  full row of pills** (#409). At 320 px, the overlay's pills wrap onto a
+  second line before the target name gives way, so a light with filter, HFR,
+  stars and RMS pills reads "NGC 281", not "NGC …". A long name still ends in
+  an ellipsis at 45% of the row.
 - **The folded observatory card flags a camera or mount whose state reads
   `unknown` mid-sequence, as its equipment chip does** (#396). A row with no
   reading, `unknown` or `unavailable`, puts "Camera disconnected" or "Mount
