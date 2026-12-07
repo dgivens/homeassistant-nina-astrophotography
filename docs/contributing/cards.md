@@ -2,8 +2,9 @@
 
 `www/` holds 8 Lovelace cards, plus seven modules they import, which are not
 cards: `nina-entity-resolver.js`, `nina-card-config.js` (the release's
-`VERSION`, `registerCard()`, which every card ends with, the prefix,
-`numberOption()` for a numeric option, and the visual editor's
+`VERSION`, `registerCard()`, which every card ends with, `rigKey()` for what
+a viewer's choices are stored under, `CHOOSE_RIG` and `chooseRigCard()` for a
+card awaiting its rig, `numberOption()` for a numeric option, and the visual editor's
 `getConfigForm()` schema), `nina-collapse.js` (the headings a
 viewer folds, remembered per browser), `nina-units.js` (`stateOf()`,
 `attrOf()` and `numberOf()` to read a row, `reads()` and `trackingOn()` for a
@@ -22,8 +23,8 @@ stack and site camera share to load a picture: `signedPath()` for a proxied
 one, `previewWidth()`, `preload()`, `hideUntilLoaded()`, and `IMAGE_STYLE` for
 the spinner, overlay, pills and empty state) and `nina-patch.js` (a re-render
 applied in place). Every card resolves its entity ids
-from the registry by `translation_key` and keeps the configured instance
-prefix only as a per-entity fallback — but for `nina-site-camera-card`, which
+from the registry by `translation_key`, and an entity with nothing to resolve
+on reads as missing — but for `nina-site-camera-card`, which
 shows whatever camera or image entities its config names and reads nothing of
 the rig. `frontend.py` serves them and
 self-registers each as a Lovelace resource — nothing for a user to copy into
@@ -125,10 +126,17 @@ Traps when changing a card:
   the readings to draw and whether they are stale: the rig's `reachable` row
   is `off` from the first missed poll, and past the grace period the last live
   `hass` stands in.
+- **Two rigs and no `device_id` leave a card's rig to choose**
+  (`RigEntities.unchosen`), and the card shows only `CHOOSE_RIG` until one is
+  picked, never a guess at one. A card that renders again writes
+  `chooseRigCard(STYLE)` and returns from its render; one that builds its
+  markup once puts `CHOOSE_RIG` first in its `ha-card`, toggles `awaiting-rig`
+  on it, and updates nothing meanwhile. `CARD_STYLE` hides the rest. The
+  `unchosen` and `chosen` scenarios in `linkScenarios()` cover both.
 - `tests/unit/test_cards.py`'s `LITERAL` matches a **backticked**
   `<domain>.<word>`, so prose like `` `select.filter` `` in a card comment fails
   the hardcoded-id test. Reword the comment; the test is right.
-- **An `_eid("<domain>", "<key>", "<slug>")` call must fit on one line.**
+- **An `_eid("<domain>", "<key>")` call must fit on one line.**
   `tests/cards.py`'s `RESOLVED` regex reads only that form, so a wrapped call
   fails `test_every_registry_lookup_is_one_this_suite_can_read`. Wrap the
   expression around it instead. A converted card also needs a `CANNOT_RESOLVE`

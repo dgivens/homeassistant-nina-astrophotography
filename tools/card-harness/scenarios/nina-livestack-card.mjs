@@ -34,10 +34,6 @@ export const scenarios = {
   // chipped beside Latest, and the four targets above them.
   night: { hass: (dump) => rig(dump, NIGHT).build() },
 
-  // The same rig with no registry, which is the prefix fallback. Must match
-  // `night`.
-  templated: { hass: (dump) => rig(dump, NIGHT).unresolvable().build() },
-
   // Not following: the stack first shown stays when another updates.
   pinned: {
     hass: (dump) => withStacks(dump, (stacks) => stacks.slice(1)).build(),

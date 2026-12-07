@@ -10,7 +10,6 @@
  * all: the card finds its own station in the registry.
  *   type: custom:nina-weather-card
  *   device_id: abc123      # which rig, for two or more; any one of its devices
- *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  *
  * The limits a reading is coloured by are options too, in °C, m/s, % and arcsec
  * whatever unit Home Assistant shows the reading in. `LIMITS` below holds every
@@ -35,7 +34,7 @@
  * "Conditions safe" banner over them gives way to the warning.
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { chooseRigCard, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -235,11 +234,12 @@ class NinaWeatherCard extends HTMLElement {
     };
     // Off only when set false: the editor sends a cleared toggle as `undefined`.
     this._showSkyBrightness = cfg.show_sky_brightness !== false;
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
     this._html = undefined;
+    // The card editor configures the card it has already rendered.
+    if (this._hass) this.hass = this._hass;
   }
 
   set hass(hass) {
@@ -249,15 +249,17 @@ class NinaWeatherCard extends HTMLElement {
     this._render();
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves. `slug` is the
-  // entity-id suffix and is rarely `key` here: the weather device supplies
-  // "weather" and the monitor "safety monitor", which the channel keys omit.
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   _render() {
     if (!this._hass) return;
+    if (this._rig.unchosen) {
+      const html = chooseRigCard(STYLE);
+      if (html !== this._html) patch(this.shadowRoot, this._html = html);
+      return;
+    }
     const link = this._view.read(this._hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._shown = link.hass;
@@ -270,7 +272,7 @@ class NinaWeatherCard extends HTMLElement {
     // `on` means UNSAFE. Three states, not two: `unknown` is no reading yet,
     // and must not render as "safe".
     const unsafeState = stateOf(this._shown,
-      this._eid("binary_sensor", "safety_unsafe", "safety_monitor_unsafe"));
+      this._eid("binary_sensor", "safety_unsafe"));
     const isUnsafe = unsafeState === "on";
     const isSafe   = safetyConnected && unsafeState === "off";
 
@@ -278,19 +280,19 @@ class NinaWeatherCard extends HTMLElement {
     const source = stateOf(this._shown, this._eid("sensor", "weather_source"));
     const sourceLive = !missing(source);
     const channels = {
-      temp: this._eid("sensor", "temperature", "weather_temperature"),
-      humid: this._eid("sensor", "humidity", "weather_humidity"),
-      dewPt: this._eid("sensor", "dew_point", "weather_dew_point"),
-      windSpd: this._eid("sensor", "wind_speed", "weather_wind_speed"),
-      windDir: this._eid("sensor", "wind_direction", "weather_wind_direction"),
-      windGst: this._eid("sensor", "wind_gust", "weather_wind_gust"),
-      press: this._eid("sensor", "pressure", "weather_pressure"),
-      cloud: this._eid("sensor", "cloud_cover", "weather_cloud_cover"),
-      rain: this._eid("sensor", "rain_rate", "weather_rain_rate"),
-      skyQ: this._eid("sensor", "sky_quality", "weather_sky_quality"),
-      skyB: this._eid("sensor", "sky_brightness", "weather_sky_brightness"),
-      skyT: this._eid("sensor", "sky_temperature", "weather_sky_temperature"),
-      seeing: this._eid("sensor", "star_fwhm", "weather_star_fwhm"),
+      temp: this._eid("sensor", "temperature"),
+      humid: this._eid("sensor", "humidity"),
+      dewPt: this._eid("sensor", "dew_point"),
+      windSpd: this._eid("sensor", "wind_speed"),
+      windDir: this._eid("sensor", "wind_direction"),
+      windGst: this._eid("sensor", "wind_gust"),
+      press: this._eid("sensor", "pressure"),
+      cloud: this._eid("sensor", "cloud_cover"),
+      rain: this._eid("sensor", "rain_rate"),
+      skyQ: this._eid("sensor", "sky_quality"),
+      skyB: this._eid("sensor", "sky_brightness"),
+      skyT: this._eid("sensor", "sky_temperature"),
+      seeing: this._eid("sensor", "star_fwhm"),
     };
     // Connected when it names itself or any channel is available. A channel's
     // `unknown` means a missed poll, not a gone station; a restored row is
@@ -301,7 +303,7 @@ class NinaWeatherCard extends HTMLElement {
     }));
     const wxName  = wxConnected && sourceLive ? source : "Weather station";
     // Every reading unchanged for the integration's window, though connected.
-    const frozenId = this._eid("binary_sensor", "weather_frozen", "weather_readings_frozen");
+    const frozenId = this._eid("binary_sensor", "weather_frozen");
     const frozen = wxConnected && stateOf(this._shown, frozenId) === "on";
     const frozenSince = frozen
       ? Date.parse(attrOf(this._shown, frozenId, "frozen_since")) || null : null;

@@ -55,17 +55,12 @@ function gusty(dump, state, speed, gust) {
 
 // No `draw` hook: the wind rose is painted from the frame the render queues,
 // which the runner fires. `_drawWindRose` takes the direction and the speed as
-// arguments, so a hook would have to pass them in by hand — and `station` and
-// `templated` would then no longer be comparing the ids the card resolved.
+// arguments, so a hook would have to pass them in by hand, and the log would
+// no longer show the readings the card resolved.
 
 export const scenarios = {
   // Every id resolved, a connected station and a safe monitor.
   station: { hass: (dump) => rig(dump, UP).build() },
-
-  // The same rig with no registry, which is the prefix fallback. Its ops must
-  // match `station`'s: the same entities, reached the other way. No `prefix:` —
-  // the point is the id the card builds unaided.
-  templated: { hass: (dump) => rig(dump, UP).unresolvable().build() },
 
   // The pulsing banner. The verdict is invented for this rig: `site_configured`
   // is imaging, so its monitor has not tripped; the one capture reporting

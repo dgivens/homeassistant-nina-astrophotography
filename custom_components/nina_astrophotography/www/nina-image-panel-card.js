@@ -48,7 +48,6 @@
  * registry.
  *   type: custom:nina-image-panel-card
  *   device_id: abc123       # which rig, for two or more; any one of its devices
- *   prefix: n_i_n_a         # fallback only, for the entities that cannot resolve
  *   refresh_on_save: true   # load each frame as N.I.N.A. saves it (default true)
  *   show_strip: true        # show recent-frames strip at bottom (default true)
  *   show_histogram: true    # show the frame's ADU range (default true)
@@ -58,7 +57,7 @@
  *   lights_only: false      # start on lights alone (default false)
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { CHOOSE_RIG, configForm, numberOption, registerCard, rigKey } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { IMAGE_STYLE, hideUntilLoaded, preload, previewWidth, signedPath } from "./nina-image.js";
@@ -352,22 +351,20 @@ class NinaImagePanelCard extends HTMLElement {
       }),
       // Rendered into markup: only a literal `true` counts.
       lights_only: config.lights_only === true,
-      prefix: config.prefix || DEFAULT_PREFIX,
       device_id: config.device_id,
     };
-    this._rig = new RigEntities(this._config.prefix, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     // `_setLightsOnly` below reads the entities the new rig resolves.
     if (this._live) this._rig.refresh(this._live);
     this._collapse.scope(this._config);
-    const rig = this._config.device_id || this._config.prefix;
-    this._lightsOnlyKey = `nina-image-panel-card:${rig}:lights-only`;
+    this._lightsOnlyKey = `nina-image-panel-card:${rigKey(this._config)}:lights-only`;
     // The strip carries the button, so without it a stored choice could not
     // be undone.
     const stored = this._config.show_strip ? storedChoice(this._lightsOnlyKey) : null;
     const lightsOnly = stored ?? this._config.lights_only;
     const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
     // The last live readings are this rig's, and outlast any other edit.
-    if (changed("prefix", "device_id")) this._view.reset();
+    if (changed("device_id")) this._view.reset();
     if (!this._rendered) {
       this._lightsOnly = lightsOnly;
       return;
@@ -406,17 +403,25 @@ class NinaImagePanelCard extends HTMLElement {
       this._buildDOM();
       this._rendered = true;
     }
+    const card = this.shadowRoot.querySelector("ha-card");
+    card?.classList.toggle("awaiting-rig", this._rig.unchosen);
+    if (this._rig.unchosen) {
+      this._syncCountdown(false);
+      return;
+    }
 
     const link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._hass = link.hass;
     this._link = link;
-    this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
+    card?.classList.toggle("stale", link.stale);
     this._update();
     if (rethemed) this._drawAduRange();
   }
 
   _update() {
+    // The readings held are another rig's, or none.
+    if (this._rig.unchosen) return;
     // Folded, the card asks N.I.N.A. for nothing: each frame is a render on the
     // imaging PC. Unfolding catches up.
     if (this._collapse.open("card")) this._updateImages();
@@ -494,11 +499,8 @@ class NinaImagePanelCard extends HTMLElement {
   // A duration in `unit`, whichever unit the sensor is shown in; 0 for none.
   _duration(id, unit) { return quantityIn(this._hass, id, unit) || 0; }
 
-  // Falls back to a prefixed `slug` when nothing resolves. Pass the slug
-  // wherever the entity id does not end in the translation key, as for the
-  // camera's exposing sensor and the focuser's autofocus running.
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   // The entity the proxy resolves a rig by. It must be a hub entity, which
@@ -562,6 +564,7 @@ class NinaImagePanelCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
+        ${CHOOSE_RIG}
 
         <div class="header"${this._collapse.attrs("card")}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="stroke:var(--accent2)" stroke-width="1.5" stroke-linecap="round">
@@ -1073,7 +1076,7 @@ class NinaImagePanelCard extends HTMLElement {
       attrOf(this._hass, this._eid("sensor", "session_image_count"), "light_count"));
     const intTime = this._duration(this._eid("sensor", "session_integration_time"), "h");
     const exposing = stateOf(this._hass,
-      this._eid("binary_sensor", "camera_is_exposing", "camera_exposing")) === "on";
+      this._eid("binary_sensor", "camera_is_exposing")) === "on";
     // A disconnected camera makes its entities unavailable rather than
     // publishing an off state, and one reading `unknown` has not answered.
     const connected = reads(this._hass, this._eid("sensor", "camera_state"));
@@ -1081,7 +1084,7 @@ class NinaImagePanelCard extends HTMLElement {
     const index = this._index();
     // Autofocus exposes too, for seconds at a time and nothing it saves.
     const autofocusing = stateOf(this._hass,
-      this._eid("binary_sensor", "autofocus_running", "focuser_autofocus_running")) === "on";
+      this._eid("binary_sensor", "autofocus_running")) === "on";
     // Held readings are not current: the exposure may have ended since.
     const live = exposing && !autofocusing && !this._link.stale;
     const left = live ? this._exposureLeft() : null;

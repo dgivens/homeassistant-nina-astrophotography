@@ -273,9 +273,9 @@ async def test_the_card_harness_dump_is_current(
 @needs_node
 @pytest.mark.parametrize("dump", DUMPS)
 def test_every_keyed_entity_in_the_dump_resolves(dump: str) -> None:
-    """The harness checks a conversion by rendering a card off resolved ids and
-    again off templated ones. A dump whose registry resolved nothing would make
-    both the fallback, and that comparison would pass while proving nothing.
+    """A card reads only the ids its registry resolves. A dump whose registry
+    resolved nothing would render every harness scenario empty, and a log
+    compared across a change would stay unmoved while proving nothing.
     """
     state = json.loads(DUMP.read_text(encoding="utf-8"))[dump]
     resolved = run_node(DRIVER, state)

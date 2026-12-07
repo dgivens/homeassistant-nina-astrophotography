@@ -26,15 +26,9 @@ DOMAINS = (
     "event",
 )
 
-# A card builds its ids from the instance prefix it is configured with:
-# `sensor.${prefix}_mount_altitude`.
-TEMPLATED = re.compile(rf"(?:{'|'.join(DOMAINS)})\.\$\{{[\w.]+\}}_([a-z0-9_]+)\b")
 LITERAL = re.compile(rf"([\"'`])(?:{'|'.join(DOMAINS)})\.[a-z][a-z0-9_]*\1")
-# A registry lookup: `_eid("<domain>", "<key>")`, or with a third argument where
-# the entity-id suffix is not the translation key.
-RESOLVED = re.compile(
-    rf"_eid\(\"({'|'.join(DOMAINS)})\", \"([a-z0-9_]+)\"(?:, \"([a-z0-9_]+)\")?\)"
-)
+# A registry lookup: `_eid("<domain>", "<translation key>")`.
+RESOLVED = re.compile(rf"_eid\(\"({'|'.join(DOMAINS)})\", \"([a-z0-9_]+)\"\)")
 # Every way a card can invoke one, so a call the regex above cannot read is
 # caught rather than silently unchecked.
 INVOCATION = re.compile(r"\._eid\(")
@@ -44,7 +38,7 @@ INSTANCE = "n_i_n_a"
 
 
 def resolving_cards() -> list[Path]:
-    """The cards that name entities through the registry rather than a prefix."""
+    """The cards that name entities through the registry."""
     return [
         card
         for card in sorted(WWW_DIR.glob("*.js"))
@@ -52,13 +46,6 @@ def resolving_cards() -> list[Path]:
     ]
 
 
-def lookups(card: Path) -> list[tuple[str, str, str]]:
-    """Every registry lookup in one card as `(domain, key, suffix)`.
-
-    The suffix is the third argument where the card passes one, else the key —
-    which is what `_eid`'s own default does.
-    """
-    return [
-        (domain, key, slug or key)
-        for domain, key, slug in RESOLVED.findall(card.read_text(encoding="utf-8"))
-    ]
+def lookups(card: Path) -> list[tuple[str, str]]:
+    """Every registry lookup in one card as `(domain, key)`."""
+    return RESOLVED.findall(card.read_text(encoding="utf-8"))

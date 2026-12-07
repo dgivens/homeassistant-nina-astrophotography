@@ -364,8 +364,11 @@ manage resources in YAML, add them as shown in
 `/local/nina-*.js` resources.
 
 **A card shows some readings blank.** A few entities are disabled by default;
-enable them from the entity's settings. If you renamed the instance, set the
-card's [`prefix`](docs/reference.md#options-every-card-takes).
+enable them from the entity's settings.
+
+**A card says "Choose an N.I.N.A. instance".** You have more than one set up.
+Pick the one the card shows under *N.I.N.A. instance* in its settings
+([`device_id`](docs/reference.md#options-every-card-takes)).
 
 **One device's entity ids have a different prefix from the rest.** Home
 Assistant includes the device's area in new entity ids. If you assigned an area

@@ -10,10 +10,9 @@
  *   type: custom:nina-autofocus-card
  *   device_id: abc123      # which rig, for two or more; any one of its devices
  *   temperature_delta: 2   # °C of drift worth flagging; default: the sequence's trigger
- *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { chooseRigCard, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
@@ -42,6 +41,9 @@ const AGE_TICK_MS = 30_000;
 
 // The elements carrying the run's age, rewritten in place on each tick.
 const AGES = ["ago", "hung-ago"];
+
+// The signature of a card awaiting its rig, which no run's can equal.
+const CHOOSING = "choosing";
 
 function fixed(value, places) {
   return Number.isFinite(value) ? value.toFixed(places) : "—";
@@ -231,10 +233,11 @@ class NinaAutofocusCard extends HTMLElement {
       ? numberOption(delta, { min: MIN_TEMPERATURE_DELTA, max: MAX_TEMPERATURE_DELTA })
       : null;
     this._signature = null;
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
+    // The card editor configures the card it has already rendered.
+    if (this._live) this.hass = this._live;
   }
 
   connectedCallback() {
@@ -268,6 +271,7 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   set hass(hass) {
+    this._live = hass;
     this._rig.refresh(hass);
     this._link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
@@ -277,11 +281,8 @@ class NinaAutofocusCard extends HTMLElement {
     this._render();
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves. The focuser device
-  // supplies "focuser", which the autofocus keys do not carry, so most reads
-  // below pass a slug.
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   _list(id, attribute) {
@@ -290,7 +291,7 @@ class NinaAutofocusCard extends HTMLElement {
   }
 
   _read() {
-    const run = this._eid("sensor", "autofocus_last_run", "focuser_last_autofocus");
+    const run = this._eid("sensor", "autofocus_last_run");
     const curve = this._list(run, "curve");
     const fits = this._list(run, "fits");
     const minima = this._list(run, "minima");
@@ -318,7 +319,7 @@ class NinaAutofocusCard extends HTMLElement {
     // `temperature_delta` and N.I.N.A.'s refocus trigger.
     const now = quantity(this._hass, this._eid("sensor", "focuser_temperature"));
     const then = quantity(this._hass,
-      this._eid("sensor", "autofocus_temperature", "focuser_autofocus_temperature"));
+      this._eid("sensor", "autofocus_temperature"));
     const unit = now?.unit ?? then?.unit ?? null;
     const temperature = inUnit(now, unit);
     const at = inUnit(then, unit);
@@ -326,7 +327,7 @@ class NinaAutofocusCard extends HTMLElement {
     // `reason` separates a hung run — which wrote no report, so the curve
     // below is an earlier run's — from one the autofocuser rejected, or
     // rejected for focus outside its sweep.
-    const verdict = this._eid("binary_sensor", "autofocus_failed", "focuser_autofocus_failed");
+    const verdict = this._eid("binary_sensor", "autofocus_failed");
     const verdictSquare = attrOf(this._hass, verdict, "r_squared");
     const threshold = attrOf(this._hass, verdict, "r_squared_threshold");
     // The verdict publishes a null threshold where it judges no run: the
@@ -356,21 +357,21 @@ class NinaAutofocusCard extends HTMLElement {
       threshold: Number.isFinite(threshold) ? threshold : null,
       checkOff,
       position: numberOf(this._hass,
-        this._eid("sensor", "autofocus_position", "focuser_autofocus_position")),
-      hfr: numberOf(this._hass, this._eid("sensor", "autofocus_hfr", "focuser_autofocus_hfr")),
+        this._eid("sensor", "autofocus_position")),
+      hfr: numberOf(this._hass, this._eid("sensor", "autofocus_hfr")),
       fittedHfr: isHfr && Number.isFinite(fitted) ? fitted : null,
       // The sensor is only a fallback for a report with no fits at all, and
-      // it ships disabled, so this read is on the prefix path.
+      // it ships disabled, so this reads nothing until a user enables it.
       worstSquare: worst ? worst.r_squared : numberOf(this._hass,
-        this._eid("sensor", "autofocus_r_squared", "focuser_autofocus_r2")),
+        this._eid("sensor", "autofocus_r_squared")),
       worstFit: worst ? pretty(worst.name) : null,
       startPosition: numberOf(this._hass,
-        this._eid("sensor", "autofocus_starting_position", "focuser_autofocus_starting_position")),
+        this._eid("sensor", "autofocus_starting_position")),
       startHfr: numberOf(this._hass,
-        this._eid("sensor", "autofocus_starting_hfr", "focuser_autofocus_starting_hfr")),
-      filter: stateOf(this._hass, this._eid("sensor", "autofocus_filter", "focuser_autofocus_filter")),
+        this._eid("sensor", "autofocus_starting_hfr")),
+      filter: stateOf(this._hass, this._eid("sensor", "autofocus_filter")),
       duration: quantityIn(this._hass,
-        this._eid("sensor", "autofocus_duration", "focuser_autofocus_duration"), "s"),
+        this._eid("sensor", "autofocus_duration"), "s"),
       temperature: at,
       nowTemperature: temperature,
       degrees: unit ?? "",
@@ -388,6 +389,12 @@ class NinaAutofocusCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    if (this._rig.unchosen) {
+      if (this._signature !== CHOOSING) this.shadowRoot.innerHTML = chooseRigCard(STYLE);
+      this._signature = CHOOSING;
+      this._run = null;
+      return;
+    }
     const run = this._read();
 
     // The signature is everything the card renders: a `hass` batch can carry

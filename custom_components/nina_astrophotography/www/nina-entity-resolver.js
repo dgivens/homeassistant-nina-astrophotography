@@ -6,10 +6,8 @@
  * dashboard to no effect. A card imports it from the same static route.
  *
  * Under `has_entity_name` an entity id is `slugify(device name) + "_" +
- * slugify(entity name)`, so a card that templates a configured prefix onto a
- * hardcoded suffix breaks whenever either name is not what it assumed — a
- * renamed device, or ids generated under a different area (see the README's
- * troubleshooting section). `translation_key` survives both.
+ * slugify(entity name)`, so an id a card built from names would break on a
+ * renamed device or entity. `translation_key` survives both.
  *
  * `frontend.py` serves every file in `www/` under the integration's version,
  * and a card imports this relatively, so a card registered at its version's
@@ -29,18 +27,18 @@ function hubs(devices) {
   );
 }
 
-// One rig needs no configuration. Two or more are ambiguous, so fall back to
-// the configured device — which may name the hub or any one piece of its
-// equipment, since a child names its hub in `via_device_id`.
+// One rig needs no configuration. Two or more are ambiguous, so take the
+// configured device — which may name the hub or any one piece of its
+// equipment, since a child names its hub in `via_device_id`. `unchosen` when
+// it names none of them, for a card to ask rather than guess.
 function hubOf(devices, configuredDeviceId) {
-  if (!devices) return null;
+  if (!devices) return { hubId: null, unchosen: false };
   const found = hubs(devices);
+  if (found.length < 2) return { hubId: found[0]?.id ?? null, unchosen: false };
   const configured = configuredDeviceId && devices[configuredDeviceId];
-  return (
-    (found.length === 1
-      ? found[0].id
-      : configured && (configured.via_device_id ?? configured.id)) || null
-  );
+  const hubId = configured && (configured.via_device_id ?? configured.id);
+  const known = found.some((hub) => hub.id === hubId);
+  return { hubId: known ? hubId : null, unchosen: !known };
 }
 
 /**
@@ -50,9 +48,9 @@ function hubOf(devices, configuredDeviceId) {
  * the focuser position exists as both a sensor and a number.
  *
  * Always an object, never null, and empty rather than partial when the rig
- * cannot be identified. A missing entry is the caller's cue to fall back: an
- * entity with no translation key, or a disabled one, which core omits from the
- * registry payload the frontend receives and so can never resolve.
+ * cannot be identified. A missing entry is an entity a card cannot read: a
+ * disabled one, which core omits from the registry payload the frontend
+ * receives and which has no state either, or equipment the rig never reported.
  *
  * @param {object} hass the Home Assistant object a card is handed
  * @param {string} [configuredDeviceId] only consulted for two or more rigs
@@ -61,7 +59,7 @@ function hubOf(devices, configuredDeviceId) {
 export function resolveEntities(hass, configuredDeviceId) {
   const map = {};
   const devices = hass?.devices;
-  const hubId = hubOf(devices, configuredDeviceId);
+  const { hubId } = hubOf(devices, configuredDeviceId);
   if (!hubId) return map;
 
   const rig = new Set([hubId]);
@@ -78,20 +76,29 @@ export function resolveEntities(hass, configuredDeviceId) {
 }
 
 /**
- * One card's entity ids: resolved from the registry, else `prefix` templated
- * onto a slug. A new config builds a new one, which re-resolves on the next
- * `refresh`.
+ * Whether the card's rig is left to it to choose: two or more N.I.N.A.
+ * instances are set up, and `configuredDeviceId` names none of their devices.
+ *
+ * @param {object} hass the Home Assistant object a card is handed
+ * @param {string} [configuredDeviceId] the card's `device_id`
+ * @returns {boolean}
+ */
+export function rigUnchosen(hass, configuredDeviceId) {
+  return hubOf(hass?.devices, configuredDeviceId).unchosen;
+}
+
+/**
+ * One card's entity ids, resolved from the registry. A new config builds a new
+ * one, which re-resolves on the next `refresh`.
  */
 export class RigEntities {
-  /**
-   * @param {string} prefix the configured instance prefix, the fallback
-   * @param {string} [deviceId] only consulted for two or more rigs
-   */
-  constructor(prefix, deviceId) {
-    this._prefix = prefix;
+  /** @param {string} [deviceId] only consulted for two or more rigs */
+  constructor(deviceId) {
     this._deviceId = deviceId;
     this._map = {};
     this._from = null;
+    /** Whether two or more rigs leave this card's to be chosen (`rigUnchosen`). */
+    this.unchosen = false;
   }
 
   /**
@@ -106,11 +113,15 @@ export class RigEntities {
     if (hass.entities === this._from) return;
     this._from = hass.entities;
     this._map = resolveEntities(hass, this._deviceId);
+    this.unchosen = rigUnchosen(hass, this._deviceId);
   }
 
-  /** The entity id for `translation_key` `key`, else `<domain>.<prefix>_<slug>`. */
-  id(domain, key, slug = key) {
-    return this._map[`${domain}.${key}`] ?? `${domain}.${this._prefix}_${slug}`;
+  /**
+   * The entity id for `translation_key` `key`, or `undefined` for one this rig
+   * has no enabled entity for, which every state read takes as missing.
+   */
+  id(domain, key) {
+    return this._map[`${domain}.${key}`];
   }
 }
 

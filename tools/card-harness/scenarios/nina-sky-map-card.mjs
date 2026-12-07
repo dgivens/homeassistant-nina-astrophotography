@@ -18,10 +18,10 @@ export const scenarios = attached({
   // Every id resolved, and the rig reporting where it is.
   tracking: { hass: (dump) => rig(dump, "site_configured").build() },
 
-  // The same rig with no registry, which is the prefix fallback. Its ops must
-  // match `tracking`'s: the same entities, reached the other way.
-  templated: {
-    hass: (dump) => rig(dump, "site_configured").unresolvable().build(),
+  // No site sensor, and `latitude:` set to the site's own: must draw what
+  // `tracking` does.
+  latitude_override: {
+    hass: (dump) => rig(dump, "site_configured").without("site_latitude").build(),
     config: { latitude: 31.5478 },
   },
 
@@ -39,9 +39,9 @@ export const scenarios = attached({
     config: { latitude: 385 },
   },
 
-  // The override as YAML text, which must draw what `templated` does.
+  // The override as YAML text, which must draw what `latitude_override` does.
   latitude_as_text: {
-    hass: (dump) => rig(dump, "site_configured").unresolvable().build(),
+    hass: (dump) => rig(dump, "site_configured").without("site_latitude").build(),
     config: { latitude: "31.5478" },
   },
 

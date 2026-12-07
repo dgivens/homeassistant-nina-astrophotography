@@ -6,20 +6,22 @@
 //
 // Usage: node resolve_entities.mjs <payload.json> [device_id] [fn]
 //
-// `fn` is `resolveEntities` (the default) or `linkState`, which reads the ids a
-// card would: resolved, else the payload's `prefix` templated onto each key.
+// `fn` is `resolveEntities` (the default), `rigUnchosen`, or `linkState`, which
+// reads the ids a card would.
 import { readFile } from "node:fs/promises";
 
 import {
   RigEntities,
   linkState,
   resolveEntities,
+  rigUnchosen,
 } from "../../custom_components/nina_astrophotography/www/nina-entity-resolver.js";
 
 const RUN = {
   resolveEntities,
+  rigUnchosen,
   linkState: (hass, deviceId) => {
-    const rig = new RigEntities(hass.prefix, deviceId);
+    const rig = new RigEntities(deviceId);
     rig.refresh(hass);
     return linkState(hass, rig);
   },

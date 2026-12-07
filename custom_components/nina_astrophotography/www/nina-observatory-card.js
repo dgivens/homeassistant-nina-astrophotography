@@ -7,11 +7,10 @@
  * all: the card finds its own equipment in the registry.
  *   type: custom:nina-observatory-card
  *   device_id: abc123   # which rig, for two or more; any one of its devices
- *   prefix: n_i_n_a     # fallback only, for the entities that cannot resolve
  *   cover_stuck_after: 60   # seconds a flat cover may read part-way, 20–600
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { chooseRigCard, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse, worst } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -392,8 +391,7 @@ class NinaObservatoryCard extends HTMLElement {
         fallback: DEFAULT_COVER_STUCK_AFTER,
       }),
     };
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
     // What the card has seen of the cover: the press it is waiting on, where it
@@ -401,6 +399,8 @@ class NinaObservatoryCard extends HTMLElement {
     // rig's cover is not this one's.
     this._cover = {};
     this._html = undefined;
+    // The card editor configures the card it has already rendered.
+    if (this._hass) this.hass = this._hass;
   }
 
   set hass(hass) {
@@ -448,11 +448,8 @@ class NinaObservatoryCard extends HTMLElement {
     }
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves. The select keyed
-  // `filter` lives on the Filter Wheel device; `guider_rms_dec` is named "RMS
-  // declination".
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   _callService(domain, service, data = {}) {
@@ -465,6 +462,14 @@ class NinaObservatoryCard extends HTMLElement {
 
   _render() {
     if (!this._hass) return;
+    if (this._rig.unchosen) {
+      this._awaitStuck(null);
+      this._awaitGrace(null);
+      this._tickWait(false);
+      const html = chooseRigCard(STYLE);
+      if (html !== this._html) patch(this.shadowRoot, this._html = html);
+      return;
+    }
     const link = this._view.read(this._hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     const h = link.hass;
@@ -482,12 +487,12 @@ class NinaObservatoryCard extends HTMLElement {
     // Its frames are exposures, so the camera alone reads it as imaging.
     // Held readings are not current: the run may have finished.
     const autofocusing = !quiet
-      && isOn(h, this._eid("binary_sensor", "autofocus_running", "focuser_autofocus_running"));
+      && isOn(h, this._eid("binary_sensor", "autofocus_running"));
     // Held readings are not current: the wait may be over.
     // Target Scheduler names no target while it waits, and may pick another
     // than the one before; the target sensor still reads that one.
     const wait = seqRunning && !quiet
-      ? sequenceWait(h, this._eid("binary_sensor", "scheduler_waiting", "sequence_waiting"))
+      ? sequenceWait(h, this._eid("binary_sensor", "scheduler_waiting"))
       : null;
     this._tickWait(wait?.left != null && this.isConnected);
     // An end already past reads as a stale card, and a looping Time Span's is
@@ -501,7 +506,7 @@ class NinaObservatoryCard extends HTMLElement {
     // disable the RA row.
     const mntConnected = reads(h, parkedId);
     const focConnected = reads(h, this._eid("number", "focuser_position"));
-    const fwConnected  = reads(h, this._eid("select", "filter", "filter_wheel_filter"));
+    const fwConnected  = reads(h, this._eid("select", "filter"));
     const gdrStatusId  = this._eid("sensor", "guider_status");
     const gdrConnected = reads(h, gdrStatusId);
     const rotatorId    = this._eid("number", "rotator_position");
@@ -516,9 +521,8 @@ class NinaObservatoryCard extends HTMLElement {
     const canOpen      = !!h.states[this._eid("button", "dome_open")];
     const canClose     = !!h.states[this._eid("button", "dome_close")];
 
-    // The guider switch has no `translation_key` and stays on the prefix path,
-    // so a prefix that does not match the instance loses it; the status sensor
-    // it is derived from resolves.
+    // A disabled guider switch reads nothing; the status sensor it is derived
+    // from stands in.
     const guiderId     = this._eid("switch", "guider");
     const guiding      = onOff(h, guiderId) ?? trackingOn(h, gdrStatusId);
     const cooling      = onOff(h, this._eid("switch", "camera_cooler"));
@@ -532,7 +536,7 @@ class NinaObservatoryCard extends HTMLElement {
     const domeShut     = shutter === "closed";
     // A monitor that is not reporting is not a safe reading; no monitor at all
     // leaves Open to N.I.N.A.
-    const unsafeId     = this._eid("binary_sensor", "safety_unsafe", "safety_monitor_unsafe");
+    const unsafeId     = this._eid("binary_sensor", "safety_unsafe");
     const notSafe      = !!h.states[unsafeId] && stateOf(h, unsafeId) !== "off";
     // A park remembered from before N.I.N.A. went quiet is not a current one.
     this._mountUnparked = quiet || !parked;
@@ -634,7 +638,7 @@ class NinaObservatoryCard extends HTMLElement {
     const camTargTemp  = measured(h, this._eid("number", "camera_target_temperature"));
     const coolerPwr    = numState(h, this._eid("sensor", "camera_cooler_power"), 0);
     const camGain      = shown(stateOf(h, this._eid("sensor", "camera_gain")));
-    const camFilter    = shown(stateOf(h, this._eid("select", "filter", "filter_wheel_filter")));
+    const camFilter    = shown(stateOf(h, this._eid("select", "filter")));
 
     const mntRa        = numState(h, this._eid("sensor", "mount_right_ascension"), 4);
     const mntDec       = numState(h, this._eid("sensor", "mount_declination"), 3);
@@ -659,7 +663,7 @@ class NinaObservatoryCard extends HTMLElement {
     const rmsTotal     = numberOf(h, rmsTotalId) ?? NaN;
     const rmsRa        = numberOf(h, this._eid("sensor", "guider_rms_ra")) ?? NaN;
     const rmsDec       = numberOf(
-      h, this._eid("sensor", "guider_rms_dec", "guider_rms_declination")) ?? NaN;
+      h, this._eid("sensor", "guider_rms_dec")) ?? NaN;
     const guided       = Number.isFinite(rmsTotal);
 
     const hfr          = numState(h, this._eid("sensor", "last_image_hfr"), 2);

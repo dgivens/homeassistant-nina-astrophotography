@@ -75,11 +75,6 @@ export const scenarios = {
   // Every id resolved, and a whole night behind the panel.
   night: { hass: (dump) => rig(dump, NIGHT).build() },
 
-  // The same rig with no registry, which is the prefix fallback. Its output
-  // must match `night`'s: the same entities, reached the other way. No
-  // `prefix:` — the point is the id the card builds unaided.
-  templated: { hass: (dump) => rig(dump, NIGHT).unresolvable().build() },
-
   // The exposure and the integration time shown in minutes, which must render
   // what `night` does.
   in_minutes: {

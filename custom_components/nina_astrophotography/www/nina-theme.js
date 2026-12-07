@@ -58,6 +58,12 @@ export const CARD_STYLE = `
     overflow: hidden;
     padding: 0;
   }
+  /* CHOOSE_RIG (nina-card-config.js), alone in a card awaiting its rig. */
+  .choose-rig { display: none; }
+  ha-card.awaiting-rig > :not(.choose-rig) { display: none !important; }
+  ha-card.awaiting-rig > .choose-rig { display: block; padding: 16px; }
+  .choose-rig-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .choose-rig-detail { margin-top: 4px; font-size: 13px; color: var(--muted); }
 `;
 
 /**

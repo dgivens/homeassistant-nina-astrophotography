@@ -26,13 +26,12 @@
  * registry.
  *   type: custom:nina-livestack-card
  *   device_id: abc123       # which rig, for two or more; any one of its devices
- *   prefix: n_i_n_a         # fallback only, for the entities that cannot resolve
  *   follow_latest: true     # show whichever stack updated last (default true)
  *   show_controls: true     # the start/stop button (default true)
  *   quality: 85             # JPEG quality 1-100 (default 85)
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { CHOOSE_RIG, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { IMAGE_STYLE, hideUntilLoaded, preload, previewWidth, signedPath } from "./nina-image.js";
@@ -246,13 +245,12 @@ class NinaLivestackCard extends HTMLElement {
       quality: numberOption(config.quality, {
         min: 1, max: 100, integer: true, fallback: DEFAULT_QUALITY,
       }),
-      prefix: config.prefix || DEFAULT_PREFIX,
       device_id: config.device_id,
     };
-    this._rig = new RigEntities(this._config.prefix, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
     // The last live readings are this rig's, and a pick this rig's stack.
-    const rig = changed("prefix", "device_id");
+    const rig = changed("device_id");
     if (rig) this._view.reset();
     if (rig || changed("follow_latest")) {
       this._following = this._config.follow_latest;
@@ -277,17 +275,20 @@ class NinaLivestackCard extends HTMLElement {
       this._buildDOM();
       this._rendered = true;
     }
+    const card = this.shadowRoot.querySelector("ha-card");
+    card?.classList.toggle("awaiting-rig", this._rig.unchosen);
+    if (this._rig.unchosen) return;
 
     const link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._hass = link.hass;
     this._link = link;
-    this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
+    card?.classList.toggle("stale", link.stale);
     this._update();
   }
 
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   // The entity the proxy resolves a rig by, and the one carrying `stacks`.
@@ -308,6 +309,8 @@ class NinaLivestackCard extends HTMLElement {
   }
 
   _update() {
+    // The readings held are another rig's, or none.
+    if (this._rig.unchosen) return;
     const stacks = this._stacks();
     // A pin on a stack the session no longer lists is let go: held, it would
     // leave the card following the newest while still claiming a pin. Not
@@ -356,6 +359,7 @@ class NinaLivestackCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
+        ${CHOOSE_RIG}
         <div class="head">
           <div class="header"${this._collapse.attrs("card")}>
             <div class="lead">

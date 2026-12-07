@@ -42,8 +42,8 @@ async def test_the_hub_is_the_one_parentless_device_and_every_child_hangs_off_it
 ) -> None:
     """How a card finds a rig with no configuration (`nina-entity-resolver.js`):
     the hub is the one device carrying our identifier and no `via_device_id`.
-    A child registered without its parent, or a hub given one, leaves the cards
-    resolving nothing and falling back to a templated prefix.
+    A child registered without its parent counts as a second rig, so the cards
+    ask which to show; a hub given one leaves them resolving nothing.
     """
     registry = dr.async_get(hass)
     devices = dr.async_entries_for_config_entry(registry, loaded_entry.entry_id)

@@ -9,10 +9,9 @@
  * all: the card finds its own session sensors in the registry.
  *   type: custom:nina-frame-stats-card
  *   device_id: abc123      # which rig, for two or more; any one of its devices
- *   prefix: n_i_n_a        # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm, registerCard } from "./nina-card-config.js";
+import { chooseRigCard, configForm, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import { patch } from "./nina-patch.js";
@@ -376,11 +375,12 @@ class NinaFrameStatsCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
-    this._rig = new RigEntities(
-      this._config.prefix || DEFAULT_PREFIX, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
     this._view.reset();
     this._html = undefined;
+    // The card editor configures the card it has already rendered.
+    if (this._live) this.hass = this._live;
   }
 
   // The card renders only when what it shows changes, so a resize would
@@ -410,6 +410,7 @@ class NinaFrameStatsCard extends HTMLElement {
   }
 
   set hass(hass) {
+    this._live = hass;
     this._rig.refresh(hass);
     this._link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
@@ -424,10 +425,8 @@ class NinaFrameStatsCard extends HTMLElement {
     this._render();
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves. A hub sensor's
-  // `slug` is `key`; the filter wheel's select adds its device name.
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   // One row per filter: {count, integration_hours, hfr_mean, hfr_best}.
@@ -526,6 +525,13 @@ class NinaFrameStatsCard extends HTMLElement {
   _render() {
     const h = this._hass;
     if (!h) return;
+    if (this._rig.unchosen) {
+      const html = chooseRigCard(STYLE);
+      // No chart to redraw on a resize.
+      this._plot = null;
+      if (html !== this._html) patch(this.shadowRoot, this._html = html);
+      return;
+    }
 
     // The count sensor's state includes flats; everything else here is lights only.
     const lightCount   = shown(attrOf(this._hass, this._eid("sensor", "session_image_count"), "light_count"));
@@ -533,7 +539,7 @@ class NinaFrameStatsCard extends HTMLElement {
     const integration  = hours === null ? "—" : hours.toFixed(1);
     const lastFilter   = safe(shown(stateOf(this._hass, this._eid("sensor", "last_image_filter"))));
     const byFilter = this._byFilter();
-    const slots = attrOf(this._hass, this._eid("select", "filter", "filter_wheel_filter"), "options") ?? [];
+    const slots = attrOf(this._hass, this._eid("select", "filter"), "options") ?? [];
     const colours = filterColours(slots, [...Object.keys(byFilter), ...this._filters]);
     const theme = palette(this);
     const { lost, stale } = this._link;

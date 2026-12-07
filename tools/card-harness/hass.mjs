@@ -54,13 +54,18 @@ export class Rig {
   }
 
   /**
-   * Serve no registry, so every lookup falls back to the templated prefix:
-   * what a card does on an instance it cannot identify (two rigs and no
-   * `device_id:`), and a run whose output must match the resolved one's.
+   * A second instance's hub in the device registry, as a second config entry
+   * adds: the device alone, with no entities and no readings. A card with no
+   * `device_id:` then has its rig to choose; one naming `hub` shows this rig.
    */
-  unresolvable() {
-    this._entities = null;
-    this._devices = null;
+  secondRig() {
+    const { hub } = this._devices;
+    if (!hub) throw new Error("this rig state has no hub device to copy");
+    const second = {
+      ...hub, id: "second_hub", name: "Second N.I.N.A.",
+      identifiers: [["nina_astrophotography", "second_entry"]],
+    };
+    this._devices = { ...this._devices, [second.id]: second };
     return this;
   }
 
@@ -143,12 +148,10 @@ export class Rig {
   }
 
   build() {
-    const hass = { states: this._states, config: this._config };
-    if (this._entities) {
-      hass.entities = this._entities;
-      hass.devices = this._devices;
-    }
-    return hass;
+    return {
+      states: this._states, config: this._config,
+      entities: this._entities, devices: this._devices,
+    };
   }
 }
 
@@ -203,7 +206,12 @@ export function unscaled(dump, rigState, factor) {
  *   marked stale.
  * - `lost` — live, then past the grace: the last live readings, marked stale.
  * - `recovered` — lost, then answering again: the live rig, not stale.
- * - `unreachable_templated` — no registry, so the card's templated ids.
+ * - `unchosen` — a second instance set up and no `device_id:`: must draw the
+ *   prompt to choose one alone.
+ * - `chosen` — the same, with `device_id:` naming this rig's hub: the live
+ *   rig, as with one instance.
+ * - `picked` — `unchosen`, then the hub picked in the card editor: must draw
+ *   what `chosen` does.
  * - `not_loaded` — every row restored, as an entry that is not loaded leaves
  *   them: must draw the lost link alone.
  * - `restarted` — live, then Home Assistant restarting under the card: no
@@ -234,8 +242,14 @@ export function linkScenarios() {
         rig(dump, "site_configured").build(),
       ],
     },
-    unreachable_templated: {
-      hass: (dump) => rig(dump, "nina_unreachable").unresolvable().build(),
+    unchosen: { hass: (dump) => rig(dump, "site_configured").secondRig().build() },
+    chosen: {
+      hass: (dump) => rig(dump, "site_configured").secondRig().build(),
+      config: { device_id: "hub" },
+    },
+    picked: {
+      hass: (dump) => rig(dump, "site_configured").secondRig().build(),
+      reconfigure: [{ device_id: "hub" }],
     },
     not_loaded: { hass: notLoaded },
     restarted: {

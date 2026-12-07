@@ -357,8 +357,10 @@ All but the site camera card, which shows no rig:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `device_id` | the only rig | Which rig to show, when you have more than one: its hub or any of its equipment. Use the visual editor's picker rather than typing an id. |
-| `prefix` | `n_i_n_a` | The start of your entity ids, such as `my_rig` for `sensor.my_rig_mount_altitude`. Only needed if you renamed the instance and some readings are blank. |
+| `device_id` | the only rig | Which rig to show, when you have more than one: its hub or any of its equipment. With more than one and none chosen, the card asks you to choose. Use the visual editor's picker rather than typing an id. |
+
+A card finds its entities by itself, whatever the instance and its entities are
+named. A `prefix:` saved in a card's config is ignored.
 
 ### Observatory card
 
