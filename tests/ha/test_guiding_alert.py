@@ -351,6 +351,23 @@ async def test_a_star_loss_held_back_by_the_cooldown_goes_out_at_the_next_loss(
     assert (quiet, _titles(notified)) == (1, [STAR_LOSS, STAR_LOSS])
 
 
+async def test_the_guider_status_coming_back_from_unavailable_is_no_new_loss(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    """An unavailable state carries no attributes, so the count seems to rise
+    from nothing when the rig comes back.
+    """
+    await guiding()
+    await _lose_stars(hass, 3, "LostLock")
+    await later(16, step=10)
+    hass.states.async_set(STATUS, "unavailable")
+    await _settle()
+
+    await _lose_stars(hass, 3)
+
+    assert _titles(notified) == [STAR_LOSS]
+
+
 async def test_a_star_loss_count_falling_does_not_alert(
     hass: HomeAssistant, guiding, notified, later
 ) -> None:
@@ -388,10 +405,12 @@ def _cleared_message() -> str:
 
 
 @pytest.mark.parametrize(
-    "cooldown", [30, 5], ids=["a held-back star loss", "a star-loss alert"]
+    ("cooldown", "alerts"),
+    [(30, [EARLY_WARNING, CLEARED]), (5, [EARLY_WARNING, STAR_LOSS, CLEARED])],
+    ids=["a held-back star loss", "a star-loss alert"],
 )
 async def test_a_star_loss_during_the_wait_still_ends_in_cleared(
-    hass: HomeAssistant, guiding, notified, later, cooldown: int
+    hass: HomeAssistant, guiding, notified, later, cooldown: int, alerts: list[str]
 ) -> None:
     """A star-loss alert replaces the run waiting for "cleared", and carries
     the wait on; one held back leaves it alone.
@@ -406,17 +425,28 @@ async def test_a_star_loss_during_the_wait_still_ends_in_cleared(
 
     await later(10.1)
 
-    assert _titles(notified)[-1] == CLEARED
+    assert _titles(notified) == alerts
 
 
 @pytest.mark.parametrize(
-    ("status", "minutes"),
-    [("Guiding", 180), ("LostLock", 30)],
-    ids=["after 3 hours", "off guide for 30 minutes"],
+    ("status", "minutes", "alerts"),
+    [
+        ("Guiding", 180, [EARLY_WARNING]),
+        ("LostLock", 30, [EARLY_WARNING]),
+        ("LostLock", 20, [EARLY_WARNING, CLEARED]),
+    ],
+    ids=["after 3 hours", "off guide for 30 minutes", "back inside 30 minutes"],
 )
-async def test_the_wait_for_cleared_gives_up(
-    hass: HomeAssistant, guiding, notified, later, status: str, minutes: int
+async def test_the_wait_for_cleared_gives_up_past_its_limits(
+    hass: HomeAssistant,
+    guiding,
+    notified,
+    later,
+    status: str,
+    minutes: int,
+    alerts: list[str],
 ) -> None:
+    """20 minutes off guide is as long as an autofocus run or a flip takes."""
     await guiding()
     await _readings(hass, WARNING)
     await later(10.1)
@@ -427,20 +457,30 @@ async def test_the_wait_for_cleared_gives_up(
 
     await later(11, step=60)
 
-    assert _titles(notified) == [EARLY_WARNING]
+    assert _titles(notified) == alerts
 
 
-async def test_entities_of_two_rigs_do_not_alert(
-    hass: HomeAssistant, guiding, notified, later, entity_registry: er.EntityRegistry
+@pytest.mark.parametrize(
+    ("rigs", "alerts"), [(2, []), (1, [DANGER])], ids=["two rigs", "one rig"]
+)
+async def test_only_entities_of_one_rig_alert(
+    hass: HomeAssistant,
+    guiding,
+    notified,
+    later,
+    entity_registry: er.EntityRegistry,
+    rigs: int,
+    alerts: list[str],
 ) -> None:
-    for entity_id in (RMS, STATUS):
-        entry = MockConfigEntry(domain=DOMAIN, title=entity_id)
+    entries = [MockConfigEntry(domain=DOMAIN, title=f"rig {n}") for n in range(rigs)]
+    for entry in entries:
         entry.add_to_hass(hass)
+    for n, entity_id in enumerate((RMS, STATUS)):
         entity_registry.async_get_or_create(
             "sensor",
             DOMAIN,
             entity_id,
-            config_entry=entry,
+            config_entry=entries[n % rigs],
             suggested_object_id=entity_id.split(".")[1],
         )
     await guiding()
@@ -448,7 +488,7 @@ async def test_entities_of_two_rigs_do_not_alert(
 
     await later(5.1)
 
-    assert notified == []
+    assert _titles(notified) == alerts
 
 
 # The attributes the blueprint reads, by the entity that carries them.

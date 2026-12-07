@@ -716,8 +716,9 @@ typical HFR suggests cloud.
 
 After an RMS alert it waits for the RMS to read under 0.9 × the early warning
 for 10 minutes, and then sends "cleared". It gives up silently after 3 hours,
-or once the guider status has been off `Guiding` for 30 minutes, as when the
-sequence ends. A new alert replaces the wait and carries it on, so one
+or once the guider status has held one state other than `Guiding` for 30
+minutes, as when the sequence ends. That is counted from a change, so a wait
+that begins off `Guiding` waits out its 3 hours. A new alert replaces the wait and carries it on, so one
 "cleared" follows the last of them.
 
 Danger always alerts, with no cooldown, so a danger alert after an early
@@ -734,6 +735,9 @@ Known limits:
 - After a Home Assistant restart with the RMS already high, nothing fires
   until it dips under the limit once.
 - A Home Assistant restart loses a pending "cleared".
+- After danger, an RMS that settles between the early warning and the danger
+  limit, without dipping under the early warning, brings no early warning and
+  no "cleared"; the wait gives up after 3 hours.
 
 ## The guider not guiding blueprint
 

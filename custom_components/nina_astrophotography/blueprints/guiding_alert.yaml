@@ -18,8 +18,8 @@ blueprint:
     meridian flips.
 
     After an RMS alert it sends "cleared" once the RMS has stayed under 0.9 ×
-    the early warning for 10 minutes, and gives up after 3 hours, or once the
-    guider has been off guide for 30 minutes.
+    the early warning for 10 minutes. It gives up after 3 hours, or once the
+    guider status has held one state other than `Guiding` for 30 minutes.
   domain: automation
   author: dgivens
   homeassistant:
@@ -41,8 +41,9 @@ blueprint:
           name: Guider status
           description: >
             The rig's guider status sensor. It counts the guide stars lost,
-            and the wait for "cleared" ends once it has been off `Guiding` for
-            30 minutes.
+            and the wait for "cleared" ends once it has held one state other
+            than `Guiding` for 30 minutes, counted from a change: a wait that
+            begins off `Guiding` waits out its 3 hours.
           selector:
             entity:
               integration: nina_astrophotography
@@ -192,10 +193,11 @@ conditions:
     value_template: >
       {% if trigger.id | default('') == 'star_losses' %}
       {% set after = trigger.to_state.attributes.star_losses_30m | default(none) %}
-      {% set before = trigger.from_state.attributes.star_losses_30m | default(0)
-         if trigger.from_state else 0 %}
+      {# An unavailable state carries no attributes: coming back is no loss. #}
+      {% set before = trigger.from_state.attributes.star_losses_30m | default(none)
+         if trigger.from_state else none %}
       {{ star_losses > 0 and after is number and after >= star_losses
-         and after > (before if before is number else 0) }}
+         and before is number and after > before }}
       {% else %}true{% endif %}
   - alias: "An early warning only for a stretch nothing has alerted on"
     condition: template
