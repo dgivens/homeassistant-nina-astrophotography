@@ -35,30 +35,16 @@
 import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { IMAGE_STYLE, hideUntilLoaded, preload, previewWidth, signedPath } from "./nina-image.js";
 import { ago, linkBadge, safe, stateOf } from "./nina-units.js";
 import { CARD_STYLE, ON_IMAGE, applyTheme } from "./nina-theme.js";
 
 const DEFAULT_QUALITY = 85;
 
-// Signed just before use: a fresh signature per call busts the browser's cache
-// across reloads of the same stack.
-const SIGNED_URL_TTL_SECONDS = 30;
-
-// Device pixels across for a preview the card could not measure.
-const FALLBACK_PREVIEW_WIDTH = 1600;
-
 // How often the age of the stack on screen is rewritten.
 const AGE_TICK_MS = 30_000;
 
 const MAX_ZOOM = 8;
-
-// A browser draws an image with no src, or a failed one, as its alt text and a
-// broken-image icon. Hidden, it is not announced either. Call before `src`.
-function hideUntilLoaded(img) {
-  img.style.visibility = "hidden";
-  img.onload = () => { img.style.visibility = ""; };
-  img.onerror = () => { img.style.visibility = "hidden"; };
-}
 
 const sameStack = (a, b) => a?.target === b?.target && a?.filter === b?.filter;
 
@@ -152,57 +138,7 @@ const STYLE = `
     overflow: hidden;
   }
   .img-wrap.has-image { cursor: zoom-in; }
-  .img-wrap img {
-    width: 100%; height: 100%;
-    object-fit: contain;
-    display: block;
-    transition: opacity 0.3s ease;
-  }
-  .img-wrap img.loading { opacity: 0.4; }
-  .spinner {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%,-50%);
-    width: 32px; height: 32px;
-    border: 2px solid rgba(255,255,255,0.15);
-    border-top-color: var(--accent2);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    display: none;
-  }
-  .spinner.active { display: block; }
-  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-
-  .overlay {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    padding: 10px 12px 8px;
-    background: linear-gradient(transparent, rgba(0,0,0,0.75));
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 8px;
-  }
-  .overlay:empty { display: none; }
-  .overlay-left { display: flex; flex-wrap: wrap; gap: 5px; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 4px;
-    background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 20px; padding: 3px 8px;
-    font-size: 0.65rem; font-weight: 600; white-space: nowrap;
-  }
-  .pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); }
-  .overlay .target {
-    font-size: 0.65rem; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;
-  }
-
-  .empty {
-    position: absolute; inset: 0;
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; padding: 24px;
-    color: var(--muted); font-size: 0.82rem; text-align: center;
-  }
-  .empty.active { display: flex; }
-  .empty svg { opacity: 0.3; }
-  .empty .hint { font-size: 0.68rem; opacity: 0.7; }
+  ${IMAGE_STYLE}
 
   .picker {
     display: flex; flex-direction: column; gap: 6px;
@@ -416,27 +352,6 @@ class NinaLivestackCard extends HTMLElement {
     return `/api/nina_astrophotography/livestack/${this._imageEntity()}?${params}`;
   }
 
-  _devicePixels(css) {
-    return css ? Math.ceil(css * (window.devicePixelRatio || 1)) : null;
-  }
-
-  // Lovelace hands a card `hass` before attaching it, in the same task, so an
-  // unmeasured card waits one task; one still unmeasured gets a cap.
-  async _previewWidth() {
-    const wrap = () => this.shadowRoot.getElementById("img-wrap")?.clientWidth;
-    if (!wrap()) await new Promise((resolve) => setTimeout(resolve));
-    return this._devicePixels(wrap()) ?? FALLBACK_PREVIEW_WIDTH;
-  }
-
-  async _signedUrl(path) {
-    const { path: signed } = await this._live.callWS({
-      type: "auth/sign_path",
-      path,
-      expires: SIGNED_URL_TTL_SECONDS,
-    });
-    return signed;
-  }
-
   _buildDOM() {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -536,7 +451,7 @@ class NinaLivestackCard extends HTMLElement {
 
     try {
       if (!stack) throw new Error("no stack to load");
-      const width = await this._previewWidth();
+      const width = await previewWidth(wrap);
       // Folded while measuring: the width is the fallback, not the card's, and
       // unfolding asks again.
       if (!this._collapse.open("card")) {
@@ -544,20 +459,15 @@ class NinaLivestackCard extends HTMLElement {
         settle();
         return;
       }
-      const url = await this._signedUrl(this._stackPath(stack, width));
-      const size = await new Promise((resolve, reject) => {
-        const probe = new Image();
-        probe.onload = () => resolve([probe.naturalWidth, probe.naturalHeight]);
-        probe.onerror = () => reject(new Error("stack failed to load"));
-        probe.src = url;
-      });
+      const url = await signedPath(this._live, this._stackPath(stack, width));
+      const size = await preload(url);
       img.src = url;
       img.alt = `Live stack of ${stack.target}, ${stack.filter}`;
       // The frame's own shape, so the card fits the stack rather than a fixed 4:3.
       if (size[0] > 0 && size[1] > 0) wrap.style.aspectRatio = `${size[0]} / ${size[1]}`;
       this._shown = stack;
       img.style.display = "block";
-    } catch (err) {
+    } catch {
       this._shown = null;
       img.style.display = "none";
       img.alt = "";
@@ -736,10 +646,7 @@ class NinaLivestackCard extends HTMLElement {
     const stack = this._shown;
     if (!modal || !img || !stack) return;
     this._resetZoom();
-    hideUntilLoaded(img);
-    const loaded = img.onload;
-    img.onload = () => { loaded(); spinner.classList.remove("active"); };
-    img.onerror = () => spinner.classList.remove("active");
+    hideUntilLoaded(img, () => spinner.classList.remove("active"));
     spinner.classList.add("active");
     this.shadowRoot.getElementById("modal-caption").textContent =
       [stack.target, stack.filter, countText(stack)].filter(Boolean).join(" · ");
@@ -747,7 +654,7 @@ class NinaLivestackCard extends HTMLElement {
     window.addEventListener("keydown", this._onKey);
     // Full size, signed fresh for this viewing.
     try {
-      img.src = await this._signedUrl(this._stackPath(stack));
+      img.src = await signedPath(this._live, this._stackPath(stack));
     } catch {
       this._closeModal();
     }

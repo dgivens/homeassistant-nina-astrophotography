@@ -23,6 +23,7 @@
 
 import { numberOption, registerCard, standaloneForm } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
+import { IMAGE_STYLE, preload } from "./nina-image.js";
 import { ago, safe } from "./nina-units.js";
 import { CARD_STYLE, ON_IMAGE, applyTheme } from "./nina-theme.js";
 
@@ -76,57 +77,12 @@ const STYLE = `
   }
   .img-wrap.has-image { cursor: pointer; }
   .img-wrap:focus-visible { outline: 2px solid var(--accent2); outline-offset: -2px; }
-  .img-wrap img {
-    width: 100%; height: 100%;
-    object-fit: contain;
-    display: block;
-    transition: opacity 0.3s ease;
-  }
-  .img-wrap img.loading { opacity: 0.4; }
-  .spinner {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%,-50%);
-    width: 32px; height: 32px;
-    border: 2px solid rgba(255,255,255,0.15);
-    border-top-color: var(--accent2);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    display: none;
-  }
-  .spinner.active { display: block; }
-  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-
-  .overlay {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    padding: 10px 12px 8px;
-    background: linear-gradient(transparent, rgba(0,0,0,0.75));
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 8px;
-  }
-  .overlay:empty { display: none; }
-  .overlay-left { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 4px;
-    background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 20px; padding: 3px 8px;
-    font-size: 0.65rem; font-weight: 600; white-space: nowrap;
-    color: var(--text); text-decoration: none;
-  }
-  .pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); }
+  ${IMAGE_STYLE}
+  .overlay-left { min-width: 0; }
   .pill.late .dot { background: var(--warn); }
+  a.pill { color: var(--text); text-decoration: none; }
   a.pill:hover { border-color: rgba(255,255,255,0.4); }
   a.pill:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
-
-  .empty {
-    position: absolute; inset: 0;
-    display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; padding: 24px;
-    color: var(--muted); font-size: 0.82rem; text-align: center;
-  }
-  .empty.active { display: flex; }
-  .empty svg { opacity: 0.3; }
-  .empty .hint { font-size: 0.68rem; opacity: 0.7; }
 
   .picker {
     display: flex; gap: 5px; overflow-x: auto;
@@ -361,12 +317,7 @@ class NinaSiteCameraCard extends HTMLElement {
     const url = this._hass.hassUrl?.(picture + stamp) ?? picture + stamp;
     let size = null;
     try {
-      size = await new Promise((resolve, reject) => {
-        const probe = new Image();
-        probe.onload = () => resolve([probe.naturalWidth, probe.naturalHeight]);
-        probe.onerror = () => reject(new Error("picture failed to load"));
-        probe.src = url;
-      });
+      size = await preload(url);
     } catch {
       // The picture on screen stays, and its age says it is no longer fresh.
       this._failed = true;
