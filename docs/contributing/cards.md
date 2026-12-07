@@ -1,6 +1,6 @@
 # Lovelace cards: neither suite renders one
 
-`www/` holds 8 Lovelace cards, plus six modules they import, which are not
+`www/` holds 8 Lovelace cards, plus seven modules they import, which are not
 cards: `nina-entity-resolver.js`, `nina-card-config.js` (the release's
 `VERSION`, `registerCard()`, which every card ends with, the prefix,
 `numberOption()` for a numeric option, and the visual editor's
@@ -17,7 +17,10 @@ scale, a light's HFR graded against its run, and `safe()` for any rig text
 bound for `innerHTML`),
 `nina-theme.js` (the
 colours, on a dark theme or a light one, and `CARD_STYLE`, the frame every
-card's stylesheet starts with) and `nina-patch.js` (a re-render
+card's stylesheet starts with), `nina-image.js` (what the image panel, live
+stack and site camera share to load a picture: `signedPath()` for a proxied
+one, `previewWidth()`, `preload()`, `hideUntilLoaded()`, and `IMAGE_STYLE` for
+the spinner, overlay, pills and empty state) and `nina-patch.js` (a re-render
 applied in place). Every card resolves its entity ids
 from the registry by `translation_key` and keeps the configured instance
 prefix only as a per-entity fallback — but for `nina-site-camera-card`, which
@@ -44,7 +47,7 @@ actually ran.
   change was a refactor, and the diff is what it altered. Use it on **every**
   card refactor — it is what proves an entity-resolution conversion changed no
   drawing. It pins `Math.random` and `Date.now`, which the sky map uses to
-  twinkle stars and pulse the meridian. A card imports the six shared modules
+  twinkle stars and pulse the meridian. A card imports the seven shared modules
   relatively, so pull the old commit's whole `www/` out of git, not the card
   alone, or the run dies with `ERR_MODULE_NOT_FOUND`; `ops.mjs` finds the dump
   relative to its own path, so run the shipped one.

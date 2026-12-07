@@ -61,6 +61,7 @@
 import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
+import { IMAGE_STYLE, hideUntilLoaded, preload, previewWidth, signedPath } from "./nina-image.js";
 import {
   aduFullScale, attrOf, clock, hfrGrade, linkBadge, quantityIn, reads, safe, shown, stateOf,
 } from "./nina-units.js";
@@ -69,15 +70,8 @@ import { CARD_STYLE, ON_IMAGE, applyTheme, palette } from "./nina-theme.js";
 const DEFAULT_QUALITY = 85;
 const DEFAULT_STRIP_COUNT = 6;
 
-// Signed just before use: a fresh signature per call busts the browser's cache
-// across reloads of the same index.
-const SIGNED_URL_TTL_SECONDS = 30;
-
 // A strip tile's width in CSS pixels, as `.strip-thumb` draws it.
 const THUMB_WIDTH = 64;
-
-// Device pixels across for a preview the card could not measure.
-const FALLBACK_PREVIEW_WIDTH = 1600;
 
 // The ADU bar is logarithmic, from 0 to the camera's full scale. In 16-bit
 // data a light's background sits in the hundreds to a few thousand, and a
@@ -126,15 +120,6 @@ function tagFor(frame) {
   return type && type !== "LIGHT" ? type : null;
 }
 
-// A browser draws an image with no src, or a failed one, as its alt text and a
-// broken-image icon. Hidden, it is not announced either. Call before `src`.
-function hideUntilLoaded(img) {
-  img.style.visibility = "hidden";
-  img.onload = () => { img.style.visibility = ""; };
-  // A later `src` that fails would otherwise swap the frame for the broken-image icon.
-  img.onerror = () => { img.style.visibility = "hidden"; };
-}
-
 const STYLE = `
   ${CARD_STYLE}
   ${COLLAPSE_STYLE}
@@ -174,44 +159,9 @@ const STYLE = `
     overflow: hidden;
     cursor: zoom-in;
   }
-  .img-wrap img {
-    width: 100%; height: 100%;
-    object-fit: contain;
-    display: block;
-    transition: opacity 0.3s ease;
-  }
-  .img-wrap img.loading { opacity: 0.4; }
-  .img-wrap .spinner {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%,-50%);
-    width: 32px; height: 32px;
-    border: 2px solid rgba(255,255,255,0.15);
-    border-top-color: var(--accent2);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    display: none;
-  }
-  .img-wrap .spinner.active { display: block; }
-  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-
-  .overlay {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    padding: 10px 12px 8px;
-    background: linear-gradient(transparent, rgba(0,0,0,0.75));
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 8px;
-  }
-  .overlay-left { display: flex; flex-wrap: wrap; gap: 5px; }
-  .stat-pill {
-    display: inline-flex; align-items: center; gap: 4px;
-    background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 20px; padding: 3px 8px;
-    font-size: 0.65rem; font-weight: 600;
-  }
-  .stat-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent2); }
-  .stat-pill.good .dot { background: var(--success); }
-  .stat-pill.warn .dot { background: var(--warn); }
+  ${IMAGE_STYLE}
+  .pill.good .dot { background: var(--success); }
+  .pill.warn .dot { background: var(--warn); }
 
   .exposing-bar {
     position: absolute; top: 0; left: 0; right: 0;
@@ -608,32 +558,6 @@ class NinaImagePanelCard extends HTMLElement {
     return `/api/nina_astrophotography/image/${this._entityId()}/${age}?${params}`;
   }
 
-  // Device pixels across `css` CSS pixels, so the rig sends no more of a
-  // frame than is drawn; `null` before layout.
-  _devicePixels(css) {
-    return css ? Math.ceil(css * (window.devicePixelRatio || 1)) : null;
-  }
-
-  // The preview's width in device pixels. Lovelace hands a card `hass` before
-  // attaching it, in the same task, so an unmeasured card waits one task; one
-  // still unmeasured — off-DOM, or in a hidden view — gets a cap, not the
-  // full frame.
-  async _previewWidth() {
-    const wrap = () => this.shadowRoot.getElementById("img-wrap")?.clientWidth;
-    if (!wrap()) await new Promise((resolve) => setTimeout(resolve));
-    return this._devicePixels(wrap()) ?? FALLBACK_PREVIEW_WIDTH;
-  }
-
-  // A short-lived URL `<img src>` can load without an Authorization header.
-  async _signedUrl(path) {
-    const { path: signed } = await this._live.callWS({
-      type: "auth/sign_path",
-      path,
-      expires: SIGNED_URL_TTL_SECONDS,
-    });
-    return signed;
-  }
-
   _buildDOM() {
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -802,20 +726,15 @@ class NinaImagePanelCard extends HTMLElement {
 
     try {
       if (!frame) throw new Error("no frame to load");
-      const width = await this._previewWidth();
+      const width = await previewWidth(this.shadowRoot.getElementById("img-wrap"));
       // Folded while measuring: the width is the fallback, not the panel's.
       if (!this._collapse.open("card")) {
         this._missed = { frame, picked };
         settle();
         return;
       }
-      const url = await this._signedUrl(this._imagePath(frame, { width }));
-      await new Promise((resolve, reject) => {
-        const probe = new Image();
-        probe.onload = resolve;
-        probe.onerror = () => reject(new Error("image failed to load"));
-        probe.src = url;
-      });
+      const url = await signedPath(this._live, this._imagePath(frame, { width }));
+      await preload(url);
       // A frame stays off screen when the card no longer shows its kind, as a
       // flat finishing after Lights only is pressed, and an unpicked one when
       // a pick waits behind it, which would otherwise flash it up first.
@@ -830,7 +749,7 @@ class NinaImagePanelCard extends HTMLElement {
       settle();
       noImg && (noImg.style.display = "none");
       img.style.display = "block";
-    } catch (err) {
+    } catch {
       settle();
       // A strip click leaves the frame shown; the newest failing clears it.
       if (!picked) {
@@ -892,8 +811,9 @@ class NinaImagePanelCard extends HTMLElement {
     hideUntilLoaded(img);
     img.onerror = dim;
     thumb.appendChild(img);
-    const width = this._devicePixels(THUMB_WIDTH);
-    this._signedUrl(this._imagePath(frame, { thumbnail: true, width }))
+    // Device pixels, so the rig sends no more of a thumbnail than is drawn.
+    const width = Math.ceil(THUMB_WIDTH * (window.devicePixelRatio || 1));
+    signedPath(this._live, this._imagePath(frame, { thumbnail: true, width }))
       .then((url) => { img.src = url; })
       .catch(dim);
 
@@ -1025,25 +945,28 @@ class NinaImagePanelCard extends HTMLElement {
 
     const pills = [];
     if (frame.filter) {
-      pills.push(`<span class="stat-pill"><span class="dot"></span>${safe(frame.filter)}</span>`);
+      pills.push(`<span class="pill"><span class="dot"></span>${safe(frame.filter)}</span>`);
     }
     if (hfr > 0) {
       const judged = this._hfrGrade(frame);
       const title = this._hfrTitle(frame, judged);
-      pills.push(`<span class="stat-pill ${judged?.grade ?? ""}"${title ? ` title="${safe(title)}"` : ""}><span class="dot"></span>HFR ${hfr.toFixed(2)} px</span>`);
+      pills.push(`<span class="pill ${judged?.grade ?? ""}"${title ? ` title="${safe(title)}"` : ""}><span class="dot"></span>HFR ${hfr.toFixed(2)} px</span>`);
     }
     if (stars > 0) {
-      pills.push(`<span class="stat-pill"><span class="dot"></span>${stars} ★</span>`);
+      pills.push(`<span class="pill"><span class="dot"></span>${stars} ★</span>`);
     }
     if (rms !== null) {
-      pills.push(`<span class="stat-pill"><span class="dot"></span>RMS ${rms.toFixed(2)}″</span>`);
+      pills.push(`<span class="pill"><span class="dot"></span>RMS ${rms.toFixed(2)}″</span>`);
     }
 
     const targetHtml = frame.target
-      ? `<span class="target" style="font-size:0.65rem;color:rgba(255,255,255,0.5);white-space:nowrap;overflow:hidden;max-width:120px;text-overflow:ellipsis">${safe(frame.target)}</span>`
+      ? `<span class="target">${safe(frame.target)}</span>`
       : "";
 
-    overlay.innerHTML = `<div class="overlay-left">${pills.join("")}</div>${targetHtml}`;
+    // Left empty with nothing to show, so `.overlay:empty` drops its shade.
+    overlay.innerHTML = pills.length || targetHtml
+      ? `<div class="overlay-left">${pills.join("")}</div>${targetHtml}`
+      : "";
   }
 
   _updateStatsRow() {
@@ -1208,7 +1131,7 @@ class NinaImagePanelCard extends HTMLElement {
     if (!modal || !modalImg || !this._shown) return;
     // Full size and quality for the modal, signed fresh for this viewing.
     hideUntilLoaded(modalImg);
-    modalImg.src = await this._signedUrl(this._imagePath(this._shown));
+    modalImg.src = await signedPath(this._live, this._imagePath(this._shown));
     modal.classList.add("open");
   }
 
