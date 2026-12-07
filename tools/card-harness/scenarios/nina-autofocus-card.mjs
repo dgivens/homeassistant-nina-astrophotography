@@ -224,6 +224,11 @@ export const scenarios = {
     hass: (dump) => rig(dump, UP).without("focuser_autofocus_failed").build(),
   },
 
+  // A run that started well out of focus: 4.64 px down to 1.55, far past the
+  // sweep's error bars, so the card calls it better. The captured `run` gained
+  // nothing it could tell from noise, and reads "within noise".
+  refocused: { hass: (dump) => rig(dump, "scheduler_waiting").build() },
+
   // A hyperbolic run that passed beside a trend line scoring 0.000.
   hyperbolic: { hass: (dump) => hyperbolic(dump).build() },
 

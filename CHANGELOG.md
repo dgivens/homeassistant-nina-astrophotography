@@ -134,6 +134,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The autofocus card calls a run better or worse only when the change
+  clears the sweep's noise** (#342). The best measured HFR is the lowest of
+  the sweep's points, so it beats the single starting frame by a few
+  hundredths even on a run that started in focus. The Best measured box
+  compares the two only when they differ by more than the sweep's median error
+  bar, and reads "Start 1.52 · within noise" otherwise.
 - **The image panel and live stack show a short target name in full beside a
   full row of pills** (#409). At 320 px, the overlay's pills wrap onto a
   second line before the target name gives way, so a light with filter, HFR,

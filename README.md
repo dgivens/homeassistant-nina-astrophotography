@@ -223,6 +223,12 @@ the focuser has moved since, such as for a filter offset or temperature
 compensation. After one N.I.N.A. discarded, it shows whether the focuser went
 back to where the run started.
 
+**Best measured** is the sharpest HFR among the sweep's points. It reads better
+or worse than the starting HFR only when the two differ by more than the
+sweep's median error bar; otherwise it reads **within noise**. The best of
+several noisy points beats one starting frame by a few hundredths even when the
+run started in focus.
+
 <p>
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run that worked: focus position 2340, 12 steps from where it started, and the focuser 13 steps past it since" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus-rejected.png" alt="Autofocus card warning that the last run was rejected for a fit below the profile's R² threshold" width="380">
