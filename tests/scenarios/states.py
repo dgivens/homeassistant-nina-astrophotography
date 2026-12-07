@@ -879,6 +879,12 @@ STATES: dict[str, State] = {
     # with the profile's focal length moved away from the frames'. Synthetic in
     # `BinX`, the derived camera block, and `FocalLength` alone.
     "imaging_guiding_binned": _with_readings(_IMAGING_GUIDING, "Camera", BinX=2),
+    # `imaging_guiding` with a guider that reports no pixel scale of its own,
+    # as PHD2 does with no guide focal length set. Synthetic in `PixelScale`
+    # alone, set to the 0 a disconnected guider reports.
+    "imaging_guiding_no_guide_scale": _with_readings(
+        _IMAGING_GUIDING, "Guider", PixelScale=0
+    ),
     "imaging_guiding_camera_down": disconnect(_IMAGING_GUIDING, "Camera"),
     "imaging_guiding_profile_focal_length_moved": _with_profile(
         _IMAGING_GUIDING, "TelescopeSettings", FocalLength=1000

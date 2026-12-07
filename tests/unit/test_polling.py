@@ -20,6 +20,7 @@ from nina_astrophotography.api.v2.mapper import map_equipment_info, map_frame
 from nina_astrophotography.polling import (
     DRIFTING_CHANNELS,
     STALE_LOST_LOCK,
+    STAR_LOSS_WINDOW,
     CoverClosedLatch,
     CoverFaultHold,
     EventLedger,
@@ -28,6 +29,7 @@ from nina_astrophotography.polling import (
     ReseedGuard,
     RestartDetector,
     StaleLostLockLatch,
+    StarLosses,
     TierSchedule,
     WaitLedger,
     WeatherFreeze,
@@ -445,6 +447,73 @@ def test_a_lost_lock_held_with_no_start_reads_stopped(
             autofocusing=poll.get("autofocusing", False),
         )
     assert latch.stopped(start) is stopped
+
+
+WINDOW = int(STAR_LOSS_WINDOW.total_seconds())
+
+
+def _loss(seconds: int, **flags: bool) -> list[Poll]:
+    """A star lost between two polls, ten seconds apart, and found again;
+    `flags` are in force from the poll that reads it lost.
+    """
+    return [
+        ("Guiding", seconds, {}),
+        ("LostLock", seconds + 10, flags),
+        ("Guiding", seconds + 20, {}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("polls", "at", "losses"),
+    [
+        ([*_loss(0), *_loss(300), *_loss(600)], 610, 3),
+        ([("Guiding", 0, {}), *(("LostLock", t, {}) for t in (10, 20, 30))], 30, 1),
+        (_loss(0, stopped=True), 10, 0),
+        (_loss(0, flipping=True), 10, 0),
+        (_loss(0, autofocusing=True), 10, 0),
+        (_loss(0, events_known=False), 10, 0),
+        (
+            [
+                ("Guiding", 0, {}),
+                ("LostLock", 10, {"events_known": False}),
+                ("LostLock", 20, {}),
+            ],
+            20,
+            0,
+        ),
+        ([("Guiding", 0, {}), ("LostLock", 120, {})], 120, 0),
+        ([("Looping", 0, {}), ("LostLock", 10, {})], 10, 0),
+        ([*_loss(0), *_loss(600)], 10 + WINDOW - 1, 2),
+        ([*_loss(0), *_loss(600)], 10 + WINDOW, 1),
+    ],
+    ids=[
+        "lost three times",
+        "a lock held lost counts once",
+        "a stop's leftover",
+        "a meridian flip",
+        "an autofocus run",
+        "while events may be missing",
+        "a loss in a gap in the events, still lost once they are complete",
+        "across an outage",
+        "lost while looping, not guiding",
+        "inside the window",
+        "the first falls out of the window",
+    ],
+)
+def test_a_star_lost_mid_guiding_is_counted_over_the_window(
+    polls: list[Poll], at: int, losses: int
+) -> None:
+    star_losses = StarLosses()
+    for state, seconds, flags in polls:
+        star_losses.observe(
+            state,
+            LOST + timedelta(seconds=seconds),
+            stopped=flags.get("stopped", False),
+            flipping=flags.get("flipping", False),
+            autofocusing=flags.get("autofocusing", False),
+            events_known=flags.get("events_known", True),
+        )
+    assert star_losses.count(LOST + timedelta(seconds=at)) == losses
 
 
 _DAWN = [map_frame(f, "g") for f in load("dawn_image_history_with_flats.json")]

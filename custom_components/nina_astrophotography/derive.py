@@ -36,6 +36,29 @@ def hfr_arcsec(hfr_px: float | None, scale_arcsec_per_px: float | None) -> float
     return hfr_px * scale_arcsec_per_px
 
 
+# The imaging scale a rig with none known is judged at: a typical 2″/px.
+_TYPICAL_IMAGE_SCALE = 2.0
+
+
+def rms_limits(
+    image_scale: float | None, guider_pixel_scale: float | None
+) -> tuple[float, float] | tuple[None, None]:
+    """Total guide RMS, in arcseconds, past which guiding earns an early
+    warning and is hurting the subs: max(0.75 px, 0.75″) and max(1 px, 1″) of
+    the imaging camera.
+
+    A whole pixel of total RMS grows stars of about 3 px FWHM by about 15%, a
+    common point for rejecting subs. Below 1″/px seeing hides guiding error, so the limits
+    stop falling there. Not judged, `(None, None)`, without a guide pixel
+    scale: the guider converts RMS from guide pixels by it, so the figures are
+    then not arcseconds.
+    """
+    if guider_pixel_scale is None:
+        return None, None
+    danger = max(image_scale or _TYPICAL_IMAGE_SCALE, 1.0)
+    return round(0.75 * danger, 3), round(danger, 3)
+
+
 def hours_to_meridian(
     right_ascension_hours: float, sidereal_time_hours: float
 ) -> float:

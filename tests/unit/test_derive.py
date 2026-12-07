@@ -8,6 +8,7 @@ from nina_astrophotography.derive import (
     hfr_arcsec,
     hours_to_meridian,
     image_scale_arcsec_per_px,
+    rms_limits,
     rotator_fold,
     session_start,
     sun_altitude,
@@ -74,6 +75,26 @@ def test_image_scale_is_the_206_265_formula_or_nothing(
 )
 def test_hfr_in_arcseconds_is_pixels_times_scale(hfr, expected) -> None:
     assert hfr_arcsec(hfr, 1.5511) == expected
+
+
+@pytest.mark.parametrize(
+    ("image_scale", "guider_pixel_scale", "limits"),
+    [
+        # This rig: 1.551″/px, from `imaging_guiding`'s camera and focal length.
+        (1.551, 3.88, (1.163, 1.551)),
+        (3.5, 3.88, (2.625, 3.5)),
+        # Oversampled, seeing sets the floor.
+        (0.5, 3.88, (0.75, 1.0)),
+        (None, 3.88, (1.5, 2.0)),
+        # The guider's RMS is not in arcseconds.
+        (1.551, None, (None, None)),
+    ],
+    ids=["captured", "wide field", "floor", "no image scale", "not judged"],
+)
+def test_guide_rms_limits_follow_the_imaging_scale(
+    image_scale, guider_pixel_scale, limits
+) -> None:
+    assert rms_limits(image_scale, guider_pixel_scale) == limits
 
 
 @pytest.mark.parametrize(

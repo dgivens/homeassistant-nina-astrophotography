@@ -212,6 +212,17 @@ async def test_recent_lights_carry_each_lights_median(
     assert newest["median"] == 542.0
 
 
+async def test_recent_lights_carry_each_lights_guide_rms(
+    hass: HomeAssistant, config_entry: MockConfigEntry, rig, set_up_at, freezer
+) -> None:
+    """The most direct evidence that guiding hurt a sub."""
+    freezer.move_to("2026-09-05T06:43:39+00:00")  # the capture, in its session
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    newest = state_of(hass, LAST_IMAGE_HFR).attributes["recent_lights"][-1]
+    rms = state_of(hass, "sensor.n_i_n_a_last_image_rms").state
+    assert newest["rms"] == _number(rms)
+
+
 @pytest.mark.parametrize(("field", "value"), [("gain", 100), ("offset", 50)])
 async def test_recent_lights_carry_each_lights_camera_settings(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, advance, field: str, value: int

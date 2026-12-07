@@ -567,29 +567,42 @@ def _scaled(**scales: float | None) -> dict[str, object]:
 @pytest.mark.parametrize(
     ("scales", "limits"),
     [
-        # Half a pixel warns, and a whole one is danger.
+        # Half a pixel warns, and the published danger is a whole one.
         ({}, {"warn": 0.7755, "danger": 1.551, "scale": 1.551, "judged": True}),
         (
-            {"image_scale": 3.5},
+            {"image_scale": 3.5, "rms_danger": 3.5},
             {"warn": 1.75, "danger": 3.5, "scale": 3.5, "judged": True},
         ),
         # Oversampled, seeing sets the floor.
         (
-            {"image_scale": 0.5},
+            {"image_scale": 0.5, "rms_danger": 1.0},
             {"warn": 0.5, "danger": 1, "scale": 0.5, "judged": True},
         ),
         # No scale: a 2″/px rig's.
         (
-            {"image_scale": None},
+            {"image_scale": None, "rms_danger": 2.0},
             {"warn": 1, "danger": 2, "scale": None, "judged": True},
         ),
-        # The guider's RMS is not in arcseconds.
+        # The guider's RMS is not in arcseconds, and a 2″/px rig's danger
+        # only sizes the bars.
         (
-            {"guider_pixel_scale": None},
+            {"guider_pixel_scale": None, "rms_danger": None},
             {"warn": 1, "danger": 2, "scale": None, "judged": False},
         ),
+        # The danger limit is the integration's, not the card's own.
+        (
+            {"rms_danger": 1.8},
+            {"warn": 0.7755, "danger": 1.8, "scale": 1.551, "judged": True},
+        ),
     ],
-    ids=["captured", "wide field", "oversampled", "no scale", "no guide scale"],
+    ids=[
+        "captured",
+        "wide field",
+        "oversampled",
+        "no scale",
+        "no guide scale",
+        "published danger",
+    ],
 )
 def test_guide_rms_limits_follow_the_imaging_scale(
     scales: dict[str, float | None], limits: dict[str, float | bool | None]

@@ -61,6 +61,7 @@ from .polling import (
     ReseedGuard,
     RestartDetector,
     StaleLostLockLatch,
+    StarLosses,
     TierSchedule,
     Wait,
     WaitLedger,
@@ -192,6 +193,9 @@ class NinaData:
     """Whether a `LostLock` is a stop's leftover rather than a guider hunting
     for its star: a `GUIDER-STOP` still in force, or a `LostLock` held too
     long with no `GUIDER-START` since."""
+    star_losses: int
+    """Guide stars lost mid-guiding in the last 30 minutes, with no stop,
+    meridian flip or autofocus to explain them. See `StarLosses`."""
     meridian_flip: MeridianFlip | None
     """The flip N.I.N.A. is in, its wait with tracking off included, or None."""
     light_behind_cover: bool
@@ -280,6 +284,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._ledger = EventLedger()
         self._guider_stop = GuiderStopLatch()
         self._stale_lost_lock = StaleLostLockLatch()
+        self._star_losses = StarLosses()
         self._cover = CoverClosedLatch()
         self._cover_fault = CoverFaultHold()
         self._weather_freeze = WeatherFreeze(
@@ -382,6 +387,15 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             # What happened before the socket connected, or while it was
             # down, folded before `_assemble` so the publish carries it.
             await self._replay()
+        # After the replay, so a stop it brings in is not read as a lost star.
+        self._star_losses.observe(
+            guider_state,
+            polled_at,
+            stopped=self._guider_stopped(),
+            flipping=self._meridian_flip(read_at) is not None,
+            autofocusing=autofocus_running(self.events, self.generation, now=polled_at),
+            events_known=self._events_missing_since is None,
+        )
         return self._assemble(snapshot)
 
     async def _track_process(self, application_start: str | None, count: int) -> None:
@@ -818,12 +832,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             running=running(self._sequence, self.events, self.generation),
             wait=self._waits.current,
             recent_waits=self._waits.ended,
-            guider_stopped=self._guider_stop.stopped(
-                pending_guider_stop(self.events, self.generation)
-            )
-            or self._stale_lost_lock.stopped(
-                latest_guider_start(self.events, self.generation)
-            ),
+            guider_stopped=self._guider_stopped(),
+            star_losses=self._star_losses.count(moment),
             meridian_flip=self._meridian_flip(moment),
             light_behind_cover=self._cover.update(
                 flat, recent[0].frame if recent else None, move
@@ -831,6 +841,13 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             cover_fault_held=self._cover_fault.update(flat, move),
             weather_frozen_since=self._weather_freeze.frozen_since,
             reachable=self._reachable,
+        )
+
+    def _guider_stopped(self) -> bool:
+        return self._guider_stop.stopped(
+            pending_guider_stop(self.events, self.generation)
+        ) or self._stale_lost_lock.stopped(
+            latest_guider_start(self.events, self.generation)
         )
 
     def _sun_altitude(self, moment: datetime) -> float | None:
