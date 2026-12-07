@@ -5,8 +5,9 @@
  * A picture the integration proxies is asked for through `signedPath()`, which
  * `<img src>` can load without an Authorization header, and no wider than
  * `previewWidth()`, so the imaging PC renders no more of it than is drawn. A
- * card `preload()`s it off screen and swaps it in only once it has arrived, so
- * a failed load leaves the picture before it in place.
+ * card `preload()`s it off screen and sets `src` only once it has arrived, so
+ * the `<img>` never shows a broken or half-loaded picture; what a failure
+ * leaves on screen is each card's own choice.
  *
  * `IMAGE_STYLE` is the frame's furniture: the picture, the spinner, the
  * overlay and its pills, and the empty state. The frame itself, `.img-wrap`,
@@ -115,7 +116,7 @@ export function preload(url) {
 /**
  * Hide `img` until a picture loads; call it before setting `src`. A browser
  * draws an image with no src, or a failed one, as its alt text and a
- * broken-image icon, and hidden it is not announced either. `settled` runs
+ * broken-image icon. Hidden, it is not announced either. `settled` runs
  * after a load or a failure. The handlers are assigned, not added, so a caller
  * can replace one.
  */

@@ -963,7 +963,10 @@ class NinaImagePanelCard extends HTMLElement {
       ? `<span class="target">${safe(frame.target)}</span>`
       : "";
 
-    overlay.innerHTML = `<div class="overlay-left">${pills.join("")}</div>${targetHtml}`;
+    // Left empty with nothing to show, so `.overlay:empty` drops its shade.
+    overlay.innerHTML = pills.length || targetHtml
+      ? `<div class="overlay-left">${pills.join("")}</div>${targetHtml}`
+      : "";
   }
 
   _updateStatsRow() {
