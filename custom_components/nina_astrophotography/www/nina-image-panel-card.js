@@ -407,6 +407,8 @@ class NinaImagePanelCard extends HTMLElement {
     card?.classList.toggle("awaiting-rig", this._rig.unchosen);
     if (this._rig.unchosen) {
       this._syncCountdown(false);
+      // Whichever rig is picked next, the same one included, loads afresh.
+      this._imageEntity = undefined;
       return;
     }
 
@@ -733,6 +735,12 @@ class NinaImagePanelCard extends HTMLElement {
       // Folded while measuring: the width is the fallback, not the panel's.
       if (!this._collapse.open("card")) {
         this._missed = { frame, picked };
+        settle();
+        return;
+      }
+      // Its rig to choose while measuring: the frame names no entity now, and
+      // the rig picked next loads its own.
+      if (this._rig.unchosen) {
         settle();
         return;
       }

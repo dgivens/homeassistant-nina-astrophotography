@@ -97,6 +97,7 @@ export class RigEntities {
     this._deviceId = deviceId;
     this._map = {};
     this._from = null;
+    this._fromDevices = null;
     /** Whether two or more rigs leave this card's to be chosen (`rigUnchosen`). */
     this.unchosen = false;
   }
@@ -104,14 +105,15 @@ export class RigEntities {
   /**
    * Re-resolve if the registry changed.
    *
-   * The frontend replaces `hass.entities` only when the registry itself
-   * changes, so this walks it on a rename, not on every state tick.
-   * `hass.devices` needs no second memo key: every device change that alters
-   * the map arrives with an entity-registry change too.
+   * The frontend replaces `hass.entities` and `hass.devices` only when a
+   * registry itself changes, so this walks them on a rename or a rig added,
+   * not on every state tick. Both are keys: whether the rig is left to choose
+   * reads the devices alone.
    */
   refresh(hass) {
-    if (hass.entities === this._from) return;
+    if (hass.entities === this._from && hass.devices === this._fromDevices) return;
     this._from = hass.entities;
+    this._fromDevices = hass.devices;
     this._map = resolveEntities(hass, this._deviceId);
     this.unchosen = rigUnchosen(hass, this._deviceId);
   }

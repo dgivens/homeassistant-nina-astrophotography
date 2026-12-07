@@ -463,6 +463,13 @@ class NinaLivestackCard extends HTMLElement {
         settle();
         return;
       }
+      // Its rig to choose while measuring: the stack names no entity now, and
+      // the rig picked next asks again.
+      if (this._rig.unchosen) {
+        this._wanted = null;
+        settle();
+        return;
+      }
       const url = await signedPath(this._live, this._stackPath(stack, width));
       const size = await preload(url);
       img.src = url;

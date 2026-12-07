@@ -307,7 +307,13 @@ class NinaSkyMapCard extends HTMLElement {
     }
     const card = this.shadowRoot.querySelector("ha-card");
     card?.classList.toggle("awaiting-rig", this._rig.unchosen);
-    if (this._rig.unchosen) return;
+    if (this._rig.unchosen) {
+      // The trail is where the last rig's mount pointed, not the next one's.
+      this._trail = [];
+      this._lastAlt = null;
+      this._lastAz = null;
+      return;
+    }
     const link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._hass = link.hass;
