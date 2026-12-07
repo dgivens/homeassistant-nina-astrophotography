@@ -54,6 +54,13 @@ function reading(value) {
   return value !== 0 && Math.abs(value) < 0.1 ? value.toFixed(4) : value.toFixed(2);
 }
 
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 // The wire names a fit and its minimum in .NET's own casing: `LeftTrend`,
 // `TrendLineIntersection`, `QuadraticMinimum`. Split it for a human.
 function pretty(name) {
@@ -512,7 +519,7 @@ class NinaAutofocusCard extends HTMLElement {
     const drifted = Number.isFinite(run.driftC)
       && Math.abs(run.driftC) >= run.limit;
     const blind = run.curve.filter((point) => !Number.isFinite(point.value)).length;
-    // Positive means the sweep improved focus. Both readings are measured
+    // Positive when the sweep's best beat the start. Both readings are measured
     // exposures, so they are comparable; the fitted value is not.
     const gained = Number.isFinite(run.startHfr) && Number.isFinite(run.hfr)
       ? run.startHfr - run.hfr : null;
@@ -520,6 +527,16 @@ class NinaAutofocusCard extends HTMLElement {
     // one detected star, and a point the fit should not have leaned on.
     const lonely = run.curve.filter(
       (point) => Number.isFinite(point.value) && point.error === 0).length;
+    // The best measured HFR is the lowest of the sweep's points and the start
+    // is one more measurement, so on a run that began in focus they differ by
+    // a few hundredths either way by chance. Only a gap wider than the median
+    // error bar is called better or worse. That bar is the spread across one
+    // frame's stars, not the noise between frames, but it runs about as large:
+    // a rule of thumb, not a bound. With no error bars there is no bar.
+    const spread = median(run.curve
+      .filter((point) => Number.isFinite(point.value) && point.error > 0)
+      .map((point) => point.error));
+    const clear = gained !== null && spread !== null && Math.abs(gained) > spread;
     // A fit at the outermost step means the sweep probably needs widening.
     const swept = run.curve.map((point) => point.position);
     const reach = run.curve.length > 1
@@ -554,6 +571,8 @@ class NinaAutofocusCard extends HTMLElement {
           <div class="value">${fixed(run.hfr, 2)} <span class="unit">${run.unit}</span></div>
           <div class="sub">${gained === null
             ? (Number.isFinite(run.fittedHfr) ? `Fitted ${fixed(run.fittedHfr, 2)} ${run.unit}` : "&nbsp;")
+            : spread === null ? `Start ${fixed(run.startHfr, 2)}`
+            : !clear ? `Start ${fixed(run.startHfr, 2)} · within noise`
             : `${fixed(run.startHfr, 2)} → ${fixed(run.hfr, 2)} · ${
                 gained > 0 ? `${fixed(gained, 2)} better` : `${fixed(-gained, 2)} worse`}`}</div>
         </div>
