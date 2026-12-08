@@ -20,6 +20,7 @@ import pytest
 
 from cards import INSTANCE, lookups, resolving_cards
 from custom_components.nina_astrophotography.const import DOMAIN
+from custom_components.nina_astrophotography.device import device_identifiers
 from helpers import needs_node, run_node
 
 DRIVER = Path(__file__).parent / "resolve_entities.mjs"
@@ -63,14 +64,8 @@ async def _resolve(
     )
 
 
-async def _link(
-    hass: HomeAssistant, hass_ws_client, *, identified: bool = True
-) -> dict:
-    """`linkState` as a card computes it: `since` in epoch ms, and `lost`.
-
-    Unless `identified`, the registries are withheld, as from a card that cannot
-    tell which rig it shows, so it reads the ids its prefix templates.
-    """
+async def _link(hass: HomeAssistant, hass_ws_client) -> dict:
+    """`linkState` as a card computes it: `since` in epoch ms, and `lost`."""
     snapshot = await _snapshot(hass, hass_ws_client)
     snapshot["states"] = {
         state.entity_id: {
@@ -81,9 +76,6 @@ async def _link(
         for state in hass.states.async_all()
         if state.entity_id in snapshot["entities"]
     }
-    snapshot["prefix"] = INSTANCE
-    if not identified:
-        del snapshot["entities"], snapshot["devices"]
     return await hass.async_add_executor_job(
         run_node, DRIVER, snapshot, "", "linkState"
     )
@@ -99,18 +91,11 @@ async def _miss_a_poll(advance) -> int:
     return _ms()
 
 
-def _templated(domain: str, suffix: str, instance: str = INSTANCE) -> str:
-    """The prefix-templated id, which is the fallback `_eid` computes."""
-    return f"{domain}.{instance}_{suffix}"
-
-
 # Per card, the lookups that cannot resolve and why. Asserted as an exact set so
 # that nothing joins one unnoticed; a card whose every lookup resolves has an
 # empty entry rather than none, so a newly converted card has to be listed.
 CANNOT_RESOLVE: dict[str, dict[tuple[str, str], str]] = {
     "nina-observatory-card.js": {
-        # Takes the guider device's own name (`name=None`), so it has no key.
-        ("switch", "guider"): "no translation key",
         # No dome on the reference rig, so the device is never observed and its
         # entities never created; they resolve on the simulator's (below).
         ("sensor", "dome_shutter_status"): "no dome on this rig",
@@ -149,15 +134,15 @@ RESOLVING = resolving_cards()
 
 
 def test_every_resolving_card_is_accounted_for() -> None:
-    """The two tests below are only as wide as this table. A card converted to
-    the registry without an entry here would be covered by neither.
+    """The test below is only as wide as this table. A card converted to the
+    registry without an entry here would not be covered.
     """
     assert {card.name for card in RESOLVING} == set(CANNOT_RESOLVE)
 
 
 @needs_node
 @pytest.mark.parametrize("card", RESOLVING, ids=lambda p: p.name)
-async def test_every_card_lookup_resolves_to_its_prefix_templated_id(
+async def test_only_the_entities_listed_cannot_resolve(
     hass: HomeAssistant,
     config_entry,
     rig,
@@ -165,54 +150,21 @@ async def test_every_card_lookup_resolves_to_its_prefix_templated_id(
     card: Path,
     set_up_at,
 ) -> None:
-    """On a rig carrying the ids the committed list records, every resolved
-    lookup must equal its prefix-templated form. A mismatch means the card reads
-    a *different* entity, which no fallback catches.
-
-    This is what pins the lookups whose key is not its suffix: a wrong slug on
-    one of those shows up as a mismatch, not as a blank reading.
+    """A lookup that does not resolve reads nothing, and says nothing: one
+    more entity shipped disabled, or a dropped `translation_key`, blanks a
+    reading silently.
     """
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
 
     resolved = await _resolve(hass, await _snapshot(hass, hass_ws_client))
 
-    wrong = {
-        f"{domain}.{key}": (resolved[f"{domain}.{key}"], _templated(domain, suffix))
-        for domain, key, suffix in lookups(card)
-        if f"{domain}.{key}" in resolved
-        and resolved[f"{domain}.{key}"] != _templated(domain, suffix)
-    }
-
-    assert not wrong, f"resolved to a different entity than it templated: {wrong}"
-
-
-@needs_node
-@pytest.mark.parametrize("card", RESOLVING, ids=lambda p: p.name)
-async def test_only_the_entities_that_cannot_resolve_fall_back(
-    hass: HomeAssistant,
-    config_entry,
-    rig,
-    hass_ws_client,
-    card: Path,
-    set_up_at,
-) -> None:
-    """The companion to the test above, which would pass just as well if
-    nothing resolved at all.
-
-    Catches a new silent fallback: one more entity shipped disabled, or a
-    dropped `translation_key`, costs rename-survival and reports nothing.
-    """
-    await set_up_at(hass, config_entry, rig, "imaging_guiding")
-
-    resolved = await _resolve(hass, await _snapshot(hass, hass_ws_client))
-
-    fell_back = {
+    unresolved = {
         (domain, key)
-        for domain, key, _ in lookups(card)
+        for domain, key in lookups(card)
         if f"{domain}.{key}" not in resolved
     }
 
-    assert fell_back == set(CANNOT_RESOLVE[card.name])
+    assert unresolved == set(CANNOT_RESOLVE[card.name])
 
 
 @needs_node
@@ -228,7 +180,7 @@ async def test_every_dome_and_flat_panel_read_resolves_on_the_simulator(
     resolved = await _resolve(hass, await _snapshot(hass, hass_ws_client))
 
     card = next(card for card in RESOLVING if card.name == "nina-observatory-card.js")
-    reads = {f"{domain}.{key}" for domain, key, _ in lookups(card) if device in key}
+    reads = {f"{domain}.{key}" for domain, key in lookups(card) if device in key}
     assert reads
     assert reads <= resolved.keys()
 
@@ -238,12 +190,58 @@ async def test_two_rigs_resolve_nothing_until_one_is_named(
     hass: HomeAssistant, two_rigs, hass_ws_client
 ) -> None:
     """Discovery is only unambiguous for one rig. Guessing between two would
-    give a dashboard the wrong rig's readings, so the map is empty instead and
-    every lookup falls back to the configured prefix.
+    give a dashboard the wrong rig's readings, so the map is empty instead.
     """
     resolved = await _resolve(hass, await _snapshot(hass, hass_ws_client))
 
     assert resolved == {}
+
+
+async def _unchosen(hass: HomeAssistant, hass_ws_client, device_id: str) -> bool:
+    """`rigUnchosen(hass, device_id)`: whether a card asks for its rig."""
+    snapshot = await _snapshot(hass, hass_ws_client)
+    return await hass.async_add_executor_job(
+        run_node, DRIVER, snapshot, device_id, "rigUnchosen"
+    )
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("named", "unchosen"),
+    [
+        ("nothing", True),
+        ("its hub", False),
+        ("its camera", False),
+        ("a deleted device", True),
+    ],
+)
+async def test_two_rigs_leave_a_card_to_ask_for_its_rig_until_one_is_named(
+    hass: HomeAssistant, two_rigs, hass_ws_client, named: str, unchosen: bool
+) -> None:
+    registry = dr.async_get(hass)
+    entry_id = two_rigs.entries[0].entry_id
+
+    def device_id(kind: str | None) -> str:
+        (identifier,) = device_identifiers(entry_id, kind)
+        device = registry.async_get_device_by_identifier(identifier, entry_id)
+        assert device is not None
+        return device.id
+
+    device_ids = {
+        "nothing": lambda: "",
+        "its hub": lambda: device_id(None),
+        "its camera": lambda: device_id("camera"),
+        "a deleted device": lambda: "0" * 32,
+    }
+
+    assert await _unchosen(hass, hass_ws_client, device_ids[named]()) is unchosen
+
+
+@needs_node
+async def test_one_rig_needs_no_device_id(
+    hass: HomeAssistant, loaded_entry, hass_ws_client
+) -> None:
+    assert await _unchosen(hass, hass_ws_client, "") is False
 
 
 @needs_node
@@ -345,15 +343,3 @@ async def test_an_entry_that_is_not_loaded_has_lost_its_link(
     await hass.async_block_till_done()
 
     assert await _link(hass, hass_ws_client) == {"since": unloaded_at, "lost": True}
-
-
-@needs_node
-@pytest.mark.parametrize("lost", [False, True], ids=["answering", "lost"])
-async def test_an_unidentified_rig_is_read_through_the_card_s_own_ids(
-    hass: HomeAssistant, loaded_entry, outage, hass_ws_client, lost: bool
-) -> None:
-    """Two rigs and no `device_id:` leave nothing to resolve."""
-    if lost:
-        await outage()
-
-    assert (await _link(hass, hass_ws_client, identified=False))["lost"] is lost

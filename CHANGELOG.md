@@ -120,6 +120,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Removed
 
+- **The cards' `prefix` option** (#349). Every card finds its entities in the
+  registry, the guider switch included, whatever the instance or its entities
+  are named. With more than one N.I.N.A. instance set up, a card with no
+  `device_id` shows no rig's readings and says "Choose an N.I.N.A. instance"
+  until one is picked under *N.I.N.A. instance* in its settings. A `prefix:`
+  saved in a card's config is ignored.
 - **The guiding alert only notifies and runs no autofocus** (#403). An
   autofocus outside the sequencer shares the camera with the running sequence,
   and under patchy cloud it fails anyway. The `run_autofocus` and `nina_rig`
@@ -142,6 +148,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The observatory, weather, frame statistics and autofocus cards redraw in
+  the card editor's preview as soon as an option changes** (#349), rather than
+  at the next state change anywhere in Home Assistant.
 - **The autofocus card calls a run better or worse only when the change
   clears the sweep's noise** (#342). The best measured HFR is the lowest of
   the sweep's points, and on a run that started in focus it differs from the

@@ -192,9 +192,6 @@ export const scenarios = {
   // readings to print.
   session: { hass: (dump) => rig(dump, "dawn_flats").build() },
 
-  // The same rig with no registry, which is the prefix fallback.
-  templated: { hass: (dump) => rig(dump, UP).unresolvable().build() },
-
   // The camera and focuser temperatures and the setpoint in °F, each labelled
   // with the unit Home Assistant converted it to.
   us_customary: { hass: (dump) => rig(dump, "site_configured_us_customary").build() },
@@ -246,9 +243,9 @@ export const scenarios = {
   // the guider's status instead.
   switches_disabled: { hass: (dump) => rig(dump, UP).without("guider", "camera_cooler").build() },
 
-  // `station` under a prefix that matches no entity: everything resolves but
-  // the guider switch, whose pair reads the guider's status instead.
-  foreign_prefix: { hass: (dump) => rig(dump, UP).build(), config: { prefix: "observatory" } },
+  // `station` with a `prefix:` a dashboard saved under an earlier release,
+  // which the card ignores: must draw what `station` does.
+  leftover_prefix: { hass: (dump) => rig(dump, UP).build(), config: { prefix: "observatory" } },
 
   // The lost link: the banner in place of the session and the chips gone.
   // `lost` puts the time the link went down in the banner.

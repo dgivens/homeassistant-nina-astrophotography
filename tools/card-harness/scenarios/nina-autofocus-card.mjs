@@ -157,11 +157,6 @@ export const scenarios = {
   // Every id resolved, and a run that passed.
   run: { hass: (dump) => rig(dump, UP).build() },
 
-  // The same rig with no registry, which is the prefix fallback. Its ops must
-  // match `run`'s: the same entities, reached the other way. No `prefix:` — the
-  // point is the id the card builds unaided.
-  templated: { hass: (dump) => rig(dump, UP).unresolvable().build() },
-
   // The banner, and the two branches only a rejected run reaches: the computed
   // position the focuser never took, and the restore back to where it started.
   //

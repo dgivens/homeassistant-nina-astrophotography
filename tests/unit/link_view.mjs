@@ -15,6 +15,16 @@ const HELD = "binary_sensor.rig_sequencer_running";
 const REACHABLE = "binary_sensor.rig_reachable";
 const QUIET_AT = "2026-10-26T02:00:00+00:00";
 
+// One rig's registry: a hub and the two rows read here, by translation key.
+const hubRow = (entity_id, translation_key) => ({ entity_id, device_id: "hub", translation_key });
+const REGISTRY = {
+  devices: { hub: { id: "hub", identifiers: [["nina_astrophotography", "entry"]] } },
+  entities: {
+    [HELD]: hubRow(HELD, "sequencer_running"),
+    [REACHABLE]: hubRow(REACHABLE, "reachable"),
+  },
+};
+
 const row = (state, changed, attributes = {}) =>
   ({ state, attributes, last_changed: changed });
 // The rig as the coordinator publishes it: answering, one missed poll inside
@@ -33,8 +43,7 @@ const [path] = process.argv.slice(2);
 const scripts = JSON.parse(await readFile(path, "utf8"));
 
 function run(steps) {
-  // No registry, so every id is the `rig` prefix templated onto its key.
-  const rig = new RigEntities("rig");
+  const rig = new RigEntities();
   const view = new LinkView();
   const out = [];
   for (const step of steps) {
@@ -42,7 +51,8 @@ function run(steps) {
       view.reset();
       continue;
     }
-    const { hass, since, lost, stale } = view.read({ name: step, states: RIG[step] }, rig);
+    const { hass, since, lost, stale } =
+      view.read({ name: step, ...REGISTRY, states: RIG[step] }, rig);
     out.push([hass.name, since, lost, stale]);
   }
   return out;

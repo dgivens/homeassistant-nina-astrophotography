@@ -165,8 +165,11 @@ async def _set_cooler(client: NinaClientV2, data: NinaData, on: bool) -> None:
 DESCRIPTIONS: tuple[NinaSwitchDescription, ...] = (
     NinaSwitchDescription(
         key="guider",
+        # The guider device's one function, so it takes the device's name. The
+        # key has no name in `strings.json`, which would override that; it is
+        # there for the cards to find the switch by.
+        translation_key="guider",
         unique_id_suffix="guider_switch",
-        # The guider device's one function, so it takes the device's name.
         name=None,
         kind="guider",
         value=_guider_running,

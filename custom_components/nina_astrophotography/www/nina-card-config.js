@@ -1,6 +1,6 @@
 /**
  * Configuration shared by every card: the release, the registration, the
- * fallback prefix, numeric options, and the visual editor's form, which Home
+ * rig a card shows, numeric options, and the visual editor's form, which Home
  * Assistant renders from `getConfigForm()`.
  *
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
@@ -29,9 +29,32 @@ export function registerCard(tag, element, { name, description, preview }) {
   );
 }
 
-// Builds an entity id the registry cannot resolve: the slugified instance
-// name, so `prefix:` is set for a renamed instance or a second rig.
-export const DEFAULT_PREFIX = "n_i_n_a";
+/**
+ * The key a card stores a viewer's choices under, such as a folded section:
+ * its `device_id`, or for a card that names no rig, the key earlier releases
+ * stored them under, so they survive an upgrade.
+ */
+export function rigKey(config) {
+  return config?.device_id || "n_i_n_a";
+}
+
+/**
+ * What a card shows in place of its own content while two or more N.I.N.A.
+ * instances leave its rig to be chosen (`RigEntities.unchosen`): the first
+ * child of its `ha-card`, which takes the `awaiting-rig` class meanwhile.
+ * `CARD_STYLE` shows it and hides the rest.
+ */
+export const CHOOSE_RIG = `
+  <div class="choose-rig" role="status">
+    <div class="choose-rig-title">Choose an N.I.N.A. instance</div>
+    <div class="choose-rig-detail">More than one is set up, so this card shows
+      none until you pick one in its settings.</div>
+  </div>`;
+
+/** The whole markup of a card that renders again, while it awaits its rig. */
+export function chooseRigCard(style) {
+  return `<style>${style}</style><ha-card class="awaiting-rig">${CHOOSE_RIG}</ha-card>`;
+}
 
 /**
  * A numeric option as YAML or the editor hands it: a number or a string of
@@ -61,25 +84,6 @@ const RIG = {
   selector: { device: { filter: { integration: "nina_astrophotography" } } },
 };
 
-const FALLBACK = {
-  type: "expandable",
-  // Nameless, so `prefix` stays top-level instead of nesting under the section.
-  name: "",
-  title: "Entity id fallback",
-  schema: [
-    {
-      name: "prefix",
-      label: "Instance prefix",
-      helper:
-        "Builds the ids the registry cannot supply, such as the guider switch. "
-        + "The instance name as it appears in entity ids; set it for a renamed "
-        + "instance or a second rig.",
-      default: DEFAULT_PREFIX,
-      selector: { text: {} },
-    },
-  ],
-};
-
 /**
  * The form for a card whose own options are `fields`.
  *
@@ -88,10 +92,10 @@ const FALLBACK = {
  * `undefined`, so `setConfig` applies every default itself.
  */
 export function configForm(fields = []) {
-  return standaloneForm([RIG, ...fields, FALLBACK]);
+  return standaloneForm([RIG, ...fields]);
 }
 
-/** The form for a card that reads no rig, so offers neither instance nor prefix. */
+/** The form for a card that reads no rig, so offers no instance. */
 export function standaloneForm(fields) {
   return {
     schema: fields,

@@ -127,7 +127,7 @@ Write `scenarios/<card name>.mjs` exporting `scenarios`, keyed by name:
 ```js
 {
   hass: (dump) => rig(dump, "site_configured").without("site_latitude").build(),
-  config: { prefix: "n_i_n_a" },   // optional, straight to setConfig
+  config: { device_id: "hub" },    // optional, straight to setConfig
   attached: true,  // optional: the element is on a page, see below
   events: (dump) => [{ type: "nina_image_save", data: { … } }],  // optional
   after: (dump) => [rig(dump, "nina_unreachable").build()],  // optional

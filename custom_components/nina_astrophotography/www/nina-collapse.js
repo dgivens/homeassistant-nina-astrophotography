@@ -21,7 +21,7 @@
  * Not a card, so not in `frontend.py`'s `CARD_FILENAMES`.
  */
 
-import { DEFAULT_PREFIX } from "./nina-card-config.js";
+import { rigKey } from "./nina-card-config.js";
 
 // `[hidden]` loses to any `display` rule a card sets, so it is restated. A
 // section heading's layout is under `:where`, so a card's own rule for one wins.
@@ -106,7 +106,7 @@ export class Collapse {
 
   /** Remembers folds under the configured rig, and rereads them for a new one. */
   scope(config) {
-    const rig = config.device_id || config.prefix || DEFAULT_PREFIX;
+    const rig = rigKey(config);
     if (rig === this._rig) return;
     this._rig = rig;
     this._folded.clear();

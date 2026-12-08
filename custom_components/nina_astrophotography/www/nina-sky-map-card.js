@@ -17,10 +17,9 @@
  *   map_size: 320       # the map's width and height in px (default 320)
  *   device_id: abc123   # which rig, for two or more; any one of its devices
  *   latitude: 38.5      # override the site latitude N.I.N.A. reports
- *   prefix: n_i_n_a     # fallback only, for the entities that cannot resolve
  */
 
-import { DEFAULT_PREFIX, configForm, numberOption, registerCard } from "./nina-card-config.js";
+import { CHOOSE_RIG, configForm, numberOption, registerCard } from "./nina-card-config.js";
 import { CHEVRON, COLLAPSE_STYLE, Collapse } from "./nina-collapse.js";
 import { LinkView, RigEntities } from "./nina-entity-resolver.js";
 import {
@@ -262,14 +261,13 @@ class NinaSkyMapCard extends HTMLElement {
       }),
       // `null` falls through to the site, and so does a latitude no place has.
       latitude: numberOption(config.latitude, { min: -90, max: 90, clamp: false }),
-      prefix: config.prefix || DEFAULT_PREFIX,
     };
-    this._rig = new RigEntities(this._config.prefix, this._config.device_id);
+    this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
     if (this._live) this._rig.refresh(this._live);
     const changed = (...keys) => !previous || keys.some((key) => this._config[key] !== previous[key]);
     // The last live readings are this rig's, and outlast any other edit.
-    if (changed("prefix", "device_id")) this._view.reset();
+    if (changed("device_id")) this._view.reset();
     // The trail is where another mount pointed.
     if (mount && this._eid("sensor", "mount_altitude") !== mount) {
       this._trail = [];
@@ -303,16 +301,25 @@ class NinaSkyMapCard extends HTMLElement {
     this._live = hass;
     this._rig.refresh(hass);
     applyTheme(this);
+    if (!this._rendered) {
+      this._buildDOM();
+      this._rendered = true;
+    }
+    const card = this.shadowRoot.querySelector("ha-card");
+    card?.classList.toggle("awaiting-rig", this._rig.unchosen);
+    if (this._rig.unchosen) {
+      // The trail is where the last rig's mount pointed, not the next one's.
+      this._trail = [];
+      this._lastAlt = null;
+      this._lastAz = null;
+      return;
+    }
     const link = this._view.read(hass, this._rig);
     // While N.I.N.A. is not answering, the readings are its last ones.
     this._hass = link.hass;
     this._link = link;
     this._updateTrail();
-    if (!this._rendered) {
-      this._buildDOM();
-      this._rendered = true;
-    }
-    this.shadowRoot.querySelector("ha-card")?.classList.toggle("stale", link.stale);
+    card?.classList.toggle("stale", link.stale);
     this._updateInfoRow();
     this._updateStatusBar();
     const rows = this._drawnFrom();
@@ -338,11 +345,8 @@ class NinaSkyMapCard extends HTMLElement {
     ].map((id) => this._hass.states[id]).concat(this._hass.config?.latitude);
   }
 
-  // Falls back to a prefixed `slug` when nothing resolves; every entity read
-  // here, the mount's and `site_latitude` and `sequence_target`, is named after
-  // its key.
-  _eid(domain, key, slug = key) {
-    return this._rig.id(domain, key, slug);
+  _eid(domain, key) {
+    return this._rig.id(domain, key);
   }
 
   _flip() {
@@ -391,6 +395,7 @@ class NinaSkyMapCard extends HTMLElement {
     const html = `
       <style>${STYLE}</style>
       <ha-card>
+        ${CHOOSE_RIG}
         <div class="header"${this._collapse.attrs("card")}>
           <span style="font-size:1.3rem">🌌</span>
           <div>
@@ -515,7 +520,7 @@ class NinaSkyMapCard extends HTMLElement {
       this._frame = null;
       clearTimeout(this._pulse);
       this._pulse = null;
-      if (!this._ctx || !this._hass || !this._collapse.open("card")) return;
+      if (!this._ctx || !this._hass || this._rig.unchosen || !this._collapse.open("card")) return;
       if (this._drawFrame() && !REDUCED_MOTION?.matches) {
         this._pulse = setTimeout(() => this._paint(), PULSE_MS);
       }
