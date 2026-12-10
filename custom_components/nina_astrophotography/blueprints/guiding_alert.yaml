@@ -133,7 +133,9 @@ variables:
   was_waiting: "{{ (this.attributes.current | default(0)) > 0 }}"
 
 # An unknown RMS is false, which restarts a hold. A hold lasts at least twice
-# the RMS window, which a `for:` template reads as the hold begins.
+# the RMS window, which a `for:` template reads as the hold begins. The early
+# warning's runs a second longer, so where the holds tie, danger alerts first
+# and the early warning is held back as a stretch already alerted on.
 triggers:
   - id: early_warning
     trigger: template
@@ -145,7 +147,7 @@ triggers:
     for:
       seconds: >-
         {% set window = state_attr(rms_sensor, 'window_s') %}
-        {{ [warn_minutes * 60, 2 * window if window is number else 0] | max }}
+        {{ [warn_minutes * 60, 2 * window + 1 if window is number else 0] | max }}
   # Fires again after the cooldown, for an early warning it held back.
   - id: early_warning
     trigger: template
@@ -153,7 +155,7 @@ triggers:
     for:
       seconds: >-
         {% set window = state_attr(rms_sensor, 'window_s') %}
-        {{ [warn_minutes * 60, 2 * window if window is number else 0] | max
+        {{ [warn_minutes * 60, 2 * window + 1 if window is number else 0] | max
            + cooldown_minutes * 60 }}
   # One trigger covers the total and the axes: a total above the limit always
   # puts one axis above 1/√2 of it, so two would send two alerts.

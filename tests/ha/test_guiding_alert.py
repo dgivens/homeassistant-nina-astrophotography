@@ -152,6 +152,7 @@ async def test_each_tier_alerts_after_its_hold_and_not_before(
         (DANGER_READINGS, 240.0, 7.9, []),
         (DANGER_READINGS, 240.0, 8.1, [DANGER]),
         (DANGER_READINGS, None, 5.1, [DANGER]),
+        (DANGER_READINGS, 330.0, 11.2, [DANGER]),
         (WARNING, 400.0, 13.2, []),
         (WARNING, 400.0, 13.5, [EARLY_WARNING]),
     ],
@@ -159,6 +160,7 @@ async def test_each_tier_alerts_after_its_hold_and_not_before(
         "danger short of twice the window",
         "danger past twice the window",
         "danger with the window unknown",
+        "danger past both holds at once",
         "early warning short of twice the window",
         "early warning past twice the window",
     ],
@@ -183,6 +185,18 @@ async def test_a_hold_lasts_at_least_twice_the_rms_window(
     await later(1)
 
     assert _titles(notified) == alerts
+
+
+async def test_danger_gives_the_time_held(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    attributes = JUDGED | {"window_s": 240.0}
+    await guiding(attributes)
+    await _readings(hass, DANGER_READINGS, attributes)
+
+    await later(8.1)
+
+    assert _messages(notified)[0].startswith("Guiding has been in danger for 8 minutes")
 
 
 async def test_unknown_rms_restarts_the_hold(
