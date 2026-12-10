@@ -44,10 +44,11 @@ def steps(first: int, last: int, swing: float) -> list[tuple[int, float, float]]
     ]
 
 
-def graph(*runs: list[tuple[int, float, float]]) -> GuideGraph:
-    return map_guide_graph(
-        guide_graph([step for run in runs for step in run])["Response"]
-    )
+def graph(
+    *runs: list[tuple[int, float, float]], dithers: tuple[int, ...] = ()
+) -> GuideGraph:
+    listed = [step for run in runs for step in run]
+    return map_guide_graph(guide_graph(listed, dithers=dithers)["Response"])
 
 
 OLD = steps(1, 100, 3.0)  # the run before: a wide swing
@@ -61,6 +62,7 @@ def poll(
     *,
     start: float | None = None,
     stop: float | None = None,
+    stale: bool = False,
 ) -> float | None:
     """One poll at `seconds`, `start` and `stop` the newest events' times;
     the run's total RMS after it.
@@ -71,6 +73,7 @@ def poll(
         start=None if start is None else at(start),
         stop=None if stop is None else at(stop),
         at=at(seconds),
+        stale=stale,
     )
     if read is not None:
         run.read(read, at(seconds))
@@ -141,6 +144,32 @@ def test_a_lost_star_found_again_continues_the_run() -> None:
     assert total is not None
 
 
+def test_a_stale_lost_lock_ends_the_run() -> None:
+    """A guide camera error, or a stop made in PHD2, leaves a `LostLock` with
+    no `GUIDER-STOP`; guiding again is a new run, settling until a start.
+    """
+    run = GuideRun()
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    poll(run, 700, LOST, start=15, stop=-5, stale=True)
+    total = poll(run, 720, read=graph(OLD, steps(101, 160, 0.2)), start=15, stop=-5)
+    assert total is None
+
+
+def test_dither_markers_are_not_steps_of_the_run() -> None:
+    run = GuideRun()
+    restarted(run)
+    poll(run, 30, read=graph(OLD, steps(101, 106, 0.2)), start=15, stop=-5)
+    run.observe("Guiding", True, start=at(15), stop=at(-5), at=at(40))
+    run.read(graph(OLD, steps(101, 112, 0.2), dithers=(113,)), at(40))
+    run.observe("Guiding", True, start=at(15), stop=at(-5), at=at(50))
+    run.read(
+        graph(OLD, steps(101, 112, 0.2), steps(114, 125, 0.2), dithers=(113,)), at(50)
+    )
+    reading = run.rms(GUIDING, at(50))
+    assert (reading.run_steps, reading.guide_cycle_s) == (24, pytest.approx(30 / 24))
+
+
 @pytest.mark.parametrize(
     ("start", "seconds", "reading"),
     [
@@ -181,14 +210,17 @@ def test_the_guide_cycle_is_steps_added_over_time_between_reads() -> None:
 @pytest.mark.parametrize(
     ("seconds", "reading"),
     [
-        (15 + 100 * FALLBACK_GUIDE_CYCLE - 1, None),
-        (15 + 100 * FALLBACK_GUIDE_CYCLE, GUIDING.rms_total),
+        (15 + 2 * 100 * FALLBACK_GUIDE_CYCLE - 1, None),
+        (15 + 2 * 100 * FALLBACK_GUIDE_CYCLE, GUIDING.rms_total),
     ],
-    ids=["inside the window", "a window since the start"],
+    ids=["inside two windows", "two windows since the start"],
 )
-def test_without_the_graph_ninas_rms_waits_out_its_window(
+def test_without_the_graph_ninas_rms_waits_out_two_windows(
     seconds: float, reading: float | None
 ) -> None:
+    """A dither marker defeats N.I.N.A.'s eviction, so its figure can be over
+    up to about twice `HistorySize` steps.
+    """
     run = GuideRun()
     poll(run, 0, STOPPED, stop=-5)
     poll(run, 20, start=15, stop=-5)

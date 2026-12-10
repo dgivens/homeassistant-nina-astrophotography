@@ -20,10 +20,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   sensors compute the RMS from N.I.N.A.'s guide graph, over the steps since
   guiding resumed after a stop, and read `unknown` until N.I.N.A. reports the
   start settled and the run has 20 steps. A dither continues the run.
-  `sensor.<instance>_guider_rms_total` carries N.I.N.A.'s own figure as
-  `nina_rms_total`, with `window_steps`, `guide_cycle_s` and `window_s`
-  describing its window. Where the guide graph cannot be read, the sensors
-  read N.I.N.A.'s figure once the run has lasted a whole window.
+  `sensor.<instance>_guider_rms_total` carries `run_steps`, the steps the RMS
+  is over, and N.I.N.A.'s own figure as `nina_rms_total`, with
+  `window_steps`, `guide_cycle_s` and `window_s` describing the full window.
+  Where the guide graph cannot be read, the sensors read N.I.N.A.'s figure
+  once the run has lasted twice that window.
 
 ## [2.12.0] - 2026-12-07
 

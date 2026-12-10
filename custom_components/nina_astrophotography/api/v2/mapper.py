@@ -407,22 +407,21 @@ def map_guider(wire: dict) -> GuiderModel:
 
 
 def map_guide_graph(wire: dict) -> GuideGraph:
-    """`/equipment/guider/graph`, keeping the guide steps alone.
+    """`/equipment/guider/graph`.
 
     A dither adds a marker to the list: a step with every distance 0 and a
-    number in `Dither`, where a guide step carries `"NaN"`. It is no sample, so
-    it is dropped. The marker also defeats N.I.N.A.'s eviction, so the list can
-    hold more than `HistorySize` steps.
+    number in `Dither`, where a guide step carries `"NaN"`.
     """
     steps = []
     for item in wire.get("GuideSteps") or ():
-        if not isinstance(item, dict) or _number(item, "Dither") is not None:
+        if not isinstance(item, dict):
             continue
         step_id = _integer(item, "Id")
         ra = _number(item, "RADistanceRaw")
         dec = _number(item, "DECDistanceRaw")
         if step_id is not None and ra is not None and dec is not None:
-            steps.append(GuideStep(id=step_id, ra_px=ra, dec_px=dec))
+            dither = _number(item, "Dither") is not None
+            steps.append(GuideStep(step_id, ra, dec, dither=dither))
     history_size = _integer(wire, "HistorySize")
     return GuideGraph(
         steps=tuple(sorted(steps, key=lambda step: step.id)),

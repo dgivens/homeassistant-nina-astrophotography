@@ -146,7 +146,8 @@ class GuiderModel:
     (`Guiding`) or `LoopingExposuresStopped` (`Stopped`).
     """
     guiding: bool
-    """Guiding: PHD2's `Guiding`, or another driver's own name for it."""
+    """The state is none of PHD2's non-guiding states. Another driver's names
+    pass, so its idle state reads as guiding too."""
     rms_total: float | None
     """N.I.N.A.'s own RMS, arcseconds, over its last `HistorySize` steps."""
     rms_ra: float | None
@@ -164,6 +165,10 @@ class GuideStep:
     id: int
     ra_px: float
     dec_px: float
+    dither: bool = False
+    """A dither marker N.I.N.A. lists among the steps, not a sample: every
+    distance 0. It also defeats N.I.N.A.'s eviction, so the list can hold more
+    than `HistorySize` steps."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,7 +180,7 @@ class GuideGraph:
     """
 
     steps: tuple[GuideStep, ...]
-    """Guide steps only, oldest first: no dither markers."""
+    """Oldest first, dither markers included."""
     history_size: int | None
     """How many steps N.I.N.A.'s own RMS is computed over."""
     pixel_scale: float | None

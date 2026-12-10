@@ -725,7 +725,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
     ) -> None:
         """Track the guiding run, and read its steps while the guider guides.
 
-        Never fails the poll: without the graph, N.I.N.A.'s own RMS stands in.
+        Never fails the poll. A transient failure keeps the last read; where
+        the graph cannot be read at all, N.I.N.A.'s own RMS stands in.
         """
         guider = snapshot.guider
         guiding = guider is not None and guider.guiding
@@ -735,6 +736,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             start=start,
             stop=stop,
             at=at,
+            stale=self._stale_lost_lock.stopped(start),
         )
         endpoint = "/equipment/guider/graph"
         if not guiding or endpoint in self._not_served:
@@ -748,7 +750,9 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
                 endpoint,
             )
         except NinaError as exc:
+            # Transient: keep the last read.
             _LOGGER.debug("%s failed this tick: %s", endpoint, exc)
+            return
         except Exception:
             # A wire shape the mapper did not anticipate; the poll goes on.
             if endpoint not in self._tier_warned:

@@ -217,11 +217,17 @@ def test_the_captured_graph_of_a_disconnected_guider_holds_no_steps() -> None:
 
 
 @pytest.mark.synthetic
-def test_the_graph_keeps_guide_steps_alone_oldest_first() -> None:
-    """A dither marker is no sample: every distance 0, `Dither` a number."""
+def test_the_graph_lists_its_steps_oldest_first_marking_dithers() -> None:
+    """A dither marker is every distance 0 with a number in `Dither`, where a
+    guide step carries `"NaN"`.
+    """
     wire = guide_graph([(12, -0.4, 0.2), (10, 0.3, -0.1)], dithers=[11])
     graph = map_guide_graph(wire["Response"])
-    assert graph.steps == (GuideStep(10, 0.3, -0.1), GuideStep(12, -0.4, 0.2))
+    assert graph.steps == (
+        GuideStep(10, 0.3, -0.1),
+        GuideStep(11, 0.0, 0.0, dither=True),
+        GuideStep(12, -0.4, 0.2),
+    )
 
 
 @pytest.mark.synthetic

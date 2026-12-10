@@ -18,6 +18,7 @@ from .api.models import (
     Frame,
     GuideGraph,
     GuiderModel,
+    GuideStep,
     NinaEvent,
     SequenceWait,
     SequenceWaitKind,
@@ -276,18 +277,30 @@ class GuideRms:
     total: float | None = None
     ra: float | None = None
     dec: float | None = None
+    run_steps: int | None = None
+    """The guide steps the RMS is over; fewer than `window_steps` early in a
+    run, and `None` while the RMS is unknown or N.I.N.A.'s figure stands in."""
     nina_total: float | None = None
     """N.I.N.A.'s own total, over its last `window_steps` steps of any run."""
     window_steps: int | None = None
+    """N.I.N.A.'s `HistorySize`: the most steps the RMS is ever over, once a
+    run is that long; not the span it is over now, which is `run_steps`."""
     guide_cycle_s: float | None = None
     """Seconds between guide steps."""
 
     @property
     def window_s(self) -> float | None:
-        """How long N.I.N.A.'s own window is, in seconds of guiding."""
+        """`window_steps` in seconds of guiding: the full window the RMS
+        settles to, not the span it is over now.
+        """
         if self.window_steps is None or self.guide_cycle_s is None:
             return None
         return self.window_steps * self.guide_cycle_s
+
+
+def _guide_steps(graph: GuideGraph) -> list[GuideStep]:
+    """The graph's guide steps, without its dither markers."""
+    return [step for step in graph.steps if not step.dither]
 
 
 class GuideRun:
@@ -308,8 +321,11 @@ class GuideRun:
     Steps carry no time, so the guide cycle is the steps added between reads
     over the time between them.
 
+    The run's steps exclude dither markers, which N.I.N.A. lists among them.
+
     Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
-    a whole window, when every step it covers is the run's.
+    twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
+    figure can be over up to about twice `HistorySize` steps.
 
     A run already under way at the first poll began by the newest
     `GUIDER-START` at the latest, so its whole window is its own once that
@@ -339,10 +355,13 @@ class GuideRun:
         start: datetime | None,
         stop: datetime | None,
         at: datetime,
+        stale: bool = False,
     ) -> None:
         """One poll: the guider's `state`, and whether it is `guiding`, as
         fetched; `start` and `stop` the newest `GUIDER-START` and `GUIDER-STOP`
-        as read before the fetch.
+        as of the poll's end, after any replay. `stale` says a `LostLock` is a
+        stop's leftover, as `StaleLostLockLatch` judges it, which ends the run
+        rather than holding it.
         """
         first = not self._seen
         self._seen = True
@@ -362,7 +381,7 @@ class GuideRun:
         if stopped and stop is not None:
             self._interrupt(stop)
         if not guiding:
-            if state not in _HOLDING:
+            if state not in _HOLDING or stale:
                 self._interrupt(at)
             self._graph = None
             self._read_at = None
@@ -380,12 +399,13 @@ class GuideRun:
 
     def read(self, graph: GuideGraph, at: datetime) -> None:
         """The graph, read at `at` on a poll that found the guider guiding."""
-        newest = graph.steps[-1].id if graph.steps else None
+        real = _guide_steps(graph)
+        newest = real[-1].id if real else None
         if self._newest is not None and (newest is None or newest < self._newest):
             self._boundary = None
             self._read_at = None
         elif self._read_at is not None and self._newest is not None:
-            added = sum(1 for step in graph.steps if step.id > self._newest)
+            added = sum(1 for step in real if step.id > self._newest)
             self._cycles.append((added, (at - self._read_at).total_seconds()))
         if graph.history_size is not None:
             self._history_size = graph.history_size
@@ -398,7 +418,10 @@ class GuideRun:
         self._graph = graph
 
     def read_failed(self) -> None:
-        """The graph could not be read this poll: N.I.N.A.'s figure stands in."""
+        """The graph cannot be read: not served, or in a shape the mapper does
+        not know. N.I.N.A.'s figure stands in. A transient failure is not this:
+        the last read stands until the next.
+        """
         self._graph = None
 
     @property
@@ -425,13 +448,14 @@ class GuideRun:
         ):
             return unknown
         if graph is None:
-            if not self._lasted_window(now):
+            if not self._lasted_window(now, windows=2):
                 return unknown
             return replace(
                 unknown, total=guider.rms_total, ra=guider.rms_ra, dec=guider.rms_dec
             )
         pixel_scale = graph.pixel_scale or guider.pixel_scale
-        steps = graph.steps[-history:] if history is not None else graph.steps
+        real = _guide_steps(graph)
+        steps = real[-history:] if history is not None else real
         run = [
             step for step in steps if self._boundary is None or step.id > self._boundary
         ]
@@ -440,16 +464,16 @@ class GuideRun:
         ra, dec, total = guide_rms(
             [step.ra_px for step in run], [step.dec_px for step in run], pixel_scale
         )
-        return replace(unknown, total=total, ra=ra, dec=dec)
+        return replace(unknown, total=total, ra=ra, dec=dec, run_steps=len(run))
 
-    def _lasted_window(self, now: datetime) -> bool:
-        """Whether the run has lasted as long as N.I.N.A.'s window."""
+    def _lasted_window(self, now: datetime, windows: int = 1) -> bool:
+        """Whether the run has lasted `windows` of N.I.N.A.'s window."""
         if self._since is None:
             return False
         window = (self._history_size or FALLBACK_HISTORY_SIZE) * (
             self.guide_cycle or FALLBACK_GUIDE_CYCLE
         )
-        return (now - self._since).total_seconds() >= window
+        return (now - self._since).total_seconds() >= windows * window
 
     def _interrupt(self, moment: datetime) -> None:
         if self._interrupted_at is None:

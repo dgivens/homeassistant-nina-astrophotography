@@ -68,6 +68,36 @@ async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
     assert float(readings[2]) == pytest.approx(expected)
 
 
+async def test_a_graph_read_failing_once_keeps_the_runs_rms(
+    hass: HomeAssistant, config_entry, rig, restarting
+) -> None:
+    rig.respond(GRAPH, guide_graph(OLD))
+    await _poll(hass, config_entry)
+    rig.respond(GRAPH, guide_graph(OLD + steps(101, 124, 0.2)))
+    computed = await _poll(hass, config_entry)
+    rig.respond(GRAPH, failure("Guider graph unavailable", 500))
+
+    assert await _poll(hass, config_entry) == computed
+
+
+async def test_guiding_again_after_a_stale_lost_lock_is_a_new_run(
+    hass: HomeAssistant, config_entry, rig, restarting, freezer
+) -> None:
+    """A guide camera error, or a stop made in PHD2, leaves a `LostLock` and
+    no `GUIDER-STOP`; once it has held for ten minutes it reads as a stop.
+    """
+    rig.respond(GRAPH, guide_graph(OLD))
+    await _poll(hass, config_entry)
+    rig.serve_device("Guider", {"State": "LostLock"})
+    for _ in range(11):
+        freezer.tick(timedelta(minutes=1))
+        await _poll(hass, config_entry)
+    rig.serve_device("Guider", {"State": "Guiding"})
+    rig.respond(GRAPH, guide_graph(OLD + steps(101, 140, 0.2)))
+
+    assert await _poll(hass, config_entry) == "unknown"
+
+
 @pytest.mark.parametrize(
     "graph",
     [None, failure("Guider graph unavailable", 500)],
@@ -76,8 +106,9 @@ async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
 async def test_without_the_graph_ninas_rms_waits_a_window_from_the_start(
     hass: HomeAssistant, config_entry, rig, restarting, freezer, graph: dict | None
 ) -> None:
-    """The window is N.I.N.A.'s default 100 steps at a guide cycle longer than
-    most, while the graph has given neither.
+    """Two windows, since a dither marker lets N.I.N.A.'s figure cover up to
+    about twice `HistorySize` steps. The window is N.I.N.A.'s default 100 steps
+    at a guide cycle longer than most, while the graph has given neither.
     """
     if graph is not None:
         rig.respond(GRAPH, graph)
@@ -86,6 +117,8 @@ async def test_without_the_graph_ninas_rms_waits_a_window_from_the_start(
     at_start = await _poll(hass, config_entry)
     freezer.tick(window)
     after_a_window = await _poll(hass, config_entry)
+    freezer.tick(window)
+    after_two = await _poll(hass, config_entry)
 
-    assert at_start == "unknown"
-    assert float(after_a_window) == pytest.approx(LEFTOVER)
+    assert [at_start, after_a_window] == ["unknown", "unknown"]
+    assert float(after_two) == pytest.approx(LEFTOVER)
