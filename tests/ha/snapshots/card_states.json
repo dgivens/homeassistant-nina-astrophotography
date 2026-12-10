@@ -4560,14 +4560,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": 0.412946401876425,
      "rms_danger": 1.551,
      "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
      "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "0.412946401876425"
    },
@@ -7816,14 +7820,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": null,
      "rms_danger": 1.551,
      "rms_dec": null,
      "rms_early_warning": 1.163,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -9519,14 +9527,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "nina_rms_total": null,
      "rms_danger": 1.001,
      "rms_dec": null,
      "rms_early_warning": 0.751,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -11300,14 +11312,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "nina_rms_total": null,
      "rms_danger": 1.001,
      "rms_dec": null,
      "rms_early_warning": 0.751,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -13081,14 +13097,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "nina_rms_total": null,
      "rms_danger": 1.001,
      "rms_dec": null,
      "rms_early_warning": 0.751,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -16607,14 +16627,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "nina_rms_total": null,
      "rms_danger": 1.001,
      "rms_dec": null,
      "rms_early_warning": 0.751,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -18388,14 +18412,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 5.72958,
      "image_scale": 1.001,
+     "nina_rms_total": null,
      "rms_danger": 1.001,
      "rms_dec": null,
      "rms_early_warning": 0.751,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -20011,14 +20039,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": 0.412946401876425,
      "rms_danger": 1.551,
      "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
      "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "0.412946401876425"
    },
@@ -21877,14 +21909,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": 0.412946401876425,
      "rms_danger": 1.551,
      "rms_dec": 0.18438144411680046,
      "rms_early_warning": 1.163,
      "rms_ra": 0.3694972447638671,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "0.412946401876425"
    },
@@ -23820,14 +23856,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": null,
      "rms_danger": 1.551,
      "rms_dec": null,
      "rms_early_warning": 1.163,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
@@ -25414,14 +25454,18 @@
    "sensor.n_i_n_a_guider_rms_total": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider RMS total",
+     "guide_cycle_s": null,
      "guider_pixel_scale": 1.65012,
      "image_scale": 1.551,
+     "nina_rms_total": null,
      "rms_danger": 1.551,
      "rms_dec": null,
      "rms_early_warning": 1.163,
      "rms_ra": null,
      "state_class": "measurement",
-     "unit_of_measurement": "arcsec"
+     "unit_of_measurement": "arcsec",
+     "window_s": null,
+     "window_steps": null
     },
     "state": "unknown"
    },
