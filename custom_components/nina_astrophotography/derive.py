@@ -1,7 +1,9 @@
 """Pure maths. Values arrive with the mapper's sentinels already `None`."""
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 import math
+from statistics import pstdev
 
 _ARCSEC_PER_RADIAN_MICRON_MM = 206.265
 
@@ -57,6 +59,20 @@ def rms_limits(
         return None, None
     danger = max(image_scale or _TYPICAL_IMAGE_SCALE, 1.0)
     return round(0.75 * danger, 3), round(danger, 3)
+
+
+def guide_rms(
+    ra_px: Sequence[float], dec_px: Sequence[float], pixel_scale: float
+) -> tuple[float, float, float]:
+    """`(RA, Dec, total)` guide RMS in arcseconds, as N.I.N.A. computes its own.
+
+    Each axis is the population standard deviation of its offsets about their
+    mean, not a raw RMS, so a constant offset from the lock position cancels;
+    the total is the two axes added in quadrature.
+    """
+    ra = pstdev(ra_px) * pixel_scale
+    dec = pstdev(dec_px) * pixel_scale
+    return ra, dec, math.hypot(ra, dec)
 
 
 def hours_to_meridian(

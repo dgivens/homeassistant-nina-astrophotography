@@ -21,7 +21,7 @@ _PREFIX = "/v2/api"
 
 # Every path under these roots commands equipment except the reads named
 # below — `/equipment/mount/info`, `/sequence/json`, `/flats/status`,
-# `/equipment/focuser/last-af`. A command is recorded and answered
+# `/equipment/focuser/last-af`, `/equipment/guider/graph`. A command is recorded and answered
 # `Success: true`: no command on this API can be confirmed from its own
 # response, so no state carries one and the poll reads the result back.
 _COMMAND_ROOTS = (
@@ -31,7 +31,9 @@ _COMMAND_ROOTS = (
     "/livestack/",
     "/application/",
 )
-_READ_SEGMENTS = frozenset({"info", "json", "last-af", "show", "state", "status"})
+_READ_SEGMENTS = frozenset(
+    {"info", "graph", "json", "last-af", "show", "state", "status"}
+)
 
 # What EmbedIO answers for a route it does not serve: HTML, not an envelope.
 _NOT_FOUND = "<html>404</html>"

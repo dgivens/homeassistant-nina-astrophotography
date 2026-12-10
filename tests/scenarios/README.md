@@ -67,8 +67,16 @@ creates no `image.livestack`.
 
 ## Awaiting capture
 
-No **endpoint** awaits capture any more: the whole captures serve every path the
-integration reads, `/livestack/status`, `/profile/show?active=true` and
+One **endpoint** awaits capture: `/equipment/guider/graph` of a guiding
+guider. The corpus holds it only empty, of a disconnected one
+(`guider_disconnected_guider_graph.json`), and `guide_graph` fills that
+envelope with synthetic steps, so every test serving it is
+`@pytest.mark.synthetic`. No state serves it: it answers 404 there, as a build
+whose plugin cannot read it does, and the guide RMS falls back to N.I.N.A.'s
+own. A test serves one with `rig.respond`.
+
+The whole captures serve every other path the integration reads,
+`/livestack/status`, `/profile/show?active=true` and
 `/equipment/focuser/last-af` included. The dawn family still leaves those three
 unregistered, so they answer 404 — which is what a build without the livestack
 plugin sends — and the coordinator's not-served latch stays exercised.
@@ -78,8 +86,9 @@ it: `camera_warm_at_setup`.
 
 ## Whole captures
 
-A capture is whole when `capture_fixtures.py --state <slug>` wrote all fourteen
-endpoints, and `_captured(slug)` builds the state from it with none of the
+A capture is whole when `capture_fixtures.py --state <slug>` wrote every
+endpoint it reads but `/equipment/guider/graph`, which joined the list after
+the corpus was taken, and `_captured(slug)` builds the state from it with none of the
 assembly a partial corpus needs. `imaging_guiding` is one; so are the three
 taken on 2026-09-15, in this order: `scheduler_waiting` (20:46), then
 `sequence_restarted` (20:49), then `sequence_stopped` (20:50). `wait_for_time`
@@ -98,8 +107,8 @@ image histories are empty, which is a rig before its first sub, not an error.
 
 A device block from a later `/equipment/info` capture of the same rig, swapped
 into a whole capture, is captured too: `_dome_from` builds the simulator dome's
-mid-slew and dropped states that way, because the moment is too short for all
-fourteen endpoints, and `_guider_from` the simulator guider looping and
+mid-slew and dropped states that way, because the moment is too short for every
+endpoint, and `_guider_from` the simulator guider looping and
 paused.
 
 Enter a whole capture with the `set_up_at` fixture, not `advance`: it serves

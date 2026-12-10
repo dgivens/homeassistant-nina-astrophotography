@@ -542,6 +542,17 @@ def latest_guider_start(
     return newest.time if newest is not None else None
 
 
+def latest_guider_stop(
+    events: Iterable[NinaEvent], generation: str | None
+) -> datetime | None:
+    """When the newest `GUIDER-STOP` this process logged was, or None.
+
+    Only a stop N.I.N.A. makes raises one. See `polling.GuideRun`.
+    """
+    newest = _newest(events, {_GUIDER_STOPPED}, generation)
+    return newest.time if newest is not None else None
+
+
 @dataclass(frozen=True, slots=True)
 class CoverMove:
     """A cover move N.I.N.A. reported: `FLAT-COVER-CLOSED` or `-OPENED`.

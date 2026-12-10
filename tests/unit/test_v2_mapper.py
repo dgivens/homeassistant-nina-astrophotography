@@ -8,6 +8,8 @@ from nina_astrophotography.api.models import (
     AutoFocusReport,
     CurveFit,
     Gaussian,
+    GuideGraph,
+    GuideStep,
     Hyperbola,
     RotatorRange,
     SequenceNode,
@@ -18,6 +20,7 @@ from nina_astrophotography.api.v2.mapper import (
     map_flat_device,
     map_flats_status,
     map_frame,
+    map_guide_graph,
     map_guider,
     map_last_autofocus,
     map_livestack_status,
@@ -31,6 +34,7 @@ from nina_astrophotography.api.v2.mapper import (
 import pytest
 
 from helpers import load_fixture as load
+from scenarios.states import guide_graph
 
 
 @pytest.mark.parametrize(
@@ -205,6 +209,19 @@ def test_guide_rms_is_a_reading_only_while_phd2_guides(fixture, expected) -> Non
     guider = map_equipment_info(load(fixture)).guider
     assert guider is not None
     assert (guider.rms_total, guider.rms_ra, guider.rms_dec) == expected
+
+
+def test_the_captured_graph_of_a_disconnected_guider_holds_no_steps() -> None:
+    graph = map_guide_graph(load("guider_disconnected_guider_graph.json"))
+    assert graph == GuideGraph(steps=(), history_size=100, pixel_scale=2.35731)
+
+
+@pytest.mark.synthetic
+def test_the_graph_keeps_guide_steps_alone_oldest_first() -> None:
+    """A dither marker is no sample: every distance 0, `Dither` a number."""
+    wire = guide_graph([(12, -0.4, 0.2), (10, 0.3, -0.1)], dithers=[11])
+    graph = map_guide_graph(wire["Response"])
+    assert graph.steps == (GuideStep(10, 0.3, -0.1), GuideStep(12, -0.4, 0.2))
 
 
 @pytest.mark.synthetic

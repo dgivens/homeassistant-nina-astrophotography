@@ -44,6 +44,7 @@ ENDPOINTS: tuple[tuple[str, str, dict[str, str]], ...] = (
     ("livestack_status", "/livestack/status", {}),
     ("last_af", "/equipment/focuser/last-af", {}),
     ("profile", "/profile/show", {"active": "true"}),
+    ("guider_graph", "/equipment/guider/graph", {}),
 )
 
 

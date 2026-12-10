@@ -15,5 +15,7 @@
   "Camera.HasBattery":           {"spec": "absent",  "wire": "bool",      "why": "field on the wire, missing from the spec"},
   "Mount.CanSlewAltAz":          {"spec": "absent",  "wire": "bool",      "why": "field on the wire, missing from the spec"},
   "ImageStatistics.Index":       {"spec": "integer", "wire": "absent",    "why": "documented on ImageStatistics, present on neither path"},
-  "LivestackStatus":             {"spec": "object",  "wire": "str",       "why": "Response is the bare status string \"Running\", not {Status: ...}"}
+  "LivestackStatus":             {"spec": "object",  "wire": "str",       "why": "Response is the bare status string \"Running\", not {Status: ...}"},
+  "GuiderGraph.Scale":           {"spec": "integer", "wire": "str",       "why": "the enum's name, \"PIXELS\", not its value"},
+  "GuiderGraph.ChangeId":        {"spec": "absent",  "wire": "int",       "why": "field on the wire, missing from the spec"}
 }

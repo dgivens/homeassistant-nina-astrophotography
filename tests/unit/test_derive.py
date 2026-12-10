@@ -5,6 +5,7 @@ from datetime import datetime
 from nina_astrophotography.derive import (
     dew_point,
     flip_offset_minutes,
+    guide_rms,
     hfr_arcsec,
     hours_to_meridian,
     image_scale_arcsec_per_px,
@@ -215,3 +216,22 @@ def test_the_sun_altitude(
 ) -> None:
     found = sun_altitude(latitude, longitude, datetime.fromisoformat(moment))
     assert found == pytest.approx(altitude, abs=1.0)
+
+
+@pytest.mark.parametrize(
+    ("ra_px", "dec_px", "expected"),
+    [
+        # Population, not sample: ±1 about 0 is 1, where the sample figure is
+        # √(4/3).
+        ([1, -1, 1, -1], [0, 0, 0, 0], (2.0, 0.0, 2.0)),
+        # A constant offset from the lock position cancels.
+        ([3, 1, 3, 1], [-5, -5, -5, -5], (2.0, 0.0, 2.0)),
+        # The axes add in quadrature.
+        ([1.5, -1.5], [2, -2], (3.0, 4.0, 5.0)),
+    ],
+    ids=["population", "offset", "quadrature"],
+)
+def test_guide_rms_is_the_spread_of_each_axis_in_arcseconds(
+    ra_px: list[float], dec_px: list[float], expected: tuple[float, float, float]
+) -> None:
+    assert guide_rms(ra_px, dec_px, 2.0) == pytest.approx(expected)

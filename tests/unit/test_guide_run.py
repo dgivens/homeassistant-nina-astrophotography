@@ -1,0 +1,208 @@
+"""`GuideRun`: which guide steps are the current run's, and their RMS.
+
+The graphs are synthetic: the corpus holds the graph only empty, of a
+disconnected guider. See `scenarios.states.guide_graph`.
+"""
+
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+from nina_astrophotography.api.models import GuideGraph, GuiderModel
+from nina_astrophotography.api.v2.mapper import map_equipment_info, map_guide_graph
+from nina_astrophotography.polling import (
+    FALLBACK_GUIDE_CYCLE,
+    MIN_RUN_STEPS,
+    SETTLE_WAIT,
+    GuideRun,
+)
+import pytest
+
+from helpers import load_fixture as load
+from scenarios.states import guide_graph
+
+pytestmark = pytest.mark.synthetic
+
+T0 = datetime(2026, 12, 9, 22, 20, tzinfo=timezone(timedelta(hours=-6)))
+SCALE = 2.35731  # the captured graph's `PixelScale`
+
+_CAPTURED = map_equipment_info(load("imaging_guiding_equipment_info.json")).guider
+assert _CAPTURED is not None
+GUIDING: GuiderModel = _CAPTURED
+STOPPED = replace(GUIDING, state="Stopped", guiding=False)
+LOST = replace(GUIDING, state="LostLock", guiding=False)
+
+
+def at(seconds: float) -> datetime:
+    return T0 + timedelta(seconds=seconds)
+
+
+def steps(first: int, last: int, swing: float) -> list[tuple[int, float, float]]:
+    """Ids `first`..`last`, RA swinging ±`swing` px and Dec ±`swing` / 2."""
+    return [
+        (step_id, swing * (-1) ** step_id, swing / 2 * (-1) ** step_id)
+        for step_id in range(first, last + 1)
+    ]
+
+
+def graph(*runs: list[tuple[int, float, float]]) -> GuideGraph:
+    return map_guide_graph(
+        guide_graph([step for run in runs for step in run])["Response"]
+    )
+
+
+OLD = steps(1, 100, 3.0)  # the run before: a wide swing
+
+
+def poll(
+    run: GuideRun,
+    seconds: float,
+    guider: GuiderModel = GUIDING,
+    read: GuideGraph | None = None,
+    *,
+    start: float | None = None,
+    stop: float | None = None,
+) -> float | None:
+    """One poll at `seconds`, `start` and `stop` the newest events' times;
+    the run's total RMS after it.
+    """
+    run.observe(
+        guider.state,
+        guider.guiding,
+        start=None if start is None else at(start),
+        stop=None if stop is None else at(stop),
+        at=at(seconds),
+    )
+    if read is not None:
+        run.read(read, at(seconds))
+    elif guider.guiding:
+        run.read_failed()
+    return run.rms(guider, at(seconds)).total
+
+
+def restarted(run: GuideRun) -> None:
+    """Stopped at 0, then guiding from a start at 15 with the run before's
+    steps still listed.
+    """
+    poll(run, 0, STOPPED, stop=-5)
+    poll(run, 20, read=graph(OLD), start=15, stop=-5)
+
+
+def test_the_run_is_the_steps_since_the_first_read_after_its_start() -> None:
+    run = GuideRun()
+    restarted(run)
+    total = poll(run, 60, read=graph(OLD, steps(101, 124, 0.2)), start=15, stop=-5)
+    assert total == pytest.approx(0.2 * SCALE * (1 + 1 / 4) ** 0.5)
+
+
+@pytest.mark.parametrize(
+    ("new_steps", "reading"), [(MIN_RUN_STEPS - 1, False), (MIN_RUN_STEPS, True)]
+)
+def test_a_run_reads_nothing_until_it_has_enough_steps(
+    new_steps: int, reading: bool
+) -> None:
+    run = GuideRun()
+    restarted(run)
+    new = steps(101, 100 + new_steps, 0.2)
+    total = poll(run, 60, read=graph(OLD, new), start=15, stop=-5)
+    assert (total is not None) == reading
+
+
+@pytest.mark.parametrize(
+    "cleared", [steps(1, 24, 0.2), []], ids=["renumbered", "emptied"]
+)
+def test_a_cleared_list_makes_every_step_the_runs(
+    cleared: list[tuple[int, float, float]],
+) -> None:
+    """A connect and the graph's Clear empty the list and restart the `Id`s."""
+    run = GuideRun()
+    restarted(run)
+    poll(run, 30, read=graph(cleared), start=15, stop=-5)
+    total = poll(run, 60, read=graph(steps(1, 24, 0.2)), start=15, stop=-5)
+    assert total == pytest.approx(0.2 * SCALE * (1 + 1 / 4) ** 0.5)
+
+
+def test_a_start_with_no_interruption_continues_the_run() -> None:
+    """N.I.N.A. raises `GUIDER-START` after every dither, and whenever a
+    sequence starts a guider already guiding.
+    """
+    run = GuideRun()
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    total = poll(run, 70, read=graph(OLD, steps(101, 131, 0.2)), start=65, stop=-5)
+    assert total is not None
+
+
+def test_a_lost_star_found_again_continues_the_run() -> None:
+    run = GuideRun()
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    poll(run, 70, LOST, start=15, stop=-5)
+    total = poll(run, 80, read=graph(OLD, steps(101, 131, 0.2)), start=15, stop=-5)
+    assert total is not None
+
+
+@pytest.mark.parametrize(
+    ("start", "seconds", "reading"),
+    [
+        # Settling: the start not raised yet.
+        (None, 60, False),
+        # Raised: the run begins at the read after it, so the settle's steps
+        # are not the run's.
+        (50, 60, False),
+        # Never raised, as when PHD2 is told to guide by hand.
+        (None, 40 + SETTLE_WAIT.total_seconds(), True),
+    ],
+    ids=["settling", "settled", "never raised"],
+)
+def test_guiding_resumed_reads_nothing_until_its_start_has_settled(
+    start: float | None, seconds: float, reading: bool
+) -> None:
+    run = GuideRun()
+    poll(run, 0, STOPPED, stop=-5)
+    poll(run, 30, read=graph(OLD), stop=-5)
+    total = poll(
+        run, seconds, read=graph(OLD, steps(101, 140, 0.2)), start=start, stop=-5
+    )
+    assert (total is not None) == reading
+
+
+def test_the_guide_cycle_is_steps_added_over_time_between_reads() -> None:
+    """Steps carry no time; dither markers are not steps."""
+    run = GuideRun()
+    restarted(run)
+    poll(run, 30, read=graph(OLD, steps(101, 106, 0.2)), start=15, stop=-5)
+    poll(run, 40, read=graph(OLD, steps(101, 112, 0.2)), start=15, stop=-5)
+    reading = run.rms(GUIDING, at(40))
+    assert (reading.guide_cycle_s, reading.window_s) == pytest.approx(
+        (10 / 6, 100 * 10 / 6)
+    )
+
+
+@pytest.mark.parametrize(
+    ("seconds", "reading"),
+    [
+        (15 + 100 * FALLBACK_GUIDE_CYCLE - 1, None),
+        (15 + 100 * FALLBACK_GUIDE_CYCLE, GUIDING.rms_total),
+    ],
+    ids=["inside the window", "a window since the start"],
+)
+def test_without_the_graph_ninas_rms_waits_out_its_window(
+    seconds: float, reading: float | None
+) -> None:
+    run = GuideRun()
+    poll(run, 0, STOPPED, stop=-5)
+    poll(run, 20, start=15, stop=-5)
+    assert poll(run, seconds, start=15, stop=-5) == reading
+
+
+@pytest.mark.parametrize(
+    ("start", "reading"),
+    [(-100 * FALLBACK_GUIDE_CYCLE, True), (-100 * FALLBACK_GUIDE_CYCLE + 1, False)],
+    ids=["a window ago", "inside the window"],
+)
+def test_a_run_under_way_at_the_first_poll_is_whole_once_a_window_old(
+    start: float, reading: bool
+) -> None:
+    run = GuideRun()
+    total = poll(run, 0, read=graph(steps(1, 100, 0.2)), start=start, stop=start - 60)
+    assert (total is not None) == reading

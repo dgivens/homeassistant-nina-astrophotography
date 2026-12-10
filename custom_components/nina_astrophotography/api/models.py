@@ -145,11 +145,41 @@ class GuiderModel:
     `Paused` comes from PHD2's `Paused` event and ends on the next `GuideStep`
     (`Guiding`) or `LoopingExposuresStopped` (`Stopped`).
     """
+    guiding: bool
+    """Guiding: PHD2's `Guiding`, or another driver's own name for it."""
     rms_total: float | None
+    """N.I.N.A.'s own RMS, arcseconds, over its last `HistorySize` steps."""
     rms_ra: float | None
     rms_dec: float | None
     pixel_scale: float | None
     """Arcsec per pixel, for converting RMS from pixels."""
+
+
+@dataclass(frozen=True, slots=True)
+class GuideStep:
+    """One guide step: the star's offset from the lock position, in guide
+    pixels. Steps carry no time.
+    """
+
+    id: int
+    ra_px: float
+    dec_px: float
+
+
+@dataclass(frozen=True, slots=True)
+class GuideGraph:
+    """`/equipment/guider/graph`: the guide steps N.I.N.A. holds.
+
+    The list is cleared only when the guider connects and by the graph's
+    Clear button, so a guiding start does not clear it.
+    """
+
+    steps: tuple[GuideStep, ...]
+    """Guide steps only, oldest first: no dither markers."""
+    history_size: int | None
+    """How many steps N.I.N.A.'s own RMS is computed over."""
+    pixel_scale: float | None
+    """The guide camera's arcsec per pixel."""
 
 
 @dataclass(frozen=True, slots=True)

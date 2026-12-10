@@ -34,6 +34,7 @@ _NAMESPACE = {
     "/equipment/focuser/info": "Focuser",
     "/equipment/filterwheel/info": "FilterWheel",
     "/equipment/guider/info": "Guider",
+    "/equipment/guider/graph": "GuiderGraph",
     "/equipment/rotator/info": "Rotator",
     "/equipment/dome/info": "Dome",
     "/equipment/flatdevice/info": "FlatDevice",

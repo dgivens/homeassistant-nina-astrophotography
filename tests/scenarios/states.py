@@ -22,6 +22,7 @@ Adding a state: build it from captured envelopes, never from a hand-written
 document. A state the corpus cannot show belongs in `AWAITING_CAPTURE`.
 """
 
+from collections.abc import Iterable
 import json
 from typing import Any
 
@@ -65,8 +66,9 @@ def _versions(name: str = "dawn_equipment_info.json") -> State:
 def _captured(slug: str) -> State:
     """Every endpoint of a whole capture, keyed by its fixture slug.
 
-    A capture is whole when `capture_fixtures.py --state <slug>` wrote all
-    fourteen files, which needs none of the assembly a partial corpus does.
+    A capture is whole when `capture_fixtures.py --state <slug>` wrote every
+    file but the guider graph, which joined the script after the corpus was
+    taken; it needs none of the assembly a partial corpus does.
     `/version` and `/version/nina` come from `_meta`, for the reason `_versions`
     gives; the captured `{slug}_version.json` serves only the drift guard.
 
@@ -525,6 +527,48 @@ def _guider_from(slug: str) -> State:
 _LOOPING_SELECTED: State = _captured("simulator_guider_looping_selected")
 
 
+def guide_graph(
+    steps: Iterable[tuple[int, float, float]], *, dithers: Iterable[int] = ()
+) -> dict:
+    """The captured `/equipment/guider/graph` envelope holding `steps`, each
+    `(Id, RA px, Dec px)`, and a dither marker at each `Id` in `dithers`.
+
+    Synthetic: the corpus holds the graph only empty, of a disconnected guider.
+    A step carries the schema's `GuideStep` keys: a guide step `"NaN"` in
+    `Dither`, a marker every distance 0 and `Dither` 0.01. Durations and the
+    bar offsets are placeholders, which nothing reads.
+    """
+
+    def step(step_id: int, ra: float, dec: float, dither: float | str) -> dict:
+        return {
+            "Id": step_id,
+            "IdOffsetLeft": step_id - 0.15,
+            "IdOffsetRight": step_id + 0.15,
+            "RADistanceRaw": ra,
+            "RADistanceRawDisplay": ra,
+            "RADuration": 0,
+            "DECDistanceRaw": dec,
+            "DECDistanceRawDisplay": dec,
+            "DECDuration": 0,
+            "Dither": dither,
+        }
+
+    listed = [step(step_id, ra, dec, "NaN") for step_id, ra, dec in steps]
+    listed += [step(step_id, 0, 0, 0.01) for step_id in dithers]
+    envelope = load_envelope("guider_disconnected_guider_graph.json")
+    listed.sort(key=lambda item: item["Id"])
+    return {**envelope, "Response": {**envelope["Response"], "GuideSteps": listed}}
+
+
+def _leftover_rms(state: State, factor: float) -> dict:
+    """The guider block's `RMSError`, every figure scaled by `factor`."""
+    captured = state["/equipment/info"]["Response"]["Guider"]["RMSError"]
+    return {
+        axis: {unit: value * factor for unit, value in figures.items()}
+        for axis, figures in captured.items()
+    }
+
+
 # Each name gets its own dict even where two are content-equal, so an in-place
 # edit in one test cannot leak into a state of another name.
 STATES: dict[str, State] = {
@@ -569,6 +613,15 @@ STATES: dict[str, State] = {
     # the settle that GUIDER-START waits for. Synthetic in `State` alone.
     "guider_restarting_after_stop": _with_readings(
         _LOST_LOCK_AFTER_STOP, "Guider", State="Looping"
+    ),
+    # The same rig guiding again, N.I.N.A. still reporting the RMS of the run
+    # before, ten times what was captured. Synthetic in `State` and
+    # `RMSError`; it serves no graph, as a build without the route answers.
+    "guider_guiding_after_stop": _with_readings(
+        _LOST_LOCK_AFTER_STOP,
+        "Guider",
+        State="Guiding",
+        RMSError=_leftover_rms(_LOST_LOCK_AFTER_STOP, 10),
     ),
     # Captured from the simulator rig (`docs/test-vm.md`): real wire data from
     # simulated devices, with no frame taken. PHD2 calibrating at a guider
