@@ -693,13 +693,14 @@ twice Dec is normal on many mounts. The axis values are the RMS sensor's
 The guide RMS sensors cover the current guiding run: the steps since guiding
 resumed after a stop, up to the last `HistorySize` guide steps N.I.N.A. keeps
 (100 by default), so the RMS spans at most that many guide cycles (exposure
-plus download). Set both holds to at least twice that span, so one bad step
-cannot alert on its own. The defaults suit a guide cycle of up to about 1.5
-seconds. The RMS reads `unknown` whenever PHD2 is not guiding, which restarts a
-hold, and after a restart until N.I.N.A. reports the start settled and the run
-has 20 steps of its own, so the run before cannot carry into it. A dither, or
-a sequence starting a guider that is already guiding, continues the run. A
-`LostLock` the guider is hunting out of continues it too, unless it has held
+plus download), which the sensor gives in seconds as `window_s`. Each hold
+lasts at least twice that span, whatever it is set to, so one bad step or a
+dither cannot alert on its own; while `window_s` is unknown, the hold set
+applies alone. The RMS reads `unknown` whenever PHD2 is not guiding, which
+restarts a hold, and after a restart until N.I.N.A. reports the start settled
+and the run has 20 steps of its own, so the run before cannot carry into it.
+A dither, or a sequence starting a guider that is already guiding, continues
+the run. A `LostLock` the guider is hunting out of continues it too, unless it has held
 for ten minutes, when it reads as a stop. Where N.I.N.A. does not serve its
 guide graph, the sensors read N.I.N.A.'s own RMS instead, once the run has
 lasted twice its window: after a dither, N.I.N.A.'s figure can cover up to

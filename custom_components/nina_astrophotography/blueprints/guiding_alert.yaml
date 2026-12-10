@@ -55,9 +55,9 @@ blueprint:
         sustained_minutes:
           name: Danger after
           description: >
-            How long RMS must stay above the danger limit. Keep both holds at
-            least twice N.I.N.A.'s RMS window: 100 guide steps by default, times
-            your guide cycle.
+            How long RMS must stay above the danger limit. Both holds last at
+            least twice N.I.N.A.'s RMS window, as the RMS sensor reports it, so
+            one short event such as a dither cannot alert on its own.
           default: 5
           selector:
             number:
@@ -67,7 +67,8 @@ blueprint:
         warn_minutes:
           name: Early warning after
           description: >
-            How long RMS must stay above the early warning. 0 turns it off.
+            How long RMS must stay above the early warning, or twice N.I.N.A.'s
+            RMS window if that is longer. 0 turns it off.
           default: 10
           selector:
             number:
@@ -112,13 +113,13 @@ trigger_variables:
   guider_status: !input guider_status
   rms_threshold: !input rms_threshold
   warn_minutes: !input warn_minutes
+  sustained_minutes: !input sustained_minutes
   star_losses: !input star_losses
   cooldown_minutes: !input cooldown_minutes
   # 0 follows the sensor's limits.
   fixed_danger: "{{ rms_threshold | float(0) }}"
 
 variables:
-  sustained_minutes: !input sustained_minutes
   danger: >-
     {{ fixed_danger if fixed_danger > 0
        else state_attr(rms_sensor, 'rms_danger') }}
@@ -131,7 +132,8 @@ variables:
   # `this` is read before a restart cancels the run waiting for "cleared".
   was_waiting: "{{ (this.attributes.current | default(0)) > 0 }}"
 
-# An unknown RMS is false, which restarts a hold.
+# An unknown RMS is false, which restarts a hold. A hold lasts at least twice
+# the RMS window, which a `for:` template reads as the hold begins.
 triggers:
   - id: early_warning
     trigger: template
@@ -141,13 +143,18 @@ triggers:
          else state_attr(rms_sensor, 'rms_early_warning') %}
       {{ warn_minutes > 0 and r is number and limit is number and r > limit }}
     for:
-      minutes: !input warn_minutes
+      seconds: >-
+        {% set window = state_attr(rms_sensor, 'window_s') %}
+        {{ [warn_minutes * 60, 2 * window if window is number else 0] | max }}
   # Fires again after the cooldown, for an early warning it held back.
   - id: early_warning
     trigger: template
     value_template: *early_warning
     for:
-      minutes: "{{ warn_minutes + cooldown_minutes }}"
+      seconds: >-
+        {% set window = state_attr(rms_sensor, 'window_s') %}
+        {{ [warn_minutes * 60, 2 * window if window is number else 0] | max
+           + cooldown_minutes * 60 }}
   # One trigger covers the total and the axes: a total above the limit always
   # puts one axis above 1/√2 of it, so two would send two alerts.
   - id: danger
@@ -162,7 +169,9 @@ triggers:
          or ra is number and ra > limit / 2 ** 0.5
          or dec is number and dec > limit / 2 ** 0.5) }}
     for:
-      minutes: !input sustained_minutes
+      seconds: >-
+        {% set window = state_attr(rms_sensor, 'window_s') %}
+        {{ [sustained_minutes * 60, 2 * window if window is number else 0] | max }}
   # Fires on every change, so a loss the cooldown held back goes out with the
   # next one.
   - id: star_losses
@@ -288,7 +297,8 @@ actions:
             ~ ' for ' ~ (trigger.for.total_seconds() / 60) | round | int
             ~ ' minutes: ' ~ read.text ~ '.' }}
         {%- elif kind == 'danger' %}
-        {{- 'Guiding has been in danger for ' ~ sustained_minutes ~ ' minutes'
+        {{- 'Guiding has been in danger for '
+            ~ (trigger.for.total_seconds() / 60) | round | int ~ ' minutes'
             ~ (': ' ~ read.over | join(', ') if read.over else '') ~ '. '
             ~ read.text[:1] | upper ~ read.text[1:] ~ '.' }}
         {%- else %}
