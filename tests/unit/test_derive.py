@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from nina_astrophotography.api.v2.mapper import map_guide_graph
 from nina_astrophotography.derive import (
     dew_point,
     flip_offset_minutes,
@@ -16,6 +17,8 @@ from nina_astrophotography.derive import (
     time_to_meridian_flip,
 )
 import pytest
+
+from helpers import load_fixture
 
 
 @pytest.mark.parametrize(
@@ -235,3 +238,17 @@ def test_guide_rms_is_the_spread_of_each_axis_in_arcseconds(
     ra_px: list[float], dec_px: list[float], expected: tuple[float, float, float]
 ) -> None:
     assert guide_rms(ra_px, dec_px, 2.0) == pytest.approx(expected)
+
+
+def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:
+    """The graph's `RMS` is in pixels, over the same 100 steps when the list
+    holds no dither marker; the wire rounds each distance to 0.001 px.
+    """
+    wire = load_fixture("guider_restarted_48_steps_guider_graph.json")
+    graph = map_guide_graph(wire)
+    ra = [step.ra_px for step in graph.steps]
+    dec = [step.dec_px for step in graph.steps]
+    nina = wire["RMS"]
+    assert guide_rms(ra, dec, 1.0) == pytest.approx(
+        (nina["RA"], nina["Dec"], nina["Total"]), rel=1e-5
+    )

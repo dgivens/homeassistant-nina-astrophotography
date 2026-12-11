@@ -67,13 +67,16 @@ creates no `image.livestack`.
 
 ## Awaiting capture
 
-One **endpoint** awaits capture: `/equipment/guider/graph` of a guiding
-guider. The corpus holds it only empty, of a disconnected one
-(`guider_disconnected_guider_graph.json`), and `guide_graph` fills that
-envelope with synthetic steps, so every test serving it is
-`@pytest.mark.synthetic`. No state serves it: it answers 404 there, as a build
-whose plugin cannot read it does, and the guide RMS falls back to N.I.N.A.'s
-own. A test serves one with `rig.respond`.
+No **endpoint** awaits capture. `/equipment/guider/graph` was captured apart
+from any whole capture, so no state serves it: it answers 404 there, as a
+build whose plugin cannot read it does, and the guide RMS falls back to
+N.I.N.A.'s own. A test serves one with `rig.respond`:
+`guider_restarted*_guider_graph.json` are the reads around a `GUIDER-START`
+that ended an autofocus, and `guiding_dithered_guider_graph.json` holds a
+dither marker. No capture holds a list cleared or renumbered, which only a
+reconnect or the graph's Clear produces; for those, `guide_graph` fills the
+empty graph of a disconnected guider with synthetic steps, and every test
+serving it is `@pytest.mark.synthetic`.
 
 The whole captures serve every other path the integration reads,
 `/livestack/status`, `/profile/show?active=true` and

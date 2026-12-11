@@ -1,0 +1,56 @@
+{
+  "Response": {
+    "Connected": true,
+    "Name": "PHD2",
+    "DisplayName": "PHD2",
+    "Description": "PHD2 Guider",
+    "DriverInfo": "PHD2 Guider",
+    "DriverVersion": "1.0",
+    "DeviceId": "device-fea1effb",
+    "CanClearCalibration": true,
+    "CanSetShiftRate": true,
+    "CanGetLockPosition": true,
+    "SupportedActions": [],
+    "RMSError": {
+      "RA": {
+        "Pixel": 0.27104566097015437,
+        "Arcseconds": 0.6389386470615546
+      },
+      "Dec": {
+        "Pixel": 0.26120180780687985,
+        "Arcseconds": 0.6157336335612359
+      },
+      "Total": {
+        "Pixel": 0.37642015718121424,
+        "Arcseconds": 0.8873390007248482
+      },
+      "PeakRA": {
+        "Pixel": 1.196,
+        "Arcseconds": 2.81934276
+      },
+      "PeakDec": {
+        "Pixel": 1.156,
+        "Arcseconds": 2.72505036
+      }
+    },
+    "PixelScale": 2.35731,
+    "LastGuideStep": {
+      "RADistanceRaw": 0.491,
+      "DECDistanceRaw": -0.14,
+      "RADuration": -27,
+      "DECDuration": 0
+    },
+    "State": "Guiding"
+  },
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-11T06:43:33+00:00",
+    "nina_version": "unknown",
+    "api_version": "unknown",
+    "endpoint": "/equipment/guider/info",
+    "params": {}
+  }
+}

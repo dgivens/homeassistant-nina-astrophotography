@@ -530,13 +530,15 @@ _LOOPING_SELECTED: State = _captured("simulator_guider_looping_selected")
 def guide_graph(
     steps: Iterable[tuple[int, float, float]], *, dithers: Iterable[int] = ()
 ) -> dict:
-    """The captured `/equipment/guider/graph` envelope holding `steps`, each
-    `(Id, RA px, Dec px)`, and a dither marker at each `Id` in `dithers`.
+    """The captured `/equipment/guider/graph` envelope of a disconnected
+    guider, holding `steps`, each `(Id, RA px, Dec px)`, and a dither marker at
+    each `Id` in `dithers`.
 
-    Synthetic: the corpus holds the graph only empty, of a disconnected guider.
-    A step carries the schema's `GuideStep` keys: a guide step `"NaN"` in
-    `Dither`, a marker every distance 0 and `Dither` 0.01. Durations and the
-    bar offsets are placeholders, which nothing reads.
+    Synthetic, for the lists no capture holds: one cleared or renumbered, or
+    steps placed to make a run's arithmetic plain. A step carries the keys the
+    captured graphs show: a guide step `"NaN"` in `Dither`, a marker every
+    distance 0 and `Dither` 0.01. Durations and the bar offsets are
+    placeholders, which nothing reads.
     """
 
     def step(step_id: int, ra: float, dec: float, dither: float | str) -> dict:
@@ -558,15 +560,6 @@ def guide_graph(
     envelope = load_envelope("guider_disconnected_guider_graph.json")
     listed.sort(key=lambda item: item["Id"])
     return {**envelope, "Response": {**envelope["Response"], "GuideSteps": listed}}
-
-
-def _leftover_rms(state: State, factor: float) -> dict:
-    """The guider block's `RMSError`, every figure scaled by `factor`."""
-    captured = state["/equipment/info"]["Response"]["Guider"]["RMSError"]
-    return {
-        axis: {unit: value * factor for unit, value in figures.items()}
-        for axis, figures in captured.items()
-    }
 
 
 # Each name gets its own dict even where two are content-equal, so an in-place
@@ -614,14 +607,15 @@ STATES: dict[str, State] = {
     "guider_restarting_after_stop": _with_readings(
         _LOST_LOCK_AFTER_STOP, "Guider", State="Looping"
     ),
-    # The same rig guiding again, N.I.N.A. still reporting the RMS of the run
-    # before, ten times what was captured. Synthetic in `State` and
-    # `RMSError`; it serves no graph, as a build without the route answers.
-    "guider_guiding_after_stop": _with_readings(
+    # The same rig guiding again, with the guider block of a later night's
+    # `/equipment/guider/info` two seconds after the `GUIDER-START` that ended
+    # an autofocus: N.I.N.A.'s RMS is still mostly the run before's steps.
+    # It serves no graph, as a build without the route answers; the graphs
+    # read around that start are `guider_restarted*_guider_graph.json`.
+    "guider_guiding_after_stop": _replace_device(
         _LOST_LOCK_AFTER_STOP,
         "Guider",
-        State="Guiding",
-        RMSError=_leftover_rms(_LOST_LOCK_AFTER_STOP, 10),
+        load_envelope("guider_restarted_guider_info.json")["Response"],
     ),
     # Captured from the simulator rig (`docs/test-vm.md`): real wire data from
     # simulated devices, with no frame taken. PHD2 calibrating at a guider

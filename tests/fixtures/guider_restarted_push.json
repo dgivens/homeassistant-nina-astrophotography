@@ -1,0 +1,16 @@
+{
+  "Response": {
+    "Event": "GUIDER-START"
+  },
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "Socket",
+  "_meta": {
+    "captured_at": "2026-12-11T06:43:31+00:00",
+    "nina_version": "unknown",
+    "api_version": "unknown",
+    "endpoint": "socket",
+    "params": {}
+  }
+}

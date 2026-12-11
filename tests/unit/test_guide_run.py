@@ -1,7 +1,8 @@
 """`GuideRun`: which guide steps are the current run's, and their RMS.
 
-The graphs are synthetic: the corpus holds the graph only empty, of a
-disconnected guider. See `scenarios.states.guide_graph`.
+The graphs are synthetic, built by `scenarios.states.guide_graph`: each case
+places its steps where its arithmetic is plain, and no capture holds a list
+cleared or renumbered. `tests/ha/test_guide_rms.py` reads captured ones.
 """
 
 from dataclasses import replace

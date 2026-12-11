@@ -34,7 +34,6 @@ from nina_astrophotography.api.v2.mapper import (
 import pytest
 
 from helpers import load_fixture as load
-from scenarios.states import guide_graph
 
 
 @pytest.mark.parametrize(
@@ -216,18 +215,14 @@ def test_the_captured_graph_of_a_disconnected_guider_holds_no_steps() -> None:
     assert graph == GuideGraph(steps=(), history_size=100, pixel_scale=2.35731)
 
 
-@pytest.mark.synthetic
-def test_the_graph_lists_its_steps_oldest_first_marking_dithers() -> None:
+def test_the_graph_marks_its_dither_marker() -> None:
     """A dither marker is every distance 0 with a number in `Dither`, where a
     guide step carries `"NaN"`.
     """
-    wire = guide_graph([(12, -0.4, 0.2), (10, 0.3, -0.1)], dithers=[11])
-    graph = map_guide_graph(wire["Response"])
-    assert graph.steps == (
-        GuideStep(10, 0.3, -0.1),
-        GuideStep(11, 0.0, 0.0, dither=True),
-        GuideStep(12, -0.4, 0.2),
-    )
+    graph = map_guide_graph(load("guiding_dithered_guider_graph.json"))
+    assert [step for step in graph.steps if step.dither] == [
+        GuideStep(3865, 0.0, 0.0, dither=True)
+    ]
 
 
 @pytest.mark.synthetic
