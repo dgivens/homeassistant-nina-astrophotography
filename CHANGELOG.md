@@ -25,6 +25,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   `window_steps`, `guide_cycle_s` and `window_s` describing the full window.
   Where the guide graph cannot be read, the sensors read N.I.N.A.'s figure
   once the run has lasted twice that window.
+- **The guiding alert's early warning and danger holds last at least twice
+  N.I.N.A.'s RMS window** (#418), the `window_s` the RMS sensor reports,
+  whatever *Early warning after* and *Danger after* are set to, so a single
+  dither or other short event cannot raise one on its own. While the window is
+  unknown, the hold set applies alone. The danger message gives the time
+  actually held.
 
 ## [2.12.0] - 2026-12-07
 
