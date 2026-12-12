@@ -91,6 +91,8 @@ RECOVERED_FACTOR = 3
 RECOVERED_FLOOR_PX = 1.5
 # The most steps a recovery may take; a longer one is a real excursion.
 MAX_RECOVERY_STEPS = 5
+# More jolts than this in one window are recurring trouble, not a one-off.
+MAX_JOLTS_PER_WINDOW = 2
 
 
 def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[int]:
@@ -101,14 +103,19 @@ def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[in
     frame read as the filter wheel turns. Its recovery is the steps after it
     until one is back within `RECOVERED_FACTOR` times the median. Both are left
     out only if the recovery takes at most `MAX_RECOVERY_STEPS`: a longer one
-    is a runaway, a drift or a run of bad steps, and every step is kept.
+    is a runaway, a drift or a run of bad steps, and every step of it is
+    kept, a jolt inside it included. More than `MAX_JOLTS_PER_WINDOW` jolts
+    leave nothing out: wind, a snagging cable or a star coming and going
+    behind cloud jolt again and again.
 
     Each end of the window lacks a neighbour to judge by. A jolt still
     recovering at the newest end is left out until its recovery ends or runs
     too long, so a runaway shows up to `MAX_RECOVERY_STEPS` + 1 steps late.
-    The oldest step may be recovering from a jolt that has just left the
-    window, so it is left out with its recovery once beyond the recovered
-    limit, and an excursion's last few steps leave the window that much early.
+    The oldest step is judged against the recovered limit: it is the run's
+    first step while the run is shorter than the window, with nothing before
+    it, and otherwise it may be recovering from a jolt that has just left the
+    window. So an excursion's last few steps can leave the window that much
+    early.
     """
     distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
     if len(distances) < JOLT_MIN_STEPS:
@@ -117,18 +124,25 @@ def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[in
     jolt = max(JOLT_FACTOR * typical, JOLT_FLOOR_PX)
     recovered = max(RECOVERED_FACTOR * typical, RECOVERED_FLOOR_PX)
     left_out: set[int] = set()
-    for index, distance in enumerate(distances):
+    jolts = 0
+    index = 0
+    while index < len(distances):
+        distance = distances[index]
         if index == 0:
-            if distance <= recovered:
-                continue
-        elif distance <= jolt or distances[index - 1] > jolt:
+            candidate = distance > recovered
+        else:
+            candidate = distance > jolt and distances[index - 1] <= jolt
+        if not candidate:
+            index += 1
             continue
         end = index + 1
         while end < len(distances) and distances[end] > recovered:
             end += 1
         if end - index - 1 <= MAX_RECOVERY_STEPS:
             left_out.update(range(index, end))
-    return frozenset(left_out)
+            jolts += 1
+        index = end
+    return frozenset(left_out) if jolts <= MAX_JOLTS_PER_WINDOW else frozenset()
 
 
 def hours_to_meridian(

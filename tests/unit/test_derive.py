@@ -274,6 +274,24 @@ _RECOVERED = 11 + MAX_RECOVERY_STEPS  # after a jolt at 10, the longest recovery
             set(),
         ),
         (_guiding(30, {i: (12.0 * (i - 19), -2.0) for i in range(20, 30)}), set()),
+        # The second jolt is inside the first's excursion, not one of its own.
+        (
+            _guiding(
+                30, dict.fromkeys(range(10, 18), (2.0, 0.0)) | {10: _JOLT, 14: _JOLT}
+            ),
+            set(),
+        ),
+        (
+            _guiding(
+                30,
+                {
+                    index: step
+                    for jolt in (5, 15, 25)
+                    for index, step in ((jolt, _JOLT), (jolt + 1, _OVERSHOT))
+                },
+            ),
+            set(),
+        ),
         # Nothing before the run's first step says it is not a jolt.
         (_guiding(30, {0: _JOLT, 1: _OVERSHOT}), {0, 1}),
         # Left out until its recovery is over or too long.
@@ -284,6 +302,8 @@ _RECOVERED = 11 + MAX_RECOVERY_STEPS  # after a jolt at 10, the longest recovery
         "jolt and recovery",
         "recovery too long",
         "runaway",
+        "jolt inside an excursion",
+        "too many jolts",
         "first step",
         "still recovering",
         "too few to judge",

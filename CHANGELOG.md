@@ -40,8 +40,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   are left out until guiding is back within three times the median or 1.5 px,
   whichever is larger. A recovery longer than five steps is a real excursion
   and counts in full, so a runaway, a drift or several bad steps in a row are
-  never hidden. `sensor.<instance>_guider_rms_total` carries `outlier_steps`,
-  the steps left out. `nina_rms_total` keeps N.I.N.A.'s own figure.
+  never hidden, and more than two jolts in one window leave nothing out.
+  `sensor.<instance>_guider_rms_total` carries `outlier_steps`, the steps left
+  out. `nina_rms_total` keeps N.I.N.A.'s own figure.
 
 ## [2.12.0] - 2026-12-07
 

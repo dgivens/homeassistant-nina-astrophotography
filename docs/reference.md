@@ -715,10 +715,12 @@ times the window's median distance from the lock position, and at least 3 guide
 pixels, while the step before it is not. It is left out together with the steps
 after it, until one is back within three times the median or within 1.5 px,
 whichever is larger. If that takes more than five steps, it was a real
-excursion and nothing is left out. A runaway, a drift or several bad steps in a
-row therefore always count, though a runaway can show up to six steps late
-while it still looks like a jolt's recovery. The RMS sensor's `outlier_steps`
-says how many steps were left out.
+excursion and nothing is left out. More than two jolts in one window leave
+nothing out, since wind, a snagging cable or a star coming and going behind
+cloud jolt again and again. A runaway, a drift or several bad steps in a row
+therefore always count, though a runaway can show up to six steps late while it
+still looks like a jolt's recovery. The RMS sensor's `outlier_steps` says how
+many steps were left out.
 
 When the guider reports no pixel scale of its own, `guider_pixel_scale` is
 `null` and the RMS is in guide pixels, so nothing is judged. Setting *Fixed
