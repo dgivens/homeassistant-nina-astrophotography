@@ -7,7 +7,7 @@ the fold filters on.
 
 from collections import deque
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import time
 from typing import Literal
@@ -16,11 +16,15 @@ from .api.models import (
     EquipmentSnapshot,
     FlatDeviceModel,
     Frame,
+    GuideGraph,
+    GuiderModel,
+    GuideStep,
     NinaEvent,
     SequenceWait,
     SequenceWaitKind,
     WeatherModel,
 )
+from .derive import guide_rms
 from .session import CoverMove
 
 
@@ -238,6 +242,254 @@ class StarLosses:
         while self._losses and now - self._losses[0] >= STAR_LOSS_WINDOW:
             self._losses.popleft()
         return len(self._losses)
+
+
+# Fewer of the current run's steps than this publish no RMS: the spread of a
+# handful of steps says little. At a 2 s guide cycle it is 40 s of guiding.
+MIN_RUN_STEPS = 20
+
+# How long after guiding resumes its `GUIDER-START` may still come. N.I.N.A.
+# raises it once the start has settled, which can take minutes, and the
+# settle's steps are no measure of the guiding. A guider resumed in PHD2
+# itself raises none, and its run counts from when guiding resumed.
+SETTLE_WAIT = timedelta(minutes=5)
+
+# N.I.N.A.'s default `HistorySize`, and a guide cycle longer than most rigs',
+# standing in until the graph has given them. Too long a window only holds a
+# reading back.
+FALLBACK_HISTORY_SIZE = 100
+FALLBACK_GUIDE_CYCLE = 4.0
+
+# How many graph reads the guide cycle is averaged over: a minute of polls.
+_CYCLE_READS = 6
+
+# States in which PHD2 is still on its star, a lost one it is hunting for or
+# a pause: guiding that resumes from either is the same run.
+_HOLDING = frozenset({"LostLock", "Paused"})
+
+
+@dataclass(frozen=True, slots=True)
+class GuideRms:
+    """The current guiding run's RMS, in arcseconds, and what it is judged
+    over. Each is `None` while unknown.
+    """
+
+    total: float | None = None
+    ra: float | None = None
+    dec: float | None = None
+    run_steps: int | None = None
+    """The guide steps the RMS is over; fewer than `window_steps` early in a
+    run, and `None` while the RMS is unknown or N.I.N.A.'s figure stands in."""
+    nina_total: float | None = None
+    """N.I.N.A.'s own total, over its last `window_steps` steps of any run."""
+    window_steps: int | None = None
+    """N.I.N.A.'s `HistorySize`: the most steps the RMS is ever over, once a
+    run is that long; not the span it is over now, which is `run_steps`."""
+    guide_cycle_s: float | None = None
+    """Seconds between guide steps."""
+
+    @property
+    def window_s(self) -> float | None:
+        """`window_steps` in seconds of guiding: the full window the RMS
+        settles to, not the span it is over now.
+        """
+        if self.window_steps is None or self.guide_cycle_s is None:
+            return None
+        return self.window_steps * self.guide_cycle_s
+
+
+def _guide_steps(graph: GuideGraph) -> list[GuideStep]:
+    """The graph's guide steps, without its dither markers."""
+    return [step for step in graph.steps if not step.dither]
+
+
+class GuideRun:
+    """Which guide steps are the current run's, and their RMS.
+
+    N.I.N.A.'s RMS is over its last `HistorySize` steps, whichever run took
+    them. A run begins when the guider guides again after an interruption: a
+    `GUIDER-STOP`, or a poll reading it neither guiding nor holding its star.
+    `GUIDER-START` alone is no boundary, since N.I.N.A. raises one after every
+    dither and whenever a sequence starts a guider that is already guiding,
+    which a sequence can do before every exposure. One that ends an
+    interruption moves the run's beginning to when the start had settled.
+
+    The run's steps are those with an `Id` above the newest at the first graph
+    read after it began. An empty list, or a newest `Id` below the last read's,
+    means the list was cleared, by a connect or the graph's Clear, so every
+    step is the run's.
+    Steps carry no time, so the guide cycle is the steps added between reads
+    over the time between them.
+
+    The run's steps exclude dither markers, which N.I.N.A. lists among them.
+
+    Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
+    twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
+    figure can be over up to about twice `HistorySize` steps.
+
+    A run already under way at the first poll began by the newest
+    `GUIDER-START` at the latest, so its whole window is its own once that
+    start is a window old. Held in memory only.
+    """
+
+    def __init__(self) -> None:
+        self._seen = False
+        self._stop: datetime | None = None
+        self._interrupted_at: datetime | None = None
+        self._since: datetime | None = None
+        self._settling = False
+        self._unwatched = False
+        self._boundary_due = False
+        self._boundary: int | None = None
+        self._graph: GuideGraph | None = None
+        self._history_size: int | None = None
+        self._newest: int | None = None
+        self._read_at: datetime | None = None
+        self._cycles: deque[tuple[int, float]] = deque(maxlen=_CYCLE_READS)
+
+    def observe(
+        self,
+        state: str | None,
+        guiding: bool,
+        *,
+        start: datetime | None,
+        stop: datetime | None,
+        at: datetime,
+        stale: bool = False,
+    ) -> None:
+        """One poll: the guider's `state`, and whether it is `guiding`, as
+        fetched; `start` and `stop` the newest `GUIDER-START` and `GUIDER-STOP`
+        as of the poll's end, after any replay. `stale` says a `LostLock` is a
+        stop's leftover, as `StaleLostLockLatch` judges it, which ends the run
+        rather than holding it.
+        """
+        first = not self._seen
+        self._seen = True
+        stopped = stop is not None and (
+            self._stop is None
+            or (stop > self._stop and not _same_event(stop, self._stop))
+        )
+        self._stop = stop
+        if first:
+            if not guiding:
+                self._interrupt(at)
+            elif start is not None and (stop is None or start > stop):
+                self._begin(start, unwatched=True)
+            else:
+                self._begin(at, settling=stop is not None)
+            return
+        if stopped and stop is not None:
+            self._interrupt(stop)
+        if not guiding:
+            if state not in _HOLDING or stale:
+                self._interrupt(at)
+            self._graph = None
+            self._read_at = None
+            return
+        if self._interrupted_at is not None:
+            if start is not None and start > self._interrupted_at:
+                self._begin(start)
+            else:
+                self._begin(at, settling=True)
+        elif self._settling and self._since is not None:
+            if start is not None and start > self._since:
+                self._begin(start)
+            elif at - self._since > SETTLE_WAIT:
+                self._settling = False
+
+    def read(self, graph: GuideGraph, at: datetime) -> None:
+        """The graph, read at `at` on a poll that found the guider guiding."""
+        real = _guide_steps(graph)
+        newest = real[-1].id if real else None
+        if self._newest is not None and (newest is None or newest < self._newest):
+            self._boundary = None
+            self._read_at = None
+        elif self._read_at is not None and self._newest is not None:
+            added = sum(1 for step in real if step.id > self._newest)
+            self._cycles.append((added, (at - self._read_at).total_seconds()))
+        if graph.history_size is not None:
+            self._history_size = graph.history_size
+        if self._boundary_due:
+            self._boundary_due = False
+            whole = self._unwatched and self._lasted_window(at)
+            self._boundary = None if whole else newest
+        self._newest = newest
+        self._read_at = at
+        self._graph = graph
+
+    def read_failed(self) -> None:
+        """The graph cannot be read: not served, or in a shape the mapper does
+        not know. N.I.N.A.'s figure stands in. A transient failure is not this:
+        the last read stands until the next.
+        """
+        self._graph = None
+
+    @property
+    def guide_cycle(self) -> float | None:
+        """Seconds per guide step, over the last `_CYCLE_READS` reads."""
+        steps = sum(added for added, _ in self._cycles)
+        seconds = sum(elapsed for _, elapsed in self._cycles)
+        return seconds / steps if steps else None
+
+    def rms(self, guider: GuiderModel | None, now: datetime) -> GuideRms:
+        """The current run's RMS, with what it is judged over."""
+        graph = self._graph
+        history = self._history_size
+        unknown = GuideRms(
+            nina_total=guider.rms_total if guider is not None else None,
+            window_steps=history,
+            guide_cycle_s=self.guide_cycle,
+        )
+        if (
+            guider is None
+            or not guider.guiding
+            or self._since is None
+            or self._settling
+        ):
+            return unknown
+        if graph is None:
+            if not self._lasted_window(now, windows=2):
+                return unknown
+            return replace(
+                unknown, total=guider.rms_total, ra=guider.rms_ra, dec=guider.rms_dec
+            )
+        pixel_scale = graph.pixel_scale or guider.pixel_scale
+        real = _guide_steps(graph)
+        steps = real[-history:] if history is not None else real
+        run = [
+            step for step in steps if self._boundary is None or step.id > self._boundary
+        ]
+        if self._boundary_due or pixel_scale is None or len(run) < MIN_RUN_STEPS:
+            return unknown
+        ra, dec, total = guide_rms(
+            [step.ra_px for step in run], [step.dec_px for step in run], pixel_scale
+        )
+        return replace(unknown, total=total, ra=ra, dec=dec, run_steps=len(run))
+
+    def _lasted_window(self, now: datetime, windows: int = 1) -> bool:
+        """Whether the run has lasted `windows` of N.I.N.A.'s window."""
+        if self._since is None:
+            return False
+        window = (self._history_size or FALLBACK_HISTORY_SIZE) * (
+            self.guide_cycle or FALLBACK_GUIDE_CYCLE
+        )
+        return (now - self._since).total_seconds() >= windows * window
+
+    def _interrupt(self, moment: datetime) -> None:
+        if self._interrupted_at is None:
+            self._interrupted_at = moment
+        self._since = None
+        self._settling = False
+
+    def _begin(
+        self, since: datetime, *, settling: bool = False, unwatched: bool = False
+    ) -> None:
+        self._interrupted_at = None
+        self._since = since
+        self._settling = settling
+        self._unwatched = unwatched
+        self._boundary_due = True
+        self._boundary = None
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.

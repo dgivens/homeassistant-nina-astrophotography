@@ -690,11 +690,20 @@ for rejecting subs. Only danger looks at the axes, because RA running at about
 twice Dec is normal on many mounts. The axis values are the RMS sensor's
 `rms_ra` and `rms_dec` attributes.
 
-N.I.N.A.'s RMS covers its last `HistorySize` guide steps (100 by default), so
-it spans that many guide cycles (exposure plus download). Set both holds to at
-least twice that span, so one bad step cannot alert on its own. The defaults
-suit a guide cycle of up to about 1.5 seconds. The RMS reads `unknown` whenever PHD2 is not guiding,
-which restarts a hold.
+The guide RMS sensors cover the current guiding run: the steps since guiding
+resumed after a stop, up to the last `HistorySize` guide steps N.I.N.A. keeps
+(100 by default), so the RMS spans at most that many guide cycles (exposure
+plus download). Set both holds to at least twice that span, so one bad step
+cannot alert on its own. The defaults suit a guide cycle of up to about 1.5
+seconds. The RMS reads `unknown` whenever PHD2 is not guiding, which restarts a
+hold, and after a restart until N.I.N.A. reports the start settled and the run
+has 20 steps of its own, so the run before cannot carry into it. A dither, or
+a sequence starting a guider that is already guiding, continues the run. A
+`LostLock` the guider is hunting out of continues it too, unless it has held
+for ten minutes, when it reads as a stop. Where N.I.N.A. does not serve its
+guide graph, the sensors read N.I.N.A.'s own RMS instead, once the run has
+lasted twice its window: after a dither, N.I.N.A.'s figure can cover up to
+about twice `HistorySize` steps.
 
 When the guider reports no pixel scale of its own, `guider_pixel_scale` is
 `null` and the RMS is in guide pixels, so nothing is judged. Setting *Fixed
@@ -1362,7 +1371,17 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   [guiding alert](#the-guiding-alert-blueprint) alerts on them, and the
   observatory card grades against `rms_danger`. `rms_ra` and `rms_dec` repeat
   the RA and Dec RMS sensors so the alert can read everything from one entity.
-  They are not recorded.
+  The RMS sensors cover the current guiding run (see
+  [the guiding alert](#the-guiding-alert-blueprint)), and `run_steps` is how
+  many guide steps the RMS is over now. `nina_rms_total` is N.I.N.A.'s own
+  total RMS, the figure its guider graph shows, over its last `window_steps`
+  steps whichever run took them. `guide_cycle_s` is the seconds between guide
+  steps, averaged over the last minute of guiding, and `window_s` is
+  `window_steps` × `guide_cycle_s`. `window_steps` and `window_s` are the full
+  window the RMS settles to once a run is that long, not the span it is over
+  now. Each is `null` while unknown, and `run_steps` also while N.I.N.A.'s own
+  RMS stands in. `rms_ra`, `rms_dec`, `run_steps`, `nina_rms_total`,
+  `guide_cycle_s` and `window_s` are not recorded.
 - `sensor.<instance>_guider_status` has `star_losses_30m`, the number of times
   the guide star was lost mid-guiding in the last 30 minutes. A loss is a poll
   that reads `Guiding` followed by one that reads `LostLock`. Losses during a

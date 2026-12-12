@@ -1075,7 +1075,7 @@ A run in a fresh N.I.N.A. took 14 minutes and produced:
 | `/flats/status` | `Finished`, `-1` / `-1`: flats taken by a sequence leave it idle, as on the live rig |
 
 `capture_fixtures.py --out tools/windows-rig/.run/captures/stable --state
-sim_night` records all fourteen read-only endpoints after a run. Those
+sim_night` records every read-only endpoint after a run. Those
 captures stay outside `tests/fixtures/`; they are the input to the channel
 comparison (§4.6), and never stand in for a live-rig capture.
 

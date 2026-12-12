@@ -56,7 +56,9 @@ from .polling import (
     EndedWait,
     EventLedger,
     FreezeWindows,
+    GuideRms,
     GuiderStopLatch,
+    GuideRun,
     OutageGrace,
     ReseedGuard,
     RestartDetector,
@@ -76,6 +78,7 @@ from .session import (
     fold,
     last_cover_move,
     latest_guider_start,
+    latest_guider_stop,
     latest_stack,
     latest_target,
     meridian_flip,
@@ -193,6 +196,8 @@ class NinaData:
     """Whether a `LostLock` is a stop's leftover rather than a guider hunting
     for its star: a `GUIDER-STOP` still in force, or a `LostLock` held too
     long with no `GUIDER-START` since."""
+    guide_rms: GuideRms
+    """The current guiding run's RMS. See `GuideRun`."""
     star_losses: int
     """Guide stars lost mid-guiding in the last 30 minutes, with no stop,
     meridian flip or autofocus to explain them. See `StarLosses`."""
@@ -285,6 +290,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._guider_stop = GuiderStopLatch()
         self._stale_lost_lock = StaleLostLockLatch()
         self._star_losses = StarLosses()
+        self._guide_run = GuideRun()
         self._cover = CoverClosedLatch()
         self._cover_fault = CoverFaultHold()
         self._weather_freeze = WeatherFreeze(
@@ -387,6 +393,14 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             # What happened before the socket connected, or while it was
             # down, folded before `_assemble` so the publish carries it.
             await self._replay()
+        # After the replay: a run begins and ends by events, which at setup
+        # only the replay holds.
+        await self._track_guide_run(
+            snapshot,
+            start=latest_guider_start(self.events, self.generation),
+            stop=latest_guider_stop(self.events, self.generation),
+            at=polled_at,
+        )
         # After the replay, so a stop it brings in is not read as a lost star.
         self._star_losses.observe(
             guider_state,
@@ -701,6 +715,59 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         setattr(self, attribute, model)
         self._tier_warned.discard(endpoint)
 
+    async def _track_guide_run(
+        self,
+        snapshot: EquipmentSnapshot,
+        *,
+        start: datetime | None,
+        stop: datetime | None,
+        at: datetime,
+    ) -> None:
+        """Track the guiding run, and read its steps while the guider guides.
+
+        Never fails the poll. A transient failure keeps the last read; where
+        the graph cannot be read at all, N.I.N.A.'s own RMS stands in.
+        """
+        guider = snapshot.guider
+        guiding = guider is not None and guider.guiding
+        self._guide_run.observe(
+            guider.state if guider is not None else None,
+            guiding,
+            start=start,
+            stop=stop,
+            at=at,
+            stale=self._stale_lost_lock.stopped(start),
+        )
+        endpoint = "/equipment/guider/graph"
+        if not guiding or endpoint in self._not_served:
+            return
+        try:
+            graph = await self.client.get_guide_graph()
+        except NinaEndpointError:
+            self._not_served.add(endpoint)
+            _LOGGER.info(
+                "%s is not served by this N.I.N.A.; guide RMS is N.I.N.A.'s own",
+                endpoint,
+            )
+        except NinaError as exc:
+            # Transient: keep the last read.
+            _LOGGER.debug("%s failed this tick: %s", endpoint, exc)
+            return
+        except Exception:
+            # A wire shape the mapper did not anticipate; the poll goes on.
+            if endpoint not in self._tier_warned:
+                self._tier_warned.add(endpoint)
+                _LOGGER.warning(
+                    "Could not read %s; guide RMS is N.I.N.A.'s own",
+                    endpoint,
+                    exc_info=True,
+                )
+        else:
+            self._guide_run.read(graph, self._now())
+            self._tier_warned.discard(endpoint)
+            return
+        self._guide_run.read_failed()
+
     @property
     def _host(self) -> str:
         """What the logs name this rig by; two entries share a logger."""
@@ -833,6 +900,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             wait=self._waits.current,
             recent_waits=self._waits.ended,
             guider_stopped=self._guider_stopped(),
+            guide_rms=self._guide_run.rms(snapshot.guider, moment),
             star_losses=self._star_losses.count(moment),
             meridian_flip=self._meridian_flip(moment),
             light_behind_cover=self._cover.update(

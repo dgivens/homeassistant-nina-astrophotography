@@ -37,6 +37,7 @@ from ..models import (
     EquipmentSnapshot,
     FlatsStatus,
     Frame,
+    GuideGraph,
     LivestackStatus,
     NinaEvent,
     ProfileSettings,
@@ -48,6 +49,7 @@ from .mapper import (
     map_event,
     map_flats_status,
     map_frame,
+    map_guide_graph,
     map_last_autofocus,
     map_livestack_status,
     map_profile,
@@ -272,6 +274,12 @@ class NinaClientV2:
         both write a rejected run with nothing marking it rejected.
         """
         return map_last_autofocus(await self._get("/equipment/focuser/last-af") or {})
+
+    async def get_guide_graph(self) -> GuideGraph:
+        """The plugin reads this by reflection on N.I.N.A.'s guider view, so
+        a N.I.N.A. or plugin update can break it while the rest still answers.
+        """
+        return map_guide_graph(await self._get("/equipment/guider/graph") or {})
 
     async def get_livestack(self) -> LivestackStatus:
         # No `or {}`: the Response is a bare string, and "" is falsy.

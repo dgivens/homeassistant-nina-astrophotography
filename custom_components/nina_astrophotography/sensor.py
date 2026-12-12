@@ -169,17 +169,29 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
     guider converts RMS from guide pixels with. Without the latter the RMS
     figures are not arcseconds, and the limits from `derive.rms_limits` are
     `None`. The axes ride along so one row carries everything an alert judges.
+
+    `run_steps` is how many steps the RMS is over. `nina_rms_total` is
+    N.I.N.A.'s own figure, which its UI shows, over its last `window_steps`
+    steps of whichever run took them; `window_s` is that window in seconds, at
+    `guide_cycle_s` per step. `window_steps` and `window_s` are the full window
+    the RMS settles to once a run is that long, not the span it is over now.
     """
     image_scale = _image_scale(data)
     guider_pixel_scale = read_field("guider", "pixel_scale")(data)
     early_warning, danger = derive.rms_limits(image_scale, guider_pixel_scale)
+    rms = data.guide_rms
     return {
         "image_scale": image_scale,
         "guider_pixel_scale": guider_pixel_scale,
         "rms_early_warning": early_warning,
         "rms_danger": danger,
-        "rms_ra": read_field("guider", "rms_ra")(data),
-        "rms_dec": read_field("guider", "rms_dec")(data),
+        "rms_ra": rms.ra,
+        "rms_dec": rms.dec,
+        "run_steps": rms.run_steps,
+        "nina_rms_total": rms.nina_total,
+        "window_steps": rms.window_steps,
+        "guide_cycle_s": rms.guide_cycle_s,
+        "window_s": rms.window_s,
     }
 
 
@@ -766,8 +778,8 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         kind="guider",
-        # Arcseconds, like `last_image_rms`.
-        value=read_field("guider", "rms_total"),
+        # Arcseconds, like `last_image_rms`, over the current guiding run.
+        value=lambda data: data.guide_rms.total,
         attributes=_rms_attributes,
     ),
     NinaSensorDescription(
@@ -777,7 +789,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         kind="guider",
-        value=read_field("guider", "rms_ra"),
+        value=lambda data: data.guide_rms.ra,
     ),
     NinaSensorDescription(
         key="guider_rms_dec",
@@ -786,7 +798,7 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         kind="guider",
-        value=read_field("guider", "rms_dec"),
+        value=lambda data: data.guide_rms.dec,
     ),
     # ── Flat panel ───────────────────────────────────────────────────────
     NinaSensorDescription(
@@ -1033,9 +1045,19 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
 
     entity_description: NinaSensorDescription
     # Cards read these live; recorded, each would write KBs per frame. The
-    # axes change on every poll, and have sensors of their own.
+    # axes and the guide RMS's comparison figures change on every poll, and
+    # the axes have sensors of their own.
     _unrecorded_attributes = frozenset(
-        {"recent_frames", "recent_lights", "rms_ra", "rms_dec"}
+        {
+            "recent_frames",
+            "recent_lights",
+            "rms_ra",
+            "rms_dec",
+            "run_steps",
+            "nina_rms_total",
+            "guide_cycle_s",
+            "window_s",
+        }
     )
 
     @property

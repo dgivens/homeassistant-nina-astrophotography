@@ -52,7 +52,9 @@ from ..models import (
     FocusPoint,
     Frame,
     Gaussian,
+    GuideGraph,
     GuiderModel,
+    GuideStep,
     Hyperbola,
     HyperbolaBlend,
     LivestackStatus,
@@ -376,27 +378,55 @@ def map_guider(wire: dict) -> GuiderModel:
     """RMSError is reported in both pixels and arcseconds; arcseconds is the
     figure that means the same thing on every rig.
 
-    **In PHD2's other states it is the last run's figure, not a reading.**
-    N.I.N.A. computes it over its last `HistorySize` guide steps (100 by
-    default), which PHD2 sends only while guiding, so it is held through a stop,
-    a lost lock, looping and calibration, and reads 0 on a guider that has not
-    guided since it connected. A start does not clear it: a run's first
-    `HistorySize` steps still average in the run before, a meridian flip's
-    included. Other drivers name their states differently — MetaGuide guides as
-    `Locked and Guiding` — so their RMS passes through.
+    **It is N.I.N.A.'s figure over its last `HistorySize` guide steps (100 by
+    default), not the current run's.** PHD2 sends steps only while guiding, so
+    in its other states the figure is held from the run before, through a
+    stop, a lost lock, looping and calibration, and reads 0 on a guider that
+    has not guided since it connected; it is `None` here in those states. A
+    start does not clear the steps, so a run's first `HistorySize` steps still
+    average in the run before: the coordinator computes the current run's RMS
+    from `/equipment/guider/graph` and keeps this one for comparison. Other
+    drivers name their states differently — MetaGuide guides as `Locked and
+    Guiding` — so their RMS passes through.
     """
     readings = _readings(wire)
     state = _text(readings, "State")
-    rms = None if state in _PHD2_NOT_GUIDING else readings.get("RMSError")
+    guiding = state is not None and state not in _PHD2_NOT_GUIDING
+    rms = readings.get("RMSError") if guiding else None
     return GuiderModel(
         connected=_connected(wire),
         meta=_meta(wire),
         state=state,
+        guiding=guiding,
         rms_total=_number(rms, "Total", "Arcseconds"),
         rms_ra=_number(rms, "RA", "Arcseconds"),
         rms_dec=_number(rms, "Dec", "Arcseconds"),
         # A plate scale of 0 is never a reading, connected or not.
         pixel_scale=_number(readings, "PixelScale") or None,
+    )
+
+
+def map_guide_graph(wire: dict) -> GuideGraph:
+    """`/equipment/guider/graph`.
+
+    A dither adds a marker to the list: a step with every distance 0 and a
+    number in `Dither`, where a guide step carries `"NaN"`.
+    """
+    steps = []
+    for item in wire.get("GuideSteps") or ():
+        if not isinstance(item, dict):
+            continue
+        step_id = _integer(item, "Id")
+        ra = _number(item, "RADistanceRaw")
+        dec = _number(item, "DECDistanceRaw")
+        if step_id is not None and ra is not None and dec is not None:
+            dither = _number(item, "Dither") is not None
+            steps.append(GuideStep(step_id, ra, dec, dither=dither))
+    history_size = _integer(wire, "HistorySize")
+    return GuideGraph(
+        steps=tuple(sorted(steps, key=lambda step: step.id)),
+        history_size=history_size if history_size and history_size > 0 else None,
+        pixel_scale=_number(wire, "PixelScale") or None,
     )
 
 
