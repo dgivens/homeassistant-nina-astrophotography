@@ -25,6 +25,7 @@ LEFTOVER = STATES["guider_guiding_after_stop"]["/equipment/info"]["Response"]["G
 AT_START = load_envelope("guider_restarted_guider_graph.json")
 AFTER_19 = load_envelope("guider_restarted_19_steps_guider_graph.json")
 AFTER_48 = load_envelope("guider_restarted_48_steps_guider_graph.json")
+JOLTED = load_envelope("guiding_jolted_guider_graph.json")
 
 
 async def _poll(hass: HomeAssistant, entry: MockConfigEntry) -> str:
@@ -55,6 +56,25 @@ async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
     # Ids 3718–3765 alone; N.I.N.A.'s figure over its window reads 0.837".
     assert readings[:2] == ["unknown", "unknown"]
     assert float(readings[2]) == pytest.approx(0.7356807785805238)
+
+
+async def test_a_one_frame_jolt_is_left_out_of_the_rms(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    """One guide frame read as the filter wheel turned, Id 8445, about 10 px
+    off, then PHD2's over-correction for two steps. A run under way for longer
+    than a window owns every listed step.
+    """
+    rig.goto("imaging_guiding")
+    rig.respond(GRAPH, JOLTED)
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    rms = state_of(hass, RMS_TOTAL)
+
+    # N.I.N.A.'s figure over the same 100 steps reads 2.77".
+    assert (float(rms.state), rms.attributes["outlier_steps"]) == (
+        pytest.approx(0.8238751230302631),
+        3,
+    )
 
 
 @pytest.mark.synthetic

@@ -706,6 +706,20 @@ guide graph, the sensors read N.I.N.A.'s own RMS instead, once the run has
 lasted twice its window: after a dither, N.I.N.A.'s figure can cover up to
 about twice `HistorySize` steps.
 
+The RMS leaves out one-frame jolts, which N.I.N.A.'s own figure keeps. A filter
+wheel turning between exposures can leave one guide frame reading 10–15 px off,
+and PHD2 then over-corrects for a few steps. In a window of 100 steps, that one
+frame lifts the total RMS by about 1.3 px for the whole window, while the subs
+on either side of it are guided as well as ever. A jolt is a step more than ten
+times the window's median distance from the lock position, and at least 3 guide
+pixels, while the step before it is not. It is left out together with the steps
+after it, until one is back within three times the median or within 1.5 px,
+whichever is larger. If that takes more than five steps, it was a real
+excursion and nothing is left out. A runaway, a drift or several bad steps in a
+row therefore always count, though a runaway can show up to six steps late
+while it still looks like a jolt's recovery. The RMS sensor's `outlier_steps`
+says how many steps were left out.
+
 When the guider reports no pixel scale of its own, `guider_pixel_scale` is
 `null` and the RMS is in guide pixels, so nothing is judged. Setting *Fixed
 danger limit* (`rms_threshold`) above 0 replaces the danger limit with that
@@ -1374,15 +1388,18 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   the RA and Dec RMS sensors so the alert can read everything from one entity.
   The RMS sensors cover the current guiding run (see
   [the guiding alert](#the-guiding-alert-blueprint)), and `run_steps` is how
-  many guide steps the RMS is over now. `nina_rms_total` is N.I.N.A.'s own
-  total RMS, the figure its guider graph shows, over its last `window_steps`
-  steps whichever run took them. `guide_cycle_s` is the seconds between guide
+  many guide steps the RMS is over now. `outlier_steps` is how many steps of
+  the window it leaves out as one-frame jolts and their recovery.
+  `nina_rms_total` is N.I.N.A.'s own total RMS, the figure its guider graph
+  shows, over its last `window_steps` steps whichever run took them, jolts
+  included. `guide_cycle_s` is the seconds between guide
   steps, averaged over the last minute of guiding, and `window_s` is
   `window_steps` × `guide_cycle_s`. `window_steps` and `window_s` are the full
   window the RMS settles to once a run is that long, not the span it is over
-  now. Each is `null` while unknown, and `run_steps` also while N.I.N.A.'s own
-  RMS stands in. `rms_ra`, `rms_dec`, `run_steps`, `nina_rms_total`,
-  `guide_cycle_s` and `window_s` are not recorded.
+  now. Each is `null` while unknown, and `run_steps` and `outlier_steps` also
+  while N.I.N.A.'s own RMS stands in. `rms_ra`, `rms_dec`, `run_steps`,
+  `outlier_steps`, `nina_rms_total`, `guide_cycle_s` and `window_s` are not
+  recorded.
 - `sensor.<instance>_guider_status` has `star_losses_30m`, the number of times
   the guide star was lost mid-guiding in the last 30 minutes. A loss is a poll
   that reads `Guiding` followed by one that reads `LostLock`. Losses during a

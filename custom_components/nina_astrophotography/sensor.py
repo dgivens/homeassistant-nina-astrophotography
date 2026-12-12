@@ -170,10 +170,11 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
     figures are not arcseconds, and the limits from `derive.rms_limits` are
     `None`. The axes ride along so one row carries everything an alert judges.
 
-    `run_steps` is how many steps the RMS is over. `nina_rms_total` is
-    N.I.N.A.'s own figure, which its UI shows, over its last `window_steps`
-    steps of whichever run took them; `window_s` is that window in seconds, at
-    `guide_cycle_s` per step. `window_steps` and `window_s` are the full window
+    `run_steps` is how many steps the RMS is over, and `outlier_steps` how
+    many of the window's it leaves out as one-frame jolts and their recovery.
+    `nina_rms_total` is N.I.N.A.'s own figure, which its UI shows, over its
+    last `window_steps` steps of whichever run took them, jolts included;
+    `window_s` is that window in seconds, at `guide_cycle_s` per step. `window_steps` and `window_s` are the full window
     the RMS settles to once a run is that long, not the span it is over now.
     """
     image_scale = _image_scale(data)
@@ -188,6 +189,7 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
         "rms_ra": rms.ra,
         "rms_dec": rms.dec,
         "run_steps": rms.run_steps,
+        "outlier_steps": rms.outlier_steps,
         "nina_rms_total": rms.nina_total,
         "window_steps": rms.window_steps,
         "guide_cycle_s": rms.guide_cycle_s,
@@ -1054,6 +1056,7 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
             "rms_ra",
             "rms_dec",
             "run_steps",
+            "outlier_steps",
             "nina_rms_total",
             "guide_cycle_s",
             "window_s",
