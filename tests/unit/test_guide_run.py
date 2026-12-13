@@ -288,18 +288,60 @@ def test_a_start_once_a_runaway_is_back_on_the_lock_begins_a_new_run() -> None:
 
 
 def test_a_new_lock_after_a_runaway_begins_a_new_run_there() -> None:
-    """PHD2 lost the star and locked afresh with no stop between."""
+    """PHD2 lost the star and locked afresh with no stop between; the start
+    its settle raises continues the new run.
+    """
     run = GuideRun()
     resumed(run)
     poll(run, 40, read=graph(OLD, runaway(101, 108)), stop=-5)
-    relocked = poll(
-        run, 50, read=graph(OLD, runaway(101, 108), steps(109, 112, 0.3)), stop=-5
-    )
-    settled = 50 + SETTLE_WAIT.total_seconds() + 1
+    poll(run, 50, read=graph(OLD, runaway(101, 108), steps(109, 112, 0.3)), stop=-5)
     poll(
-        run, settled, read=graph(OLD, runaway(101, 108), steps(109, 140, 0.3)), stop=-5
+        run,
+        70,
+        read=graph(OLD, runaway(101, 108), steps(109, 128, 0.3)),
+        start=65,
+        stop=-5,
     )
-    assert (relocked, run.rms(GUIDING, at(settled)).run_steps) == (None, 32)
+    assert run.rms(GUIDING, at(70)).run_steps == 20
+
+
+@pytest.mark.parametrize("peak", [22.0, 40.0])
+def test_a_gust_in_a_run_reads_again_within_a_runs_fewest_steps(peak: float) -> None:
+    run = GuideRun()
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    gust = [(131, 8.0, 0.0), (132, 14.0, 0.0), (133, peak, 0.0), (134, 2.0, 0.0)]
+    poll(run, 70, read=graph(OLD, steps(101, 130, 0.2), gust), start=15, stop=-5)
+    after = steps(135, 133 + MIN_RUN_STEPS, 0.2)
+    total = poll(
+        run, 110, read=graph(OLD, steps(101, 130, 0.2), gust, after), start=15, stop=-5
+    )
+    assert total is not None
+
+
+def test_a_lone_jolt_after_a_runaway_is_no_new_lock() -> None:
+    run = GuideRun()
+    restarted(run)
+    plateau = [(121, 6.0, 0.0), (122, 6.5, 0.0), (123, 7.0, 0.0)]
+    poll(run, 40, read=graph(OLD, steps(101, 120, 0.2), plateau), start=15, stop=-5)
+    jolt = [(141, 40.0, 0.0), (142, 0.5, 0.0)]
+    total = poll(
+        run,
+        80,
+        read=graph(OLD, steps(101, 120, 0.2), plateau, steps(124, 140, 0.2), jolt),
+        start=15,
+        stop=-5,
+    )
+    assert total is not None
+
+
+def test_a_start_after_a_runaway_held_through_a_lost_lock_keeps_its_steps() -> None:
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    poll(run, 45, LOST, stop=-5)
+    poll(run, 60, read=graph(OLD, runaway(101, 106)), start=55, stop=-5)
+    assert run.rms(GUIDING, at(60)).run_steps == 6
 
 
 def test_a_start_as_a_runaway_first_shows_reads_it_again_from_the_new_run() -> None:

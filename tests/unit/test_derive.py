@@ -380,20 +380,38 @@ def test_a_guide_runaway_is_steps_growing_beyond_the_floor(
     assert guide_runaway(*steps) is runaway
 
 
+_GUIDE_SCALE = 2.35731  # " per guide px: NEW_LOCK_ARCSEC is about 25 px
+
+
 @pytest.mark.parametrize(
-    ("distances", "lock"),
+    ("distances", "pixel_scale", "first", "lock"),
     [
-        ([12.0, 60.0, 96.0, 0.3, 0.2], 3),
-        ([96.0, 0.3, 0.2, 30.0, 4.0], 4),
-        ([96.0, NEW_LOCK_FACTOR * RUNAWAY_FLOOR_PX, 0.3], None),
-        ([96.0, 15.0, 3.0, 0.2], None),
+        ([12.0, 18.0, 30.0, 0.3], None, 0, 3),
+        ([12.0, 60.0, 96.0, 0.3, 10.0, 20.0, 40.0, 0.2], None, 0, 7),
+        ([10.0, 15.0, NEW_LOCK_FACTOR * RUNAWAY_FLOOR_PX, 0.3], None, 0, None),
+        ([96.0, 15.0, 3.0, 0.2], None, 0, None),
+        ([0.2, 25.0, 0.3], None, 0, None),
+        ([0.3, 22.0, 0.5], None, 0, None),
+        ([12.0, 18.0, 24.0, 0.3], _GUIDE_SCALE, 0, None),
+        ([12.0, 18.0, 30.0, 0.3], _GUIDE_SCALE, 0, 3),
+        ([12.0, 18.0, 30.0, 0.3], None, 4, None),
     ],
-    ids=["new lock", "the newest", "not far enough before", "brought back"],
+    ids=[
+        "ends a runaway",
+        "the newest",
+        "not far enough before",
+        "brought back",
+        "lone jolt",
+        "lone jolt just past the pixel limit",
+        "within the arcsecond limit",
+        "beyond the arcsecond limit",
+        "before first",
+    ],
 )
-def test_a_new_lock_is_a_step_on_the_lock_right_after_one_far_off(
-    distances: list[float], lock: int | None
+def test_a_new_lock_is_a_step_on_the_lock_that_ends_a_runaway(
+    distances: list[float], pixel_scale: float | None, first: int, lock: int | None
 ) -> None:
-    assert guide_new_lock(*_ra(*distances)) == lock
+    assert guide_new_lock(*_ra(*distances), pixel_scale, first=first) == lock
 
 
 def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:

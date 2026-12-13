@@ -345,8 +345,9 @@ class GuideRun:
     a new run, which reads the runaway again once it has `RUNAWAY_STEPS` steps
     of its own. A slow runaway reads low at first, as the RMS is the spread
     about the steps' mean and grows as they accumulate. A step back on the
-    lock right after one far off it (`derive.guide_new_lock`) is a lock PHD2
-    took afresh with no stop between, and begins a new run, settling, there.
+    lock that ends the runaway (`derive.guide_new_lock`) is a lock PHD2 took
+    afresh with no stop between, and begins a new run there, not settling, so
+    a start after it continues that run.
 
     Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
     twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
@@ -366,7 +367,8 @@ class GuideRun:
         self._unwatched = False
         self._boundary_due = False
         self._boundary: int | None = None
-        self._runaway = False
+        self._runaway_from: int | None = None
+        self._off_lock = False
         self._graph: GuideGraph | None = None
         self._history_size: int | None = None
         self._newest: int | None = None
@@ -419,7 +421,7 @@ class GuideRun:
                 self._begin(at, settling=True)
         elif self._settling and self._since is not None:
             if start is not None and start > self._since:
-                if self._runaway and self._off_lock():
+                if self._runaway_from is not None and self._off_lock:
                     # A settle that times out raises a start too.
                     self._settling = False
                 else:
@@ -446,21 +448,30 @@ class GuideRun:
         self._newest = newest
         self._read_at = at
         self._graph = graph
-        if self._runaway:
-            run = self._run(graph)
+        run = self._run(graph)
+        if self._runaway_from is not None:
+            latched = self._runaway_from
             lock = guide_new_lock(
-                [step.ra_px for step in run], [step.dec_px for step in run]
+                [step.ra_px for step in run],
+                [step.dec_px for step in run],
+                graph.pixel_scale,
+                first=next(
+                    (i for i, step in enumerate(run) if step.id >= latched), len(run)
+                ),
             )
             if lock is not None:
-                self._begin(at, settling=True)
+                self._begin(at)
                 # From the new lock's step, not from the newest.
                 self._boundary_due = False
                 self._boundary = run[lock].id - 1
-        if not self._runaway:
-            run = self._run(graph)
-            self._runaway = guide_runaway(
-                [step.ra_px for step in run], [step.dec_px for step in run]
-            )
+                run = run[lock:]
+        if self._runaway_from is None and guide_runaway(
+            [step.ra_px for step in run], [step.dec_px for step in run]
+        ):
+            self._runaway_from = newest
+        self._off_lock = bool(run) and (
+            math.hypot(run[-1].ra_px, run[-1].dec_px) > RUNAWAY_FLOOR_PX
+        )
 
     def read_failed(self) -> None:
         """The graph cannot be read: not served, or in a shape the mapper does
@@ -489,7 +500,7 @@ class GuideRun:
             guider is None
             or not guider.guiding
             or self._since is None
-            or (self._settling and not self._runaway)
+            or (self._settling and self._runaway_from is None)
         ):
             return unknown
         if graph is None:
@@ -500,7 +511,7 @@ class GuideRun:
             )
         pixel_scale = graph.pixel_scale or guider.pixel_scale
         run = self._run(graph)
-        fewest = RUNAWAY_STEPS if self._runaway else MIN_RUN_STEPS
+        fewest = MIN_RUN_STEPS if self._runaway_from is None else RUNAWAY_STEPS
         if self._boundary_due or pixel_scale is None or len(run) < fewest:
             return unknown
         jolts = guide_jolts([step.ra_px for step in run], [step.dec_px for step in run])
@@ -515,13 +526,6 @@ class GuideRun:
             dec=dec,
             run_steps=len(kept),
             outlier_steps=len(jolts),
-        )
-
-    def _off_lock(self) -> bool:
-        """Whether the run's newest step is beyond `RUNAWAY_FLOOR_PX`."""
-        run = self._run(self._graph) if self._graph is not None else []
-        return bool(run) and math.hypot(run[-1].ra_px, run[-1].dec_px) > (
-            RUNAWAY_FLOOR_PX
         )
 
     def _run(self, graph: GuideGraph) -> list[GuideStep]:
@@ -556,7 +560,8 @@ class GuideRun:
         self._unwatched = unwatched
         self._boundary_due = True
         self._boundary = None
-        self._runaway = False
+        self._runaway_from = None
+        self._off_lock = False
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.

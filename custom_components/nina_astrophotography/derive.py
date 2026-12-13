@@ -155,8 +155,13 @@ RUNAWAY_STEPS = 3
 # ordinary scatter on a fine guide scale. In guide pixels, so the same whatever
 # the imaging camera's scale.
 RUNAWAY_FLOOR_PX = 5.0
-# A step back within the floor right after one beyond this many times it is a
-# new lock: PHD2's capped pulses cannot bring a star back that far in a cycle.
+# A runaway's step back within the floor right after one farther off than this
+# is a new lock. PHD2's longest pulse, 2.5 s at 0.9x sidereal, moves the mount
+# about 34", and a gust's elastic return is not held to a pulse; this is well
+# beyond both.
+NEW_LOCK_ARCSEC = 60.0
+# Nor less than this many times the floor, and this alone while the guide
+# camera's scale is unknown.
 NEW_LOCK_FACTOR = 4
 
 
@@ -182,17 +187,33 @@ def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
     return False
 
 
-def guide_new_lock(ra_px: Sequence[float], dec_px: Sequence[float]) -> int | None:
-    """The index of the newest step within `RUNAWAY_FLOOR_PX` of the lock
-    right after one beyond `NEW_LOCK_FACTOR` times it, or `None`.
+def guide_new_lock(
+    ra_px: Sequence[float],
+    dec_px: Sequence[float],
+    pixel_scale: float | None,
+    *,
+    first: int = 0,
+) -> int | None:
+    """The index, `first` or later, of the newest step within
+    `RUNAWAY_FLOOR_PX` of the lock that ends a runaway: the step before it is
+    beyond `NEW_LOCK_ARCSEC`, or `NEW_LOCK_FACTOR` times the floor if farther,
+    and ends `RUNAWAY_STEPS` that `guide_runaway` reads as one. `None` if none.
 
     Such a step is PHD2 guiding on a lock it took afresh, as after a lost
-    star it found again, not its corrections bringing the old one back.
+    star it found again, not its corrections bringing the old one back. A lone
+    jolt ends no runaway, so its recovery is never one.
     """
     distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
     far = NEW_LOCK_FACTOR * RUNAWAY_FLOOR_PX
-    for index in range(len(distances) - 1, 0, -1):
-        if distances[index] <= RUNAWAY_FLOOR_PX and distances[index - 1] > far:
+    if pixel_scale:
+        far = max(far, NEW_LOCK_ARCSEC / pixel_scale)
+    for index in range(len(distances) - 1, max(first, RUNAWAY_STEPS) - 1, -1):
+        streak = slice(index - RUNAWAY_STEPS, index)
+        if (
+            distances[index] <= RUNAWAY_FLOOR_PX
+            and distances[index - 1] > far
+            and guide_runaway(ra_px[streak], dec_px[streak])
+        ):
             return index
     return None
 

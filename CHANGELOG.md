@@ -24,8 +24,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   farther than the last, reads as soon as it has three such steps, settled or
   not (#423), and the `GUIDER-START` N.I.N.A. raises when its settle times out
   does not restart it while the star is still off the lock. Such a run ends
-  where PHD2 locks afresh, at a step back within 5 px right after one more
-  than 20 px off. A dither continues the run.
+  where PHD2 locks afresh, at a step back within 5 px straight after the
+  runaway has carried the star more than 60″ and 20 guide pixels off, and a
+  new run begins there. A dither continues the run.
   `sensor.<instance>_guider_rms_total` carries `run_steps`, the steps the RMS
   is over, and N.I.N.A.'s own figure as `nina_rms_total`, with
   `window_steps`, `guide_cycle_s` and `window_s` describing the full window.
