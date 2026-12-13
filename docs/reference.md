@@ -739,17 +739,19 @@ recorded.
 A guide star running away from its lock usually ends in a lost star within a
 few minutes, long before the danger hold, and the lost star sends the RMS
 `unknown` and restarts the hold. The runaway tier covers it. The RMS sensor's
-`runaway` attribute is true while the run's guide star is running away and its
-newest step is still more than 5 guide pixels from the lock, and the tier
-alerts once that and an RMS past the danger limit have held for *Runaway
-danger after* (1 minute; 0 turns it off). It skips the twice-the-window floor,
-which exists so one bad step held in the window cannot alert: `runaway` needs
-the star still off the lock, so a single step cannot hold it true. A runaway
-still past the danger limit at the danger hold alerts a second time, as
-danger, and a mount that keeps losing tracking alerts again at each new
-runaway, since danger has no cooldown. Where N.I.N.A. does not serve its guide
-graph, as with an older Advanced API plugin, `runaway` is `null` and this tier
-never fires.
+`runaway` attribute is true while the run has run away and its newest step is
+more than 5 guide pixels from the lock and at least as far off as the step that
+completed the runaway, so a star held off the lock nearer than that, as by
+backlash, does not count. The tier alerts once `runaway` and an RMS past the
+danger limit have held for *Runaway danger after* (1 minute; 0 turns it off).
+It skips the twice-the-window floor, which exists so one bad step held in the
+window cannot alert: `runaway` needs the newest step that far off, so a single
+step cannot hold it true. A star stalled far off keeps `runaway` true, but its
+RMS falls toward 0, so it does not alert. A runaway still past the danger
+limit at the danger hold alerts a second time, as danger, and a mount that
+keeps losing tracking alerts again at each new runaway, since danger has no
+cooldown. Where N.I.N.A. does not serve its guide graph, as with an older
+Advanced API plugin, `runaway` is `null` and this tier never fires.
 
 When the guider reports no pixel scale of its own, `guider_pixel_scale` is
 `null` and the RMS is in guide pixels, so nothing is judged. Setting *Fixed
@@ -798,9 +800,8 @@ the wait and carries it on, so one "cleared" follows the last alert.
 
 Danger has no cooldown, and nor has the runaway tier. A danger alert after an
 early warning is a second notification, and each new stretch above the danger
-limit alerts again. An
-early warning or a star-loss alert waits out the cooldown (15 minutes by
-default) after the last alert of any kind. An early warning the cooldown held
+limit alerts again. An early warning or a star-loss alert waits out the
+cooldown (15 minutes by default) after the last alert of any kind. An early warning the cooldown held
 back goes out one cooldown later, if the RMS has stayed above the early warning
 throughout and nothing has alerted on that stretch. Each RMS tier fires once per
 stretch above its limit, and dropping under the limit and rising above it
@@ -1421,10 +1422,10 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   The RMS sensors cover the current guiding run (see
   [the guiding alert](#the-guiding-alert-blueprint)), and `run_steps` is how
   many guide steps the RMS is over now, as few as 3 for a run whose guide star
-  runs away. `outlier_steps` is how many steps of
-  the window it leaves out as one-frame jolts. `runaway` is true while the
-  run's guide star is running away from its lock and its newest step is still
-  more than 5 guide pixels off it, false otherwise; it is recorded.
+  runs away. `outlier_steps` is how many steps of the window it leaves out as
+  one-frame jolts. `runaway` is true while the run has run away and its newest
+  step is more than 5 guide pixels from the lock and at least as far off as
+  the step that completed the runaway, false otherwise; it is recorded.
   `nina_rms_total` is N.I.N.A.'s own total RMS, the figure its guider graph
   shows, over its last `window_steps` steps whichever run took them, jolts
   included. `guide_cycle_s` is the seconds between guide
@@ -1432,8 +1433,9 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   `window_steps` × `guide_cycle_s`. `window_steps` and `window_s` are the full
   window the RMS settles to once a run is that long, not the span it is over
   now. Each is `null` while unknown, and `run_steps`, `outlier_steps` and
-  `runaway` also while N.I.N.A.'s own RMS stands in. `rms_ra`, `rms_dec`, `run_steps`,
-  `nina_rms_total`, `guide_cycle_s` and `window_s` are not recorded.
+  `runaway` also while N.I.N.A.'s own RMS stands in. `rms_ra`, `rms_dec`,
+  `run_steps`, `nina_rms_total`, `guide_cycle_s` and `window_s` are not
+  recorded.
 - `sensor.<instance>_guider_status` has `star_losses_30m`, the number of times
   the guide star was lost mid-guiding in the last 30 minutes. A loss is a poll
   that reads `Guiding` followed by one that reads `LostLock`. Losses during a

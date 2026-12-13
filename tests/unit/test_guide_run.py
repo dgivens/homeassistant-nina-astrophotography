@@ -443,11 +443,24 @@ def _settling(run: GuideRun) -> GuiderModel:
     return GUIDING
 
 
+# These two read while settling only once a runaway has latched.
+
+
 def _gust_back_on_the_lock(run: GuideRun) -> GuiderModel:
-    restarted(run)
-    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
-    gust = [(131, 8.0, 0.0), (132, 14.0, 0.0), (133, 22.0, 0.0), (134, 0.3, 0.0)]
-    poll(run, 70, read=graph(OLD, steps(101, 130, 0.2), gust), start=15, stop=-5)
+    resumed(run)
+    gust = [(106, 8.0, 0.0), (107, 14.0, 0.0), (108, 22.0, 0.0), (109, 0.3, 0.0)]
+    poll(run, 40, read=graph(OLD, steps(101, 105, 0.2), gust), stop=-5)
+    return GUIDING
+
+
+def _held_off_the_lock(run: GuideRun) -> GuiderModel:
+    """Backlash holding Dec 6 px off, after an excursion that latched."""
+    resumed(run)
+    excursion = [(106, 7.0, 0.0), (107, 10.0, 0.0), (108, 14.0, 0.0)]
+    excursion += [(109, 9.0, 0.0), (110, 4.0, 0.0)]
+    held = [(step_id, 0.0, 6.0) for step_id in range(111, 121)]
+    poll(run, 40, read=graph(OLD, steps(101, 105, 0.2), excursion), stop=-5)
+    poll(run, 60, read=graph(OLD, steps(101, 105, 0.2), excursion, held), stop=-5)
     return GUIDING
 
 
@@ -472,6 +485,7 @@ def _new_lock(run: GuideRun) -> GuiderModel:
         (_normal_run, False),
         (_settling, None),
         (_gust_back_on_the_lock, False),
+        (_held_off_the_lock, False),
         (_lost_lock, None),
         (_new_lock, False),
     ],
@@ -480,6 +494,7 @@ def _new_lock(run: GuideRun) -> GuiderModel:
         "a normal run",
         "settling",
         "a gust back on the lock",
+        "held off the lock nearer than the runaway",
         "lost lock",
         "a new lock",
     ],

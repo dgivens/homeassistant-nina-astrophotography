@@ -1,6 +1,5 @@
 """The guiding quality alert blueprint, run rather than schema-checked."""
 
-import asyncio
 from datetime import timedelta
 import re
 
@@ -15,7 +14,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.nina_astrophotography.blueprint_sync import SHIPPED_DIR
 from custom_components.nina_astrophotography.const import DOMAIN
-from helpers import state_of
+from helpers import settle, state_of
 
 BLUEPRINT = "guiding_alert.yaml"
 RMS = "sensor.rig_guider_rms_total"
@@ -60,15 +59,6 @@ STAR_LOSS = "⚠️ Guide star keeps dropping"
 CLEARED = "✅ Guiding cleared"
 
 
-async def _settle() -> None:
-    """Zero-delay yields, never `async_block_till_done`: a run parked in its
-    wait for "cleared" never finishes, and under `freezer` a real sleep never
-    wakes.
-    """
-    for _ in range(50):
-        await asyncio.sleep(0)
-
-
 @pytest.fixture
 def notified(hass: HomeAssistant):
     return async_mock_service(hass, "notify", "send_message")
@@ -82,7 +72,7 @@ def later(hass: HomeAssistant, freezer):
         for _ in range(round(minutes * 60 / step)):
             freezer.tick(timedelta(seconds=step))
             async_fire_time_changed(hass)
-            await _settle()
+            await settle()
 
     return _later
 
@@ -99,12 +89,12 @@ async def _readings(
         "rms_dec": None if dec == "unknown" else float(dec),
     }
     hass.states.async_set(RMS, total, {**attributes, **axes})
-    await _settle()
+    await settle()
 
 
 async def _lose_stars(hass: HomeAssistant, count: int, status: str = "Guiding") -> None:
     hass.states.async_set(STATUS, status, {"star_losses_30m": count})
-    await _settle()
+    await settle()
 
 
 @pytest.fixture
@@ -539,7 +529,7 @@ async def test_the_guider_status_coming_back_from_unavailable_is_no_new_loss(
     await _lose_stars(hass, 3, "LostLock")
     await later(16, step=10)
     hass.states.async_set(STATUS, "unavailable")
-    await _settle()
+    await settle()
 
     await _lose_stars(hass, 3)
 
@@ -706,10 +696,10 @@ async def test_a_star_loss_alert_compares_stars_with_the_same_target_only(
         "sensor.n_i_n_a_last_image_hfr", "1.44", {"recent_lights": lights}
     )
     hass.states.async_set(status, "Guiding", {"star_losses_30m": 2})
-    await _settle()
+    await settle()
 
     hass.states.async_set(status, "Guiding", {"star_losses_30m": 3})
-    await _settle()
+    await settle()
 
     assert _messages(notified) == [
         (
@@ -787,7 +777,7 @@ async def test_a_star_loss_alert_compares_the_newest_light_with_its_filter(
     for state in ("imaging_guiding", "guider_lost_lock") * 3:
         rig.goto(state)
         await coordinator.async_refresh()
-        await _settle()
+        await settle()
 
     assert _messages(notified) == [
         (

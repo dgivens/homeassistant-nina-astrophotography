@@ -5,6 +5,7 @@ Imports neither Home Assistant nor the integration at runtime, so both suites
 can use it.
 """
 
+import asyncio
 import json
 from pathlib import Path
 import shutil
@@ -153,6 +154,15 @@ def state_of(hass: HomeAssistant, entity_id: str) -> State:
     state = hass.states.get(entity_id)
     assert state is not None, f"{entity_id} has no state"
     return state
+
+
+async def settle() -> None:
+    """Zero-delay yields, never `async_block_till_done`: an automation run
+    parked in a wait never finishes, and under `freezer` a real sleep never
+    wakes.
+    """
+    for _ in range(50):
+        await asyncio.sleep(0)
 
 
 def run_node(driver: Path, payload: Any, *args: str) -> Any:

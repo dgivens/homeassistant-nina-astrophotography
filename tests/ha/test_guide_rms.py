@@ -9,7 +9,6 @@ reconnected and the guide star ran off in RA, up to the `GUIDER-START` its
 timed-out settle raised.
 """
 
-import asyncio
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -21,7 +20,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.nina_astrophotography.polling import FALLBACK_GUIDE_CYCLE
-from helpers import failure, load_envelope, load_fixture, state_of
+from helpers import failure, load_envelope, load_fixture, settle, state_of
 from scenarios.states import STATES
 
 RMS_TOTAL = "sensor.n_i_n_a_guider_rms_total"
@@ -241,12 +240,6 @@ GUIDING_ALERT = {
 }
 
 
-async def _settle() -> None:
-    """Zero-delay yields: a run waiting for "cleared" never finishes."""
-    for _ in range(50):
-        await asyncio.sleep(0)
-
-
 async def _guide(
     hass: HomeAssistant, entry: MockConfigEntry, rig, freezer, graphs, seconds: int
 ) -> list[tuple[int, str]]:
@@ -258,13 +251,13 @@ async def _guide(
     for graph in graphs:
         rig.respond(GRAPH, graph)
         await coordinator.async_refresh()
-        await _settle()
+        await settle()
     titles = []
     for elapsed in range(10, seconds + 1, 10):
         freezer.tick(timedelta(seconds=10))
         async_fire_time_changed(hass)
         await coordinator.async_refresh()
-        await _settle()
+        await settle()
         titles += [(elapsed, call.data["title"]) for call in notified[len(titles) :]]
     return titles
 
@@ -275,7 +268,9 @@ async def test_the_guiding_alert_raises_danger_on_a_captured_runaway(
     """The star running off at about 13 px a step; the after-start read's
     newest step is 202 px from the lock.
     """
-    # Served before the blueprint's setup, which lets a poll run.
+    # Timers set before `freezer` froze the clock are overdue, so installing
+    # the blueprint runs a poll; served now, the graph is not latched as not
+    # served.
     rig.respond(GRAPH, RUNAWAY[0])
     await installed("guiding_alert.yaml", GUIDING_ALERT)
 
@@ -309,11 +304,13 @@ async def test_the_guiding_alert_stays_quiet_on_captured_guiding(
     guiding: str,
     graphs: list[dict],
 ) -> None:
-    rig.goto(set_up)
+    """Guards against captured steady guiding or a jolt alerting through the
+    runaway tier end to end.
+    """
+    rig.goto(guiding)
     rig.respond(GRAPH, graphs[0])
     await set_up_at(hass, config_entry, rig, set_up)
     rig.goto(guiding)
-    rig.respond(GRAPH, graphs[0])
     await installed("guiding_alert.yaml", GUIDING_ALERT)
 
     assert await _guide(hass, config_entry, rig, freezer, graphs, 120) == []

@@ -7,8 +7,8 @@ blueprint:
     0.9 × the early warning for 10 minutes. While the guider reports no pixel
     scale, RMS is judged only against a fixed danger limit. A guide star
     running away from its lock raises danger after a short hold of its own.
-    It only sends notifications. The integration's reference docs cover the limits, holds
-    and cooldown.
+    It only sends notifications. The integration's reference docs cover the
+    limits, holds and cooldown.
   domain: automation
   author: dgivens
   homeassistant:
@@ -148,10 +148,11 @@ variables:
   # `this` is read before a restart cancels the run waiting for "cleared".
   was_waiting: "{{ (this.attributes.current | default(0)) > 0 }}"
 
-# An unknown RMS is false, which restarts a hold. A hold lasts at least twice
-# the RMS window, which a `for:` template reads as the hold begins. The early
-# warning's runs a second longer, so where the holds tie, danger alerts first
-# and the early warning is held back as a stretch already alerted on.
+# An unknown RMS is false, which restarts a hold. A hold other than the
+# runaway tier's lasts at least twice the RMS window, which a `for:` template
+# reads as the hold begins. The early warning's runs a second longer, so where
+# the holds tie, danger alerts first and the early warning is held back as a
+# stretch already alerted on.
 triggers:
   - id: early_warning
     trigger: template
@@ -190,8 +191,9 @@ triggers:
       seconds: >-
         {% set window = state_attr(rms_sensor, 'window_s') %}
         {{ [sustained_minutes * 60, 2 * window if window is number else 0] | max }}
-  # Without the window floor: `runaway` holds only while the star is still off
-  # its lock, so one bad step left in the window cannot keep it true.
+  # Without the window floor: `runaway` is true only while the newest step is
+  # beyond 5 guide px and at least as far off as the step that completed the
+  # runaway, so one bad step left in the window cannot keep it true.
   - id: runaway
     trigger: template
     value_template: >-
