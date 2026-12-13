@@ -5,6 +5,7 @@ places its steps where its arithmetic is plain, and no capture holds a list
 cleared or renumbered. `tests/ha/test_guide_rms.py` reads captured ones.
 """
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -422,3 +423,85 @@ def test_a_run_under_way_at_the_first_poll_is_whole_once_a_window_old(
     run = GuideRun()
     total = poll(run, 0, read=graph(steps(1, 100, 0.2)), start=start, stop=start - 60)
     assert (total is not None) == reading
+
+
+def _runaway_resumed(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    return GUIDING
+
+
+def _normal_run(run: GuideRun) -> GuiderModel:
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 124, 0.2)), start=15, stop=-5)
+    return GUIDING
+
+
+def _settling(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, steps(101, 140, 0.2)), stop=-5)
+    return GUIDING
+
+
+# These two read while settling only once a runaway has latched.
+
+
+def _gust_back_on_the_lock(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    gust = [(106, 8.0, 0.0), (107, 14.0, 0.0), (108, 22.0, 0.0), (109, 0.3, 0.0)]
+    poll(run, 40, read=graph(OLD, steps(101, 105, 0.2), gust), stop=-5)
+    return GUIDING
+
+
+def _held_off_the_lock(run: GuideRun) -> GuiderModel:
+    """Backlash holding Dec 6 px off, after an excursion that latched."""
+    resumed(run)
+    excursion = [(106, 7.0, 0.0), (107, 10.0, 0.0), (108, 14.0, 0.0)]
+    excursion += [(109, 9.0, 0.0), (110, 4.0, 0.0)]
+    held = [(step_id, 0.0, 6.0) for step_id in range(111, 121)]
+    poll(run, 40, read=graph(OLD, steps(101, 105, 0.2), excursion), stop=-5)
+    poll(run, 60, read=graph(OLD, steps(101, 105, 0.2), excursion, held), stop=-5)
+    return GUIDING
+
+
+def _lost_lock(run: GuideRun) -> GuiderModel:
+    _runaway_resumed(run)
+    poll(run, 45, LOST, stop=-5)
+    return LOST
+
+
+def _new_lock(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 108)), stop=-5)
+    poll(run, 50, read=graph(OLD, runaway(101, 108), steps(109, 112, 0.3)), stop=-5)
+    poll(run, 70, read=graph(OLD, runaway(101, 108), steps(109, 128, 0.3)), stop=-5)
+    return GUIDING
+
+
+@pytest.mark.parametrize(
+    ("scenario", "runaway"),
+    [
+        (_runaway_resumed, True),
+        (_normal_run, False),
+        (_settling, None),
+        (_gust_back_on_the_lock, False),
+        (_held_off_the_lock, False),
+        (_lost_lock, None),
+        (_new_lock, False),
+    ],
+    ids=[
+        "running away",
+        "a normal run",
+        "settling",
+        "a gust back on the lock",
+        "held off the lock nearer than the runaway",
+        "lost lock",
+        "a new lock",
+    ],
+)
+def test_runaway_is_set_only_while_latched_and_off_lock(
+    scenario: Callable[[GuideRun], GuiderModel], runaway: bool | None
+) -> None:
+    run = GuideRun()
+    guider = scenario(run)
+    assert run.rms(guider, at(80)).runaway is runaway

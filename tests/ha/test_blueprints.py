@@ -96,6 +96,7 @@ OPTIONAL: dict[str, dict[str, object]] = {
     "guiding_alert.yaml": {
         "rms_threshold": 2.0,
         "sustained_minutes": 3,
+        "runaway_minutes": 0,
         "warn_minutes": 0,
         "star_losses": 0,
         "cooldown_minutes": 30,
@@ -192,6 +193,7 @@ RELEASED: dict[str, frozenset[str]] = {
             "notify_target",
             "rms_sensor",
             "rms_threshold",
+            "runaway_minutes",
             "star_losses",
             "sustained_minutes",
             "warn_minutes",

@@ -5,9 +5,10 @@ blueprint:
     derived from your imaging scale, and when the guide star keeps dropping
     out. After an RMS alert, it sends "cleared" once the RMS has stayed under
     0.9 × the early warning for 10 minutes. While the guider reports no pixel
-    scale, RMS is judged only against a fixed danger limit. It only sends
-    notifications. The integration's reference docs cover the limits, holds
-    and cooldown.
+    scale, RMS is judged only against a fixed danger limit. A guide star
+    running away from its lock raises danger after a short hold of its own.
+    It only sends notifications. The integration's reference docs cover the
+    limits, holds and cooldown.
   domain: automation
   author: dgivens
   homeassistant:
@@ -64,6 +65,20 @@ blueprint:
               min: 1
               max: 30
               unit_of_measurement: min
+        runaway_minutes:
+          name: Runaway danger after
+          description: >
+            How long the guide star must keep running away from its lock, with
+            RMS past the danger limit, before danger alerts. It ignores the
+            twice-the-window floor, which exists for single bad steps. 0 turns
+            it off.
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 10
+              step: 0.5
+              unit_of_measurement: min
         warn_minutes:
           name: Early warning after
           description: >
@@ -114,6 +129,7 @@ trigger_variables:
   rms_threshold: !input rms_threshold
   warn_minutes: !input warn_minutes
   sustained_minutes: !input sustained_minutes
+  runaway_minutes: !input runaway_minutes
   star_losses: !input star_losses
   cooldown_minutes: !input cooldown_minutes
   # 0 follows the sensor's limits.
@@ -132,10 +148,11 @@ variables:
   # `this` is read before a restart cancels the run waiting for "cleared".
   was_waiting: "{{ (this.attributes.current | default(0)) > 0 }}"
 
-# An unknown RMS is false, which restarts a hold. A hold lasts at least twice
-# the RMS window, which a `for:` template reads as the hold begins. The early
-# warning's runs a second longer, so where the holds tie, danger alerts first
-# and the early warning is held back as a stretch already alerted on.
+# An unknown RMS is false, which restarts a hold. A hold other than the
+# runaway tier's lasts at least twice the RMS window, which a `for:` template
+# reads as the hold begins. The early warning's runs a second longer, so where
+# the holds tie, danger alerts first and the early warning is held back as a
+# stretch already alerted on.
 triggers:
   - id: early_warning
     trigger: template
@@ -174,6 +191,23 @@ triggers:
       seconds: >-
         {% set window = state_attr(rms_sensor, 'window_s') %}
         {{ [sustained_minutes * 60, 2 * window if window is number else 0] | max }}
+  # Without the window floor: `runaway` is true only while the newest step is
+  # beyond 5 guide px and at least as far off as the step that completed the
+  # runaway, so one bad step left in the window cannot keep it true.
+  - id: runaway
+    trigger: template
+    value_template: >-
+      {% set limit = fixed_danger if fixed_danger > 0
+         else state_attr(rms_sensor, 'rms_danger') %}
+      {% set r = states(rms_sensor) | float(none) %}
+      {% set ra = state_attr(rms_sensor, 'rms_ra') %}
+      {% set dec = state_attr(rms_sensor, 'rms_dec') %}
+      {{ runaway_minutes > 0 and state_attr(rms_sensor, 'runaway') == true
+         and limit is number and (r is number and r > limit
+         or ra is number and ra > limit / 2 ** 0.5
+         or dec is number and dec > limit / 2 ** 0.5) }}
+    for:
+      seconds: "{{ runaway_minutes * 60 }}"
   # Fires on every change, so a loss the cooldown held back goes out with the
   # next one.
   - id: star_losses
@@ -202,7 +236,7 @@ conditions:
     condition: or
     conditions:
       - condition: trigger
-        id: danger
+        id: [danger, runaway]
       - condition: template
         value_template: >
           {{ last_alert is none
@@ -218,7 +252,8 @@ actions:
   - variables:
       kind: >-
         {% set id = trigger.id | default('') %}
-        {{ id if id in ['early_warning', 'danger', 'star_losses'] else 'manual' }}
+        {{ id if id in ['early_warning', 'danger', 'runaway', 'star_losses']
+           else 'manual' }}
       # The messages' figures, in guide pixels where not judged.
       readings: &readings >-
         {%- set scale = state_attr(rms_sensor, 'image_scale') if judged else none %}
@@ -259,6 +294,7 @@ actions:
       title: >-
         {{ {'early_warning': '⚠️ Guiding: early warning',
             'danger': '🚨 Guiding: hurting the subs',
+            'runaway': '🚨 Guide star running away',
             'star_losses': '⚠️ Guide star keeps dropping'}.get(kind,
             'Guiding') }}
       message: >-
@@ -303,6 +339,12 @@ actions:
             ~ (trigger.for.total_seconds() / 60) | round | int ~ ' minutes'
             ~ (': ' ~ read.over | join(', ') if read.over else '') ~ '. '
             ~ read.text[:1] | upper ~ read.text[1:] ~ '.' }}
+        {%- elif kind == 'runaway' %}
+        {%- set held = trigger.for.total_seconds() / 60 %}
+        {{- 'The guide star has been running away from its lock for '
+            ~ '%g' | format(held) ~ (' minute' if held == 1 else ' minutes')
+            ~ (': ' ~ read.over | join(', ') if read.over else '') ~ '. '
+            ~ read.text[:1] | upper ~ read.text[1:] ~ '.' }}
         {%- else %}
         {{- 'Guide RMS: ' ~ read.text ~ '. Early warning ' ~ read.ew
             ~ ', danger limit ' ~ read.danger ~ '.' }}
@@ -312,7 +354,7 @@ actions:
   - alias: "After an RMS alert, or one that replaced its wait, wait for it to clear"
     condition: template
     value_template: >
-      {{ (kind in ['early_warning', 'danger'] or was_waiting)
+      {{ (kind in ['early_warning', 'danger', 'runaway'] or was_waiting)
          and early_warning is number }}
   - wait_for_trigger:
       - id: cleared

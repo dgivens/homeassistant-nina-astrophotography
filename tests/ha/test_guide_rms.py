@@ -13,10 +13,14 @@ from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.nina_astrophotography.polling import FALLBACK_GUIDE_CYCLE
-from helpers import failure, load_envelope, load_fixture, state_of
+from helpers import failure, load_envelope, load_fixture, settle, state_of
 from scenarios.states import STATES
 
 RMS_TOTAL = "sensor.n_i_n_a_guider_rms_total"
@@ -122,6 +126,31 @@ async def test_a_run_resumed_steadily_reads_unknown_while_it_settles(
     assert readings == ["unknown"] * 3
 
 
+@pytest.mark.parametrize(
+    ("graphs", "runaway"),
+    [(RUNAWAY, True), ((AT_START, AFTER_19, AFTER_48), None)],
+    ids=["running away", "settling steadily"],
+)
+async def test_the_rms_says_whether_a_resumed_runs_star_is_running_away(
+    hass: HomeAssistant, config_entry, rig, resuming, graphs, runaway: bool | None
+) -> None:
+    for graph in graphs:
+        rig.respond(GRAPH, graph)
+        await _poll(hass, config_entry)
+
+    assert state_of(hass, RMS_TOTAL).attributes["runaway"] is runaway
+
+
+async def test_a_one_frame_jolt_is_no_runaway(
+    hass: HomeAssistant, config_entry, rig, set_up_at
+) -> None:
+    rig.goto("imaging_guiding")
+    rig.respond(GRAPH, JOLTED)
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+
+    assert state_of(hass, RMS_TOTAL).attributes["runaway"] is False
+
+
 async def test_a_one_frame_jolt_is_left_out_of_the_rms(
     hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:
@@ -202,3 +231,86 @@ async def test_without_the_graph_ninas_rms_waits_a_window_from_the_start(
 
     assert [at_start, after_a_window] == ["unknown", "unknown"]
     assert float(after_two) == pytest.approx(LEFTOVER)
+
+
+GUIDING_ALERT = {
+    "rms_sensor": RMS_TOTAL,
+    "guider_status": "sensor.n_i_n_a_guider_status",
+    "notify_target": ["notify.phone"],
+}
+
+
+async def _guide(
+    hass: HomeAssistant, entry: MockConfigEntry, rig, freezer, graphs, seconds: int
+) -> list[tuple[int, str]]:
+    """Serve `graphs` a poll each, then the last for `seconds` of 10 s polls;
+    each notification's title, with the seconds since the graphs were served.
+    """
+    notified = async_mock_service(hass, "notify", "send_message")
+    coordinator = entry.runtime_data.coordinator
+    for graph in graphs:
+        rig.respond(GRAPH, graph)
+        await coordinator.async_refresh()
+        await settle()
+    titles = []
+    for elapsed in range(10, seconds + 1, 10):
+        freezer.tick(timedelta(seconds=10))
+        async_fire_time_changed(hass)
+        await coordinator.async_refresh()
+        await settle()
+        titles += [(elapsed, call.data["title"]) for call in notified[len(titles) :]]
+    return titles
+
+
+async def test_the_guiding_alert_raises_danger_on_a_captured_runaway(
+    hass: HomeAssistant, config_entry, rig, resuming, installed, freezer
+) -> None:
+    """The star running off at about 13 px a step; the after-start read's
+    newest step is 202 px from the lock.
+    """
+    # Timers set before `freezer` froze the clock are overdue, so installing
+    # the blueprint runs a poll; served now, the graph is not latched as not
+    # served.
+    rig.respond(GRAPH, RUNAWAY[0])
+    await installed("guiding_alert.yaml", GUIDING_ALERT)
+
+    titles = await _guide(
+        hass, config_entry, rig, freezer, [*RUNAWAY, RUNAWAY_AFTER_START], 120
+    )
+
+    assert titles[:1] == [(60, "🚨 Guide star running away")]
+
+
+@pytest.mark.parametrize(
+    ("set_up", "guiding", "graphs"),
+    [
+        (
+            "scheduler_waiting_lost_lock",
+            "guider_guiding_after_stop",
+            [AT_START, AFTER_19, AFTER_48],
+        ),
+        ("imaging_guiding", "imaging_guiding", [JOLTED]),
+    ],
+    ids=["a steady resume", "a one-frame jolt"],
+)
+async def test_the_guiding_alert_stays_quiet_on_captured_guiding(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    set_up_at,
+    installed,
+    freezer,
+    set_up: str,
+    guiding: str,
+    graphs: list[dict],
+) -> None:
+    """Guards against captured steady guiding or a jolt alerting through the
+    runaway tier end to end.
+    """
+    rig.goto(guiding)
+    rig.respond(GRAPH, graphs[0])
+    await set_up_at(hass, config_entry, rig, set_up)
+    rig.goto(guiding)
+    await installed("guiding_alert.yaml", GUIDING_ALERT)
+
+    assert await _guide(hass, config_entry, rig, freezer, graphs, 120) == []

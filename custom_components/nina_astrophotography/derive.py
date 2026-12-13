@@ -173,6 +173,13 @@ def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
     a runaway grows away from it. A star swapped for a hot pixel at a constant
     offset is not one, and its RMS is near 0 anyway.
     """
+    return guide_runaway_end(ra_px, dec_px) is not None
+
+
+def guide_runaway_end(ra_px: Sequence[float], dec_px: Sequence[float]) -> int | None:
+    """The index of the step that completes the first runaway
+    `guide_runaway` finds, or `None`.
+    """
     distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
     growing = 0
     for index, distance in enumerate(distances):
@@ -183,8 +190,8 @@ def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
         else:
             growing = 1
         if growing >= RUNAWAY_STEPS:
-            return True
-    return False
+            return index
+    return None
 
 
 def guide_new_lock(

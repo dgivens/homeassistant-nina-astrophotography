@@ -31,7 +31,7 @@ from .derive import (
     guide_jolts,
     guide_new_lock,
     guide_rms,
-    guide_runaway,
+    guide_runaway_end,
 )
 from .session import CoverMove
 
@@ -298,6 +298,10 @@ class GuideRms:
     run is that long; not the span it is over now, which is `run_steps`."""
     guide_cycle_s: float | None = None
     """Seconds between guide steps."""
+    runaway: bool | None = None
+    """Whether the run's guide star ran away (`derive.guide_runaway`) and its
+    newest step is beyond `RUNAWAY_FLOOR_PX` and at least as far off as the
+    step that completed the runaway; `None` like `run_steps`."""
 
     @property
     def window_s(self) -> float | None:
@@ -368,7 +372,9 @@ class GuideRun:
         self._boundary_due = False
         self._boundary: int | None = None
         self._runaway_from: int | None = None
+        self._runaway_px = 0.0
         self._off_lock = False
+        self._running_away = False
         self._graph: GuideGraph | None = None
         self._history_size: int | None = None
         self._newest: int | None = None
@@ -470,15 +476,24 @@ class GuideRun:
                 self._boundary_due = False
                 self._boundary = run[lock].id - 1
                 run = run[lock:]
-        if self._runaway_from is None and guide_runaway(
-            [step.ra_px for step in run], [step.dec_px for step in run]
-        ):
-            self._runaway_from = next(
-                (step.id for step in run if prior is None or step.id > prior),
-                run[-1].id,
+        if self._runaway_from is None:
+            end = guide_runaway_end(
+                [step.ra_px for step in run], [step.dec_px for step in run]
             )
-        self._off_lock = bool(run) and (
-            math.hypot(run[-1].ra_px, run[-1].dec_px) > RUNAWAY_FLOOR_PX
+            if end is not None:
+                self._runaway_from = next(
+                    (step.id for step in run if prior is None or step.id > prior),
+                    run[-1].id,
+                )
+                self._runaway_px = math.hypot(run[end].ra_px, run[end].dec_px)
+        newest_px = math.hypot(run[-1].ra_px, run[-1].dec_px) if run else 0.0
+        self._off_lock = newest_px > RUNAWAY_FLOOR_PX
+        # A runaway grows; a star held off the lock nearer than where the
+        # runaway was first seen is not running away now.
+        self._running_away = (
+            self._runaway_from is not None
+            and self._off_lock
+            and newest_px >= self._runaway_px
         )
 
     def read_failed(self) -> None:
@@ -534,6 +549,7 @@ class GuideRun:
             dec=dec,
             run_steps=len(kept),
             outlier_steps=len(jolts),
+            runaway=self._running_away,
         )
 
     def _run(self, graph: GuideGraph) -> list[GuideStep]:
@@ -569,7 +585,9 @@ class GuideRun:
         self._boundary_due = True
         self._boundary = None
         self._runaway_from = None
+        self._runaway_px = 0.0
         self._off_lock = False
+        self._running_away = False
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.
