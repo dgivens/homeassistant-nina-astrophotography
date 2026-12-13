@@ -24,7 +24,7 @@ from .api.models import (
     SequenceWaitKind,
     WeatherModel,
 )
-from .derive import guide_jolts, guide_rms
+from .derive import RUNAWAY_STEPS, guide_jolts, guide_rms, guide_runaway
 from .session import CoverMove
 
 
@@ -328,6 +328,12 @@ class GuideRun:
     and the RMS leaves out one-frame jolts (`derive.guide_jolts`), which
     N.I.N.A.'s figure keeps.
 
+    A run whose guide star runs away (`derive.guide_runaway`) is judged at
+    once, settling or not and from as few as `RUNAWAY_STEPS` steps, until the
+    next interruption. N.I.N.A. raises `GUIDER-START` when a settle times out
+    as well as when it settles, so for such a run a start ends the settle
+    without moving its beginning.
+
     Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
     twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
     figure can be over up to about twice `HistorySize` steps.
@@ -346,6 +352,7 @@ class GuideRun:
         self._unwatched = False
         self._boundary_due = False
         self._boundary: int | None = None
+        self._runaway = False
         self._graph: GuideGraph | None = None
         self._history_size: int | None = None
         self._newest: int | None = None
@@ -398,7 +405,11 @@ class GuideRun:
                 self._begin(at, settling=True)
         elif self._settling and self._since is not None:
             if start is not None and start > self._since:
-                self._begin(start)
+                if self._runaway:
+                    # A settle that times out raises a start too.
+                    self._settling = False
+                else:
+                    self._begin(start)
             elif at - self._since > SETTLE_WAIT:
                 self._settling = False
 
@@ -421,6 +432,11 @@ class GuideRun:
         self._newest = newest
         self._read_at = at
         self._graph = graph
+        if not self._runaway and not self._boundary_due:
+            run = self._run(graph)
+            self._runaway = guide_runaway(
+                [step.ra_px for step in run], [step.dec_px for step in run]
+            )
 
     def read_failed(self) -> None:
         """The graph cannot be read: not served, or in a shape the mapper does
@@ -449,7 +465,7 @@ class GuideRun:
             guider is None
             or not guider.guiding
             or self._since is None
-            or self._settling
+            or (self._settling and not self._runaway)
         ):
             return unknown
         if graph is None:
@@ -459,12 +475,9 @@ class GuideRun:
                 unknown, total=guider.rms_total, ra=guider.rms_ra, dec=guider.rms_dec
             )
         pixel_scale = graph.pixel_scale or guider.pixel_scale
-        real = _guide_steps(graph)
-        steps = real[-history:] if history is not None else real
-        run = [
-            step for step in steps if self._boundary is None or step.id > self._boundary
-        ]
-        if self._boundary_due or pixel_scale is None or len(run) < MIN_RUN_STEPS:
+        run = self._run(graph)
+        fewest = RUNAWAY_STEPS if self._runaway else MIN_RUN_STEPS
+        if self._boundary_due or pixel_scale is None or len(run) < fewest:
             return unknown
         jolts = guide_jolts([step.ra_px for step in run], [step.dec_px for step in run])
         kept = [step for index, step in enumerate(run) if index not in jolts]
@@ -479,6 +492,14 @@ class GuideRun:
             run_steps=len(kept),
             outlier_steps=len(jolts),
         )
+
+    def _run(self, graph: GuideGraph) -> list[GuideStep]:
+        """The run's steps in N.I.N.A.'s window."""
+        real = _guide_steps(graph)
+        steps = real[-self._history_size :] if self._history_size is not None else real
+        return [
+            step for step in steps if self._boundary is None or step.id > self._boundary
+        ]
 
     def _lasted_window(self, now: datetime, windows: int = 1) -> bool:
         """Whether the run has lasted `windows` of N.I.N.A.'s window."""
@@ -504,6 +525,7 @@ class GuideRun:
         self._unwatched = unwatched
         self._boundary_due = True
         self._boundary = None
+        self._runaway = False
 
 
 # What N.I.N.A. reports a cover moving, or stuck, as; and a driver's fault.

@@ -148,6 +148,37 @@ def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[in
     return frozenset(jolts) if len(jolts) <= allowed else frozenset()
 
 
+# The fewest consecutive steps, each farther from the lock than the last, that
+# are a guide star running away rather than scatter.
+RUNAWAY_STEPS = 3
+# Each of them beyond this: past a resumed run's settle, a jolt's recovery and
+# ordinary scatter on a fine guide scale. In guide pixels, so the same whatever
+# the imaging camera's scale.
+RUNAWAY_FLOOR_PX = 5.0
+
+
+def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
+    """Whether some `RUNAWAY_STEPS` consecutive steps are each beyond
+    `RUNAWAY_FLOOR_PX` from the lock and each farther than the step before.
+
+    A settle converges toward the lock and a jolt's recovery falls back to it;
+    a runaway grows away from it. A star swapped for a hot pixel at a constant
+    offset is not one, and its RMS is near 0 anyway.
+    """
+    distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
+    growing = 0
+    for index, distance in enumerate(distances):
+        if distance <= RUNAWAY_FLOOR_PX:
+            growing = 0
+        elif growing and distance > distances[index - 1]:
+            growing += 1
+        else:
+            growing = 1
+        if growing >= RUNAWAY_STEPS:
+            return True
+    return False
+
+
 def hours_to_meridian(
     right_ascension_hours: float, sidereal_time_hours: float
 ) -> float:

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from nina_astrophotography.api.models import GuideGraph, GuiderModel
 from nina_astrophotography.api.v2.mapper import map_equipment_info, map_guide_graph
+from nina_astrophotography.derive import RUNAWAY_STEPS
 from nina_astrophotography.polling import (
     FALLBACK_GUIDE_CYCLE,
     MIN_RUN_STEPS,
@@ -53,6 +54,14 @@ def graph(
 
 
 OLD = steps(1, 100, 3.0)  # the run before: a wide swing
+
+
+def runaway(first: int, last: int) -> list[tuple[int, float, float]]:
+    """Ids `first`..`last`, RA 12 px farther from the lock at each."""
+    return [
+        (step_id, 12.0 * (step_id - first + 1), -2.0)
+        for step_id in range(first, last + 1)
+    ]
 
 
 def poll(
@@ -194,6 +203,69 @@ def test_guiding_resumed_reads_nothing_until_its_start_has_settled(
         run, seconds, read=graph(OLD, steps(101, 140, 0.2)), start=start, stop=-5
     )
     assert (total is not None) == reading
+
+
+def resumed(run: GuideRun) -> None:
+    """Stopped at 0, then guiding again from 30 and settling, its start not
+    raised, with the run before's steps still listed.
+    """
+    poll(run, 0, STOPPED, stop=-5)
+    poll(run, 30, read=graph(OLD), stop=-5)
+
+
+@pytest.mark.parametrize(
+    ("new_steps", "reading"), [(RUNAWAY_STEPS - 1, False), (RUNAWAY_STEPS, True)]
+)
+def test_a_runaway_reads_while_settling_once_it_has_enough_steps(
+    new_steps: int, reading: bool
+) -> None:
+    run = GuideRun()
+    resumed(run)
+    total = poll(run, 40, read=graph(OLD, runaway(101, 100 + new_steps)), stop=-5)
+    assert (total is not None) == reading
+
+
+def test_a_start_after_a_runaway_keeps_the_runs_steps() -> None:
+    """N.I.N.A. raises `GUIDER-START` when a settle times out, too."""
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    poll(run, 60, read=graph(OLD, runaway(101, 110)), start=55, stop=-5)
+    assert run.rms(GUIDING, at(60)).run_steps == 10
+
+
+def test_a_runaway_that_stops_growing_still_reads() -> None:
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    held = [(step_id, 36.0, -2.0) for step_id in range(104, 110)]
+    total = poll(run, 60, read=graph(OLD, runaway(101, 103), held), stop=-5)
+    assert total is not None
+
+
+def test_a_run_resumed_after_a_runaway_settles_again() -> None:
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    poll(run, 50, STOPPED, stop=45)
+    poll(run, 70, read=graph(OLD, runaway(101, 103)), stop=45)
+    total = poll(
+        run, 90, read=graph(OLD, runaway(101, 103), steps(104, 140, 0.2)), stop=45
+    )
+    assert total is None
+
+
+def test_a_runaway_after_the_start_reads_before_the_run_has_enough_steps() -> None:
+    run = GuideRun()
+    restarted(run)
+    total = poll(
+        run,
+        40,
+        read=graph(OLD, steps(101, 105, 0.2), runaway(106, 108)),
+        start=15,
+        stop=-5,
+    )
+    assert total is not None
 
 
 def test_the_guide_cycle_is_steps_added_over_time_between_reads() -> None:

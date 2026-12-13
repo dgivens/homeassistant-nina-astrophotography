@@ -6,10 +6,12 @@ from nina_astrophotography.api.v2.mapper import map_guide_graph
 from nina_astrophotography.derive import (
     JOLT_MIN_STEPS,
     MAX_RECOVERY_STEPS,
+    RUNAWAY_FLOOR_PX,
     dew_point,
     flip_offset_minutes,
     guide_jolts,
     guide_rms,
+    guide_runaway,
     hfr_arcsec,
     hours_to_meridian,
     image_scale_arcsec_per_px,
@@ -336,6 +338,35 @@ def test_a_jolt_is_at_least_the_floor_when_guiding_is_near_perfect(
     ra = [0.0] * 30
     ra[10] = distance
     assert (10 in guide_jolts(ra, [0.0] * 30)) is is_jolt
+
+
+@pytest.mark.parametrize(
+    ("distances", "runaway"),
+    [
+        ([12.0, 22.0, 34.0, 47.0], True),
+        ([0.3, 6.0, 9.0, 14.0, 0.4, 0.2], True),
+        ([0.3, 0.2, 9.0, 14.0], False),
+        ([RUNAWAY_FLOOR_PX, 9.0, 14.0], False),
+        ([6.0, 6.0, 7.0], False),
+        ([12.0, 4.0, 3.0], False),
+        ([0.2, 0.3, 0.5, 12.0], False),
+        ([20.0, 12.0, 7.0, 4.0], False),
+    ],
+    ids=[
+        "linear runaway",
+        "runaway earlier in the list",
+        "only two growing",
+        "first at the floor",
+        "equal distances",
+        "jolt then recovery",
+        "one jolt",
+        "converging to the lock",
+    ],
+)
+def test_a_guide_runaway_is_steps_growing_beyond_the_floor(
+    distances: list[float], runaway: bool
+) -> None:
+    assert guide_runaway(distances, [0.0] * len(distances)) is runaway
 
 
 def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:

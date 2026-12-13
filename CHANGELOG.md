@@ -44,6 +44,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   out too, and a runaway's first step can count up to six steps late.
   `sensor.<instance>_guider_rms_total` carries `outlier_steps`, the steps left
   out, which is recorded. `nina_rms_total` keeps N.I.N.A.'s own figure.
+- **Guide RMS reads a runaway guide star at once after a resume** (#423).
+  While a resumed run settled, or had fewer than 20 steps, the RMS sensors
+  read `unknown` even with the guide star running off, so the guiding alert
+  could not raise danger when it mattered most. A run with three steps in a
+  row each more than 5 guide pixels from the lock and each farther than the
+  last reads as soon as it has them, settled or not, and keeps reading until
+  guiding is next interrupted. The `GUIDER-START` N.I.N.A. raises when such a
+  run's settle times out ends the settle without restarting the run, so its
+  steps still count. `run_steps` can be as few as 3 for such a run.
 
 ## [2.12.0] - 2026-12-07
 

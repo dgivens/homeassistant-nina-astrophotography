@@ -699,6 +699,10 @@ dither cannot alert on its own; while `window_s` is unknown, the hold set
 applies alone. The RMS reads `unknown` whenever PHD2 is not guiding, which
 restarts a hold, and after a restart until N.I.N.A. reports the start settled
 and the run has 20 steps of its own, so the run before cannot carry into it.
+A run whose guide star runs away, three steps in a row each more than 5 guide
+pixels from the lock and each farther than the last, reads as soon as it has
+them, settled or not, until guiding is next interrupted; the `GUIDER-START`
+N.I.N.A. raises when its settle times out does not restart it.
 A dither, or a sequence starting a guider that is already guiding, continues
 the run. A `LostLock` the guider is hunting out of continues it too, unless it has held
 for ten minutes, when it reads as a stop. Where N.I.N.A. does not serve its
@@ -1395,7 +1399,8 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   the RA and Dec RMS sensors so the alert can read everything from one entity.
   The RMS sensors cover the current guiding run (see
   [the guiding alert](#the-guiding-alert-blueprint)), and `run_steps` is how
-  many guide steps the RMS is over now. `outlier_steps` is how many steps of
+  many guide steps the RMS is over now, as few as 3 for a run whose guide star
+  runs away. `outlier_steps` is how many steps of
   the window it leaves out as one-frame jolts.
   `nina_rms_total` is N.I.N.A.'s own total RMS, the figure its guider graph
   shows, over its last `window_steps` steps whichever run took them, jolts
