@@ -176,7 +176,8 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
     steps of whichever run took them, jolts included; `window_s` is that
     window in seconds, at `guide_cycle_s` per step. `window_steps` and
     `window_s` are the full window the RMS settles to once a run is that long,
-    not the span it is over now.
+    not the span it is over now. `runaway` is whether the guide star is running
+    away from its lock and is still off it.
     """
     image_scale = _image_scale(data)
     guider_pixel_scale = read_field("guider", "pixel_scale")(data)
@@ -191,6 +192,7 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
         "rms_dec": rms.dec,
         "run_steps": rms.run_steps,
         "outlier_steps": rms.outlier_steps,
+        "runaway": rms.runaway,
         "nina_rms_total": rms.nina_total,
         "window_steps": rms.window_steps,
         "guide_cycle_s": rms.guide_cycle_s,
@@ -1050,7 +1052,8 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
     # Cards read these live; recorded, each would write KBs per frame. The
     # axes and the guide RMS's comparison figures change on every poll, and
     # the axes have sensors of their own. `outlier_steps` is recorded: it is
-    # the only record of what the RMS left out.
+    # the only record of what the RMS left out; so is `runaway`, which explains
+    # a past alert.
     _unrecorded_attributes = frozenset(
         {
             "recent_frames",

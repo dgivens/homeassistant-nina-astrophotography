@@ -5,6 +5,7 @@ places its steps where its arithmetic is plain, and no capture holds a list
 cleared or renumbered. `tests/ha/test_guide_rms.py` reads captured ones.
 """
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -422,3 +423,70 @@ def test_a_run_under_way_at_the_first_poll_is_whole_once_a_window_old(
     run = GuideRun()
     total = poll(run, 0, read=graph(steps(1, 100, 0.2)), start=start, stop=start - 60)
     assert (total is not None) == reading
+
+
+def _runaway_resumed(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    return GUIDING
+
+
+def _normal_run(run: GuideRun) -> GuiderModel:
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 124, 0.2)), start=15, stop=-5)
+    return GUIDING
+
+
+def _settling(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, steps(101, 140, 0.2)), stop=-5)
+    return GUIDING
+
+
+def _gust_back_on_the_lock(run: GuideRun) -> GuiderModel:
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    gust = [(131, 8.0, 0.0), (132, 14.0, 0.0), (133, 22.0, 0.0), (134, 0.3, 0.0)]
+    poll(run, 70, read=graph(OLD, steps(101, 130, 0.2), gust), start=15, stop=-5)
+    return GUIDING
+
+
+def _lost_lock(run: GuideRun) -> GuiderModel:
+    _runaway_resumed(run)
+    poll(run, 45, LOST, stop=-5)
+    return LOST
+
+
+def _new_lock(run: GuideRun) -> GuiderModel:
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 108)), stop=-5)
+    poll(run, 50, read=graph(OLD, runaway(101, 108), steps(109, 112, 0.3)), stop=-5)
+    poll(run, 70, read=graph(OLD, runaway(101, 108), steps(109, 128, 0.3)), stop=-5)
+    return GUIDING
+
+
+@pytest.mark.parametrize(
+    ("scenario", "runaway"),
+    [
+        (_runaway_resumed, True),
+        (_normal_run, False),
+        (_settling, None),
+        (_gust_back_on_the_lock, False),
+        (_lost_lock, None),
+        (_new_lock, False),
+    ],
+    ids=[
+        "running away",
+        "a normal run",
+        "settling",
+        "a gust back on the lock",
+        "lost lock",
+        "a new lock",
+    ],
+)
+def test_runaway_is_set_only_while_latched_and_off_lock(
+    scenario: Callable[[GuideRun], GuiderModel], runaway: bool | None
+) -> None:
+    run = GuideRun()
+    guider = scenario(run)
+    assert run.rms(guider, at(80)).runaway is runaway

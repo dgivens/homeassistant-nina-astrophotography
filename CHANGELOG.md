@@ -10,6 +10,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 - **`scripts/capture_fixtures.py` records `/equipment/guider/graph`** (#416),
   the guide steps N.I.N.A. holds.
+- **The guiding alert raises danger when the guide star runs away** (#425). It
+  fires after 1 minute (*Runaway danger after*, 0 turns it off) while RMS is
+  past the danger limit and the RMS sensor's new `runaway` attribute is true:
+  the guide star is running away from its lock and is still off it. It skips
+  the twice-the-window floor the other holds keep, since a runaway is no
+  single bad step. `runaway` is recorded. Installed automations pick it up on
+  the next start through blueprint sync.
 
 ### Fixed
 

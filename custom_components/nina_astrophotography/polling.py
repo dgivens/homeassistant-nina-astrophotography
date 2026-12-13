@@ -298,6 +298,9 @@ class GuideRms:
     run is that long; not the span it is over now, which is `run_steps`."""
     guide_cycle_s: float | None = None
     """Seconds between guide steps."""
+    runaway: bool | None = None
+    """Whether the run's guide star is running away (`derive.guide_runaway`)
+    and its newest step is still off the lock; `None` like `run_steps`."""
 
     @property
     def window_s(self) -> float | None:
@@ -534,6 +537,7 @@ class GuideRun:
             dec=dec,
             run_steps=len(kept),
             outlier_steps=len(jolts),
+            runaway=self._runaway_from is not None and self._off_lock,
         )
 
     def _run(self, graph: GuideGraph) -> list[GuideStep]:

@@ -34,6 +34,9 @@ JUDGED = {
     "rms_early_warning": 1.163,
     "rms_danger": 1.551,
 }
+# A guide star running away, with a window whose 2x floor would hold danger
+# for 10 minutes.
+RUNNING_AWAY = JUDGED | {"window_s": 300.0, "runaway": True}
 NOT_JUDGED = {
     "image_scale": 1.551,
     "guider_pixel_scale": None,
@@ -52,6 +55,7 @@ SETTLED = ("0.95", "0.85", "0.42")
 
 EARLY_WARNING = "⚠️ Guiding: early warning"
 DANGER = "🚨 Guiding: hurting the subs"
+RUNAWAY = "🚨 Guide star running away"
 STAR_LOSS = "⚠️ Guide star keeps dropping"
 CLEARED = "✅ Guiding cleared"
 
@@ -307,17 +311,138 @@ async def test_an_early_warning_already_sent_is_not_repeated_for_its_stretch(
     assert _titles(notified) == [EARLY_WARNING]
 
 
+@pytest.mark.parametrize(
+    ("attributes", "hold", "title"),
+    [(JUDGED, 5.1, DANGER), (RUNNING_AWAY, 1.1, RUNAWAY)],
+    ids=["danger", "runaway"],
+)
 async def test_danger_alerts_inside_the_cooldown(
-    hass: HomeAssistant, guiding, notified, later
+    hass: HomeAssistant,
+    guiding,
+    notified,
+    later,
+    attributes: dict,
+    hold: float,
+    title: str,
 ) -> None:
     await guiding(cooldown_minutes=30)
     await _readings(hass, WARNING)
     await later(10.1)
-    await _readings(hass, DANGER_READINGS)
+    await _readings(hass, DANGER_READINGS, attributes)
 
-    await later(5.1)
+    await later(hold)
 
-    assert _titles(notified) == [EARLY_WARNING, DANGER]
+    assert _titles(notified) == [EARLY_WARNING, title]
+
+
+@pytest.mark.parametrize("minutes", [1, 2.5])
+async def test_a_runaway_alerts_after_its_own_hold_without_the_window_floor(
+    hass: HomeAssistant, guiding, notified, later, minutes: float
+) -> None:
+    await guiding(RUNNING_AWAY, runaway_minutes=minutes)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+    await later(minutes - 0.1)
+    quiet = len(notified)
+
+    await later(0.2)
+
+    assert (quiet, _titles(notified)) == (0, [RUNAWAY])
+
+
+@pytest.mark.parametrize(
+    ("readings", "attributes", "inputs"),
+    [
+        (DANGER_READINGS, RUNNING_AWAY | {"runaway": False}, {}),
+        (WARNING, RUNNING_AWAY, {}),
+        (DANGER_READINGS, RUNNING_AWAY, {"runaway_minutes": 0}),
+    ],
+    ids=["not running away", "short of danger", "turned off"],
+)
+async def test_a_runaway_alert_needs_danger_and_a_runaway(
+    hass: HomeAssistant,
+    guiding,
+    notified,
+    later,
+    readings: tuple[str, str, str],
+    attributes: dict,
+    inputs: dict,
+) -> None:
+    await guiding(attributes, **inputs)
+    await _readings(hass, readings, attributes)
+
+    await later(3)
+
+    assert notified == []
+
+
+async def test_an_unknown_rms_restarts_the_runaway_hold(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    await guiding(RUNNING_AWAY)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+    await later(0.8)
+    unknown = RUNNING_AWAY | {"runaway": None}
+    await _readings(hass, ("unknown", "unknown", "unknown"), unknown)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+    await later(0.8)
+    quiet = len(notified)
+
+    await later(0.3)
+
+    assert (quiet, _titles(notified)) == (0, [RUNAWAY])
+
+
+async def test_a_runaway_past_the_danger_hold_alerts_again_as_danger(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    await guiding(RUNNING_AWAY, warn_minutes=0)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+
+    await later(10.1, step=10)
+
+    assert _titles(notified) == [RUNAWAY, DANGER]
+
+
+async def test_a_runaway_alert_holds_back_the_early_warning_for_its_stretch(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    await guiding(RUNNING_AWAY, sustained_minutes=30)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+
+    await later(11, step=10)
+
+    assert _titles(notified) == [RUNAWAY]
+
+
+async def test_a_runaway_alert_names_what_is_past_its_limit(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    await guiding(RUNNING_AWAY)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+
+    await later(1.1)
+
+    assert _messages(notified) == [
+        (
+            "The guide star has been running away from its lock for 1 minute:"
+            " total 1.80″ (1.16 imaging px) is past the danger limit of 1.55″"
+            " (1.00 imaging px). Total 1.80″ (1.16 imaging px), RA 1.60″ (1.03"
+            " imaging px), Dec 0.83″ (0.54 imaging px)."
+        )
+    ]
+
+
+async def test_a_runaway_alert_clears_once_rms_has_stayed_low(
+    hass: HomeAssistant, guiding, notified, later
+) -> None:
+    await guiding(RUNNING_AWAY)
+    await _readings(hass, DANGER_READINGS, RUNNING_AWAY)
+    await later(1.1)
+    await _readings(hass, SETTLED, RUNNING_AWAY | {"runaway": False})
+
+    await later(10.1, step=10)
+
+    assert _titles(notified) == [RUNAWAY, CLEARED]
 
 
 @pytest.mark.parametrize(
@@ -605,6 +730,7 @@ READS = {
         "rms_ra",
         "rms_dec",
         "window_s",
+        "runaway",
     },
     "sensor.n_i_n_a_guider_status": {"star_losses_30m"},
     "sensor.n_i_n_a_last_image_hfr": {"recent_lights"},
