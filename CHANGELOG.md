@@ -31,6 +31,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   dither or other short event cannot raise one on its own. While the window is
   unknown, the hold set applies alone. The danger message gives the time
   actually held.
+- **Guide RMS leaves out one-frame jolts** (#417). A filter change between
+  exposures can leave one guide frame reading 10–15 px off, and that one frame
+  holds the RMS over the danger limit for a whole window while each sub's own
+  guiding is fine. The RMS sensors leave out a step more than ten times the
+  window's median error, at least 3 guide pixels, when the step before it is
+  normal and guiding is back within three times the median or 1.5 px,
+  whichever is larger, in at most five steps. PHD2's over-correction in those
+  steps still counts. A longer excursion counts in full, and more than two jolts
+  per hundred steps leave nothing out. The first step of any isolated
+  excursion that settles within five steps, a single gust included, is left
+  out too, and a runaway's first step can count up to six steps late.
+  `sensor.<instance>_guider_rms_total` carries `outlier_steps`, the steps left
+  out, which is recorded. `nina_rms_total` keeps N.I.N.A.'s own figure.
 
 ## [2.12.0] - 2026-12-07
 

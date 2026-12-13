@@ -4,8 +4,11 @@ from datetime import datetime
 
 from nina_astrophotography.api.v2.mapper import map_guide_graph
 from nina_astrophotography.derive import (
+    JOLT_MIN_STEPS,
+    MAX_RECOVERY_STEPS,
     dew_point,
     flip_offset_minutes,
+    guide_jolts,
     guide_rms,
     hfr_arcsec,
     hours_to_meridian,
@@ -238,6 +241,101 @@ def test_guide_rms_is_the_spread_of_each_axis_in_arcseconds(
     ra_px: list[float], dec_px: list[float], expected: tuple[float, float, float]
 ) -> None:
     assert guide_rms(ra_px, dec_px, 2.0) == pytest.approx(expected)
+
+
+def _guiding(
+    count: int, placed: dict[int, tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """`count` steps of steady guiding, 0.3 px RA and 0.2 px Dec off the lock,
+    with the `placed` ones at their indices instead.
+    """
+    steps = [(0.3 * (-1) ** index, 0.2) for index in range(count)]
+    for index, step in placed.items():
+        steps[index] = step
+    return steps
+
+
+_JOLT = (10.0, 8.0)
+_OVERSHOT = (-3.0, 0.0)
+_RECOVERED = 11 + MAX_RECOVERY_STEPS  # after a jolt at 10, the longest recovery
+
+
+def _jolts_at(*indices: int) -> dict[int, tuple[float, float]]:
+    return {
+        index: step
+        for jolt in indices
+        for index, step in ((jolt, _JOLT), (jolt + 1, _OVERSHOT))
+    }
+
+
+@pytest.mark.parametrize(
+    ("steps", "left_out"),
+    [
+        (
+            _guiding(30, {10: _JOLT} | dict.fromkeys(range(11, _RECOVERED), _OVERSHOT)),
+            {10},
+        ),
+        (
+            _guiding(
+                30, {10: _JOLT} | dict.fromkeys(range(11, _RECOVERED + 1), _OVERSHOT)
+            ),
+            set(),
+        ),
+        (_guiding(30, {i: (12.0 * (i - 19), -2.0) for i in range(20, 30)}), set()),
+        # The second jolt is inside the first's excursion, not one of its own.
+        (
+            _guiding(
+                30, dict.fromkeys(range(10, 18), (2.0, 0.0)) | {10: _JOLT, 14: _JOLT}
+            ),
+            set(),
+        ),
+        (_guiding(30, {12: (0.0, -10.0)}), {12}),
+        (_guiding(30, _jolts_at(5, 20)), {5, 20}),
+        (_guiding(30, _jolts_at(5, 15, 25)), set()),
+        (_guiding(150, _jolts_at(10, 50, 90)), {10, 50, 90}),
+        # Nothing before the run's first step says it is not a jolt.
+        (_guiding(30, {0: _JOLT, 1: _OVERSHOT}), {0}),
+        (_guiding(30, {0: (2.0, 0.0)}), set()),
+        # Left out until its recovery is over or too long.
+        (_guiding(30, {29: _JOLT}), {29}),
+        (
+            _guiding(30, {24: _JOLT} | dict.fromkeys(range(25, 30), _OVERSHOT)),
+            {24},
+        ),
+        (_guiding(30, {23: _JOLT} | dict.fromkeys(range(24, 30), _OVERSHOT)), set()),
+        (_guiding(JOLT_MIN_STEPS - 1, {10: _JOLT}), set()),
+    ],
+    ids=[
+        "jolt",
+        "recovery too long",
+        "runaway",
+        "jolt inside an excursion",
+        "dec only, negative",
+        "two jolts",
+        "too many jolts",
+        "too many scales with the window",
+        "first step",
+        "first step merely noisy",
+        "still recovering",
+        "still recovering at the cap",
+        "still recovering past the cap",
+        "too few to judge",
+    ],
+)
+def test_guide_jolts_are_lone_steps_far_off(
+    steps: list[tuple[float, float]], left_out: set[int]
+) -> None:
+    ra, dec = zip(*steps, strict=True)
+    assert guide_jolts(ra, dec) == left_out
+
+
+@pytest.mark.parametrize(("distance", "is_jolt"), [(2.5, False), (3.5, True)])
+def test_a_jolt_is_at_least_the_floor_when_guiding_is_near_perfect(
+    distance: float, is_jolt: bool
+) -> None:
+    ra = [0.0] * 30
+    ra[10] = distance
+    assert (10 in guide_jolts(ra, [0.0] * 30)) is is_jolt
 
 
 def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:
