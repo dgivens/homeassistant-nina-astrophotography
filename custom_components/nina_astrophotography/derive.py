@@ -80,8 +80,10 @@ JOLT_MIN_STEPS = 20
 # A jolt is this many times the window's median distance from the lock
 # position: guiding's own scatter stays within a few times the median.
 JOLT_FACTOR = 10
-# Nor less than this, so a window of very tight guiding takes no seeing
-# wobble for a jolt.
+# Nor less than this, so a window of very tight guiding takes no ordinary
+# scatter for a jolt. The floors are in guide pixels, whose size in arcseconds
+# varies tenfold between an off-axis guider and a guide scope; the median
+# factors set the limits except at the coarsest scales.
 JOLT_FLOOR_PX = 3.0
 # Back within this many times the median the guiding has recovered: PHD2
 # over-corrects a jolt, and the steps after it run a few pixels the other way.
@@ -89,33 +91,38 @@ RECOVERED_FACTOR = 3
 # Nor less than this, so tight guiding's recovery is not held to a fraction
 # of a pixel.
 RECOVERED_FLOOR_PX = 1.5
-# The most steps a recovery may take; a longer one is a real excursion.
+# The most steps a recovery may take; a longer one is a real excursion. In
+# steps, not seconds, as PHD2 corrects once a step.
 MAX_RECOVERY_STEPS = 5
-# More jolts than this in one window are recurring trouble, not a one-off.
-MAX_JOLTS_PER_WINDOW = 2
+# More jolts than this per hundred steps, and never fewer than this in a
+# window, are recurring trouble, not one-offs. The window is the operator's
+# `HistorySize`, so the limit scales with it.
+MAX_JOLTS_PER_100_STEPS = 2
 
 
 def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[int]:
-    """Indices of the steps that are one-frame jolts or their recovery.
+    """Indices of the steps that are one-frame jolts.
 
     A jolt is a step beyond `JOLT_FACTOR` times the window's median distance
     from the lock position while the step before it is not, such as one guide
-    frame read as the filter wheel turns. Its recovery is the steps after it
-    until one is back within `RECOVERED_FACTOR` times the median. Both are left
-    out only if the recovery takes at most `MAX_RECOVERY_STEPS`: a longer one
-    is a runaway, a drift or a run of bad steps, and every step of it is
-    kept, a jolt inside it included. More than `MAX_JOLTS_PER_WINDOW` jolts
-    leave nothing out: wind, a snagging cable or a star coming and going
-    behind cloud jolt again and again.
+    frame read during a filter change. Its recovery is the steps after it
+    until one is back within `RECOVERED_FACTOR` times the median. Only the
+    jolt is left out, and only if its recovery takes at most
+    `MAX_RECOVERY_STEPS`: the recovery is PHD2 really moving the mount in
+    answer to the false frame, often during the next exposure, so it counts.
+    A longer recovery is a runaway, a drift or a run of bad steps, and its jolt
+    counts too, as does any jolt inside it. More than `MAX_JOLTS_PER_100_STEPS`
+    jolts per hundred steps leave nothing out: wind, a snagging cable or a star
+    coming and going behind cloud jolt again and again.
+
+    An excursion that settles within `MAX_RECOVERY_STEPS` is a jolt whatever
+    caused it, so an isolated gust's first step is left out too.
 
     Each end of the window lacks a neighbour to judge by. A jolt still
     recovering at the newest end is left out until its recovery ends or runs
-    too long, so a runaway shows up to `MAX_RECOVERY_STEPS` + 1 steps late.
-    The oldest step is judged against the recovered limit: it is the run's
-    first step while the run is shorter than the window, with nothing before
-    it, and otherwise it may be recovering from a jolt that has just left the
-    window. So an excursion's last few steps can leave the window that much
-    early.
+    too long, so a runaway's first step counts up to `MAX_RECOVERY_STEPS` + 1
+    steps late; the steps after it count at once. The oldest step has no step
+    before it, so it is a jolt by its distance alone.
     """
     distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
     if len(distances) < JOLT_MIN_STEPS:
@@ -123,26 +130,22 @@ def guide_jolts(ra_px: Sequence[float], dec_px: Sequence[float]) -> frozenset[in
     typical = median(distances)
     jolt = max(JOLT_FACTOR * typical, JOLT_FLOOR_PX)
     recovered = max(RECOVERED_FACTOR * typical, RECOVERED_FLOOR_PX)
-    left_out: set[int] = set()
-    jolts = 0
+    jolts: set[int] = set()
     index = 0
     while index < len(distances):
-        distance = distances[index]
-        if index == 0:
-            candidate = distance > recovered
-        else:
-            candidate = distance > jolt and distances[index - 1] <= jolt
-        if not candidate:
+        if distances[index] <= jolt or (index > 0 and distances[index - 1] > jolt):
             index += 1
             continue
         end = index + 1
         while end < len(distances) and distances[end] > recovered:
             end += 1
         if end - index - 1 <= MAX_RECOVERY_STEPS:
-            left_out.update(range(index, end))
-            jolts += 1
+            jolts.add(index)
         index = end
-    return frozenset(left_out) if jolts <= MAX_JOLTS_PER_WINDOW else frozenset()
+    allowed = max(
+        MAX_JOLTS_PER_100_STEPS, len(distances) * MAX_JOLTS_PER_100_STEPS // 100
+    )
+    return frozenset(jolts) if len(jolts) <= allowed else frozenset()
 
 
 def hours_to_meridian(

@@ -281,8 +281,8 @@ class GuideRms:
     """The guide steps the RMS is over; fewer than `window_steps` early in a
     run, and `None` while the RMS is unknown or N.I.N.A.'s figure stands in."""
     outlier_steps: int | None = None
-    """The run's steps in the window left out of the RMS as one-frame jolts
-    and their recovery, `derive.guide_jolts`; `None` like `run_steps`."""
+    """The run's steps in the window left out of the RMS as one-frame jolts,
+    `derive.guide_jolts`; `None` like `run_steps`."""
     nina_total: float | None = None
     """N.I.N.A.'s own total, over its last `window_steps` steps of any run."""
     window_steps: int | None = None
@@ -325,8 +325,8 @@ class GuideRun:
     over the time between them.
 
     The run's steps exclude dither markers, which N.I.N.A. lists among them,
-    and the RMS leaves out one-frame jolts and their recovery
-    (`derive.guide_jolts`), which N.I.N.A.'s figure keeps.
+    and the RMS leaves out one-frame jolts (`derive.guide_jolts`), which
+    N.I.N.A.'s figure keeps.
 
     Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
     twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
@@ -464,12 +464,10 @@ class GuideRun:
         run = [
             step for step in steps if self._boundary is None or step.id > self._boundary
         ]
-        if self._boundary_due or pixel_scale is None:
+        if self._boundary_due or pixel_scale is None or len(run) < MIN_RUN_STEPS:
             return unknown
         jolts = guide_jolts([step.ra_px for step in run], [step.dec_px for step in run])
         kept = [step for index, step in enumerate(run) if index not in jolts]
-        if len(kept) < MIN_RUN_STEPS:
-            return unknown
         ra, dec, total = guide_rms(
             [step.ra_px for step in kept], [step.dec_px for step in kept], pixel_scale
         )

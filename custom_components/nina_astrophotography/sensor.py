@@ -171,11 +171,12 @@ def _rms_attributes(data: NinaData) -> Mapping[str, Any]:
     `None`. The axes ride along so one row carries everything an alert judges.
 
     `run_steps` is how many steps the RMS is over, and `outlier_steps` how
-    many of the window's it leaves out as one-frame jolts and their recovery.
-    `nina_rms_total` is N.I.N.A.'s own figure, which its UI shows, over its
-    last `window_steps` steps of whichever run took them, jolts included;
-    `window_s` is that window in seconds, at `guide_cycle_s` per step. `window_steps` and `window_s` are the full window
-    the RMS settles to once a run is that long, not the span it is over now.
+    many of the window's it leaves out as one-frame jolts. `nina_rms_total` is
+    N.I.N.A.'s own figure, which its UI shows, over its last `window_steps`
+    steps of whichever run took them, jolts included; `window_s` is that
+    window in seconds, at `guide_cycle_s` per step. `window_steps` and
+    `window_s` are the full window the RMS settles to once a run is that long,
+    not the span it is over now.
     """
     image_scale = _image_scale(data)
     guider_pixel_scale = read_field("guider", "pixel_scale")(data)
@@ -1048,7 +1049,8 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
     entity_description: NinaSensorDescription
     # Cards read these live; recorded, each would write KBs per frame. The
     # axes and the guide RMS's comparison figures change on every poll, and
-    # the axes have sensors of their own.
+    # the axes have sensors of their own. `outlier_steps` is recorded: it is
+    # the only record of what the RMS left out.
     _unrecorded_attributes = frozenset(
         {
             "recent_frames",
@@ -1056,7 +1058,6 @@ class NinaSensor(NinaDescribedEntity, SensorEntity):
             "rms_ra",
             "rms_dec",
             "run_steps",
-            "outlier_steps",
             "nina_rms_total",
             "guide_cycle_s",
             "window_s",

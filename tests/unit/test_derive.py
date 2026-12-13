@@ -260,12 +260,20 @@ _OVERSHOT = (-3.0, 0.0)
 _RECOVERED = 11 + MAX_RECOVERY_STEPS  # after a jolt at 10, the longest recovery
 
 
+def _jolts_at(*indices: int) -> dict[int, tuple[float, float]]:
+    return {
+        index: step
+        for jolt in indices
+        for index, step in ((jolt, _JOLT), (jolt + 1, _OVERSHOT))
+    }
+
+
 @pytest.mark.parametrize(
     ("steps", "left_out"),
     [
         (
             _guiding(30, {10: _JOLT} | dict.fromkeys(range(11, _RECOVERED), _OVERSHOT)),
-            set(range(10, _RECOVERED)),
+            {10},
         ),
         (
             _guiding(
@@ -281,39 +289,53 @@ _RECOVERED = 11 + MAX_RECOVERY_STEPS  # after a jolt at 10, the longest recovery
             ),
             set(),
         ),
-        (
-            _guiding(
-                30,
-                {
-                    index: step
-                    for jolt in (5, 15, 25)
-                    for index, step in ((jolt, _JOLT), (jolt + 1, _OVERSHOT))
-                },
-            ),
-            set(),
-        ),
+        (_guiding(30, {12: (0.0, -10.0)}), {12}),
+        (_guiding(30, _jolts_at(5, 20)), {5, 20}),
+        (_guiding(30, _jolts_at(5, 15, 25)), set()),
+        (_guiding(150, _jolts_at(10, 50, 90)), {10, 50, 90}),
         # Nothing before the run's first step says it is not a jolt.
-        (_guiding(30, {0: _JOLT, 1: _OVERSHOT}), {0, 1}),
+        (_guiding(30, {0: _JOLT, 1: _OVERSHOT}), {0}),
+        (_guiding(30, {0: (2.0, 0.0)}), set()),
         # Left out until its recovery is over or too long.
         (_guiding(30, {29: _JOLT}), {29}),
+        (
+            _guiding(30, {24: _JOLT} | dict.fromkeys(range(25, 30), _OVERSHOT)),
+            {24},
+        ),
+        (_guiding(30, {23: _JOLT} | dict.fromkeys(range(24, 30), _OVERSHOT)), set()),
         (_guiding(JOLT_MIN_STEPS - 1, {10: _JOLT}), set()),
     ],
     ids=[
-        "jolt and recovery",
+        "jolt",
         "recovery too long",
         "runaway",
         "jolt inside an excursion",
+        "dec only, negative",
+        "two jolts",
         "too many jolts",
+        "too many scales with the window",
         "first step",
+        "first step merely noisy",
         "still recovering",
+        "still recovering at the cap",
+        "still recovering past the cap",
         "too few to judge",
     ],
 )
-def test_guide_jolts_are_lone_steps_far_off_and_their_recovery(
+def test_guide_jolts_are_lone_steps_far_off(
     steps: list[tuple[float, float]], left_out: set[int]
 ) -> None:
     ra, dec = zip(*steps, strict=True)
     assert guide_jolts(ra, dec) == left_out
+
+
+@pytest.mark.parametrize(("distance", "is_jolt"), [(2.5, False), (3.5, True)])
+def test_a_jolt_is_at_least_the_floor_when_guiding_is_near_perfect(
+    distance: float, is_jolt: bool
+) -> None:
+    ra = [0.0] * 30
+    ra[10] = distance
+    assert (10 in guide_jolts(ra, [0.0] * 30)) is is_jolt
 
 
 def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:

@@ -61,9 +61,9 @@ async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
 async def test_a_one_frame_jolt_is_left_out_of_the_rms(
     hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:
-    """One guide frame read as the filter wheel turned, Id 8445, about 10 px
-    off, then PHD2's over-correction for two steps. A run under way for longer
-    than a window owns every listed step.
+    """One guide frame read during a filter change, Id 8445, about 10 px off,
+    then PHD2's over-correction for two steps, which counts: the mount really
+    moved. A run under way for longer than a window owns every listed step.
     """
     rig.goto("imaging_guiding")
     rig.respond(GRAPH, JOLTED)
@@ -72,8 +72,8 @@ async def test_a_one_frame_jolt_is_left_out_of_the_rms(
 
     # N.I.N.A.'s figure over the same 100 steps reads 2.77".
     assert (float(rms.state), rms.attributes["outlier_steps"]) == (
-        pytest.approx(0.8238751230302631),
-        3,
+        pytest.approx(1.1385950725584528),
+        1,
     )
 
 
