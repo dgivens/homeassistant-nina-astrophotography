@@ -4,6 +4,9 @@ N.I.N.A. computes its RMS over its last `HistorySize` steps, and a start does
 not clear them, so for a window after every restart its figure is the run
 before's. The graphs are those read around a `GUIDER-START` that ended an
 autofocus: the first holds Ids 3618–3717, the next two 19 and 48 steps more.
+The runaway graphs are those read as guiding resumed after the main camera
+reconnected and the guide star ran off in RA, up to the `GUIDER-START` its
+timed-out settle raised.
 """
 
 from datetime import timedelta
@@ -26,6 +29,12 @@ AT_START = load_envelope("guider_restarted_guider_graph.json")
 AFTER_19 = load_envelope("guider_restarted_19_steps_guider_graph.json")
 AFTER_48 = load_envelope("guider_restarted_48_steps_guider_graph.json")
 JOLTED = load_envelope("guiding_jolted_guider_graph.json")
+RUNAWAY = [
+    load_envelope("guider_runaway_guider_graph.json"),
+    load_envelope("guider_runaway_2_steps_guider_graph.json"),
+    load_envelope("guider_runaway_3_steps_guider_graph.json"),
+]
+RUNAWAY_AFTER_START = load_envelope("guider_runaway_after_start_guider_graph.json")
 
 
 async def _poll(hass: HomeAssistant, entry: MockConfigEntry) -> str:
@@ -45,6 +54,15 @@ async def restarting(hass, config_entry, rig, set_up_at, push, freezer):
     push(load_fixture("guider_restarted_push.json"))
 
 
+@pytest.fixture
+async def resuming(hass, config_entry, rig, set_up_at):
+    """Stopped by `GUIDER-STOP` at setup, then guiding again with its
+    `GUIDER-START` not raised yet: settling.
+    """
+    await set_up_at(hass, config_entry, rig, "scheduler_waiting_lost_lock")
+    rig.goto("guider_guiding_after_stop")
+
+
 async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
     hass: HomeAssistant, config_entry, rig, restarting
 ) -> None:
@@ -56,6 +74,52 @@ async def test_a_restarted_run_reads_unknown_until_its_own_steps_arrive(
     # Ids 3718–3765 alone; N.I.N.A.'s figure over its window reads 0.837".
     assert readings[:2] == ["unknown", "unknown"]
     assert float(readings[2]) == pytest.approx(0.7356807785805238)
+
+
+async def test_a_runaway_guide_star_reads_while_guiding_settles(
+    hass: HomeAssistant, config_entry, rig, resuming
+) -> None:
+    """The star leaves the lock 12 px at the first step after the resume, Id
+    6086, then about 13 px farther at each; the run is Ids 6087 on.
+    """
+    readings = []
+    for graph in RUNAWAY:
+        rig.respond(GRAPH, graph)
+        readings.append(await _poll(hass, config_entry))
+    rms = state_of(hass, RMS_TOTAL)
+
+    assert readings[:2] == ["unknown", "unknown"]
+    assert float(rms.state) > 0
+    assert rms.attributes["run_steps"] == 3
+
+
+async def test_a_start_out_of_a_runaway_keeps_the_runs_steps(
+    hass: HomeAssistant, config_entry, rig, resuming, push, freezer
+) -> None:
+    """N.I.N.A. raises `GUIDER-START` when the settle times out, as here, a
+    minute after guiding resumed with the star still running away.
+    """
+    for graph in RUNAWAY:
+        rig.respond(GRAPH, graph)
+        await _poll(hass, config_entry)
+    rig.respond(GRAPH, RUNAWAY_AFTER_START)
+    freezer.tick(timedelta(minutes=1))
+    push(load_fixture("guider_restarted_push.json"))
+    await _poll(hass, config_entry)
+
+    assert state_of(hass, RMS_TOTAL).attributes["run_steps"] == 15
+
+
+async def test_a_run_resumed_steadily_reads_unknown_while_it_settles(
+    hass: HomeAssistant, config_entry, rig, resuming
+) -> None:
+    """Guards against a false runaway on a captured steady resume."""
+    readings = []
+    for graph in (AT_START, AFTER_19, AFTER_48):
+        rig.respond(GRAPH, graph)
+        readings.append(await _poll(hass, config_entry))
+
+    assert readings == ["unknown"] * 3
 
 
 async def test_a_one_frame_jolt_is_left_out_of_the_rms(

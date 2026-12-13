@@ -19,7 +19,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   and could set the guiding alert off on guiding that was fine. The RMS
   sensors compute the RMS from N.I.N.A.'s guide graph, over the steps since
   guiding resumed after a stop, and read `unknown` until N.I.N.A. reports the
-  start settled and the run has 20 steps. A dither continues the run.
+  start settled and the run has 20 steps. A run whose guide star runs away,
+  three steps in a row each more than 5 guide pixels from the lock and each
+  farther than the last, reads as soon as it has three such steps, settled or
+  not (#423), and the `GUIDER-START` N.I.N.A. raises when its settle times out
+  does not restart it while the star is still off the lock. Such a run ends
+  where PHD2 locks afresh, at a step back within 5 px straight after the
+  runaway has carried the star more than 60″ and 20 guide pixels off, and a
+  new run begins there. A dither continues the run.
   `sensor.<instance>_guider_rms_total` carries `run_steps`, the steps the RMS
   is over, and N.I.N.A.'s own figure as `nina_rms_total`, with
   `window_steps`, `guide_cycle_s` and `window_s` describing the full window.

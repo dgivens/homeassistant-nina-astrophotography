@@ -74,7 +74,9 @@ N.I.N.A.'s own. A test serves one with `rig.respond`:
 `guider_restarted*_guider_graph.json` are the reads around a `GUIDER-START`
 that ended an autofocus, `guiding_dithered_guider_graph.json` holds a
 dither marker, and `guiding_jolted_guider_graph.json` a one-frame jolt at a
-filter change and PHD2's recovery from it. No capture holds a list cleared or renumbered, which only a
+filter change and PHD2's recovery from it. `guider_runaway*_guider_graph.json`
+are four reads as guiding resumed and its star ran off, the last after the
+`GUIDER-START` its timed-out settle raised. No capture holds a list cleared or renumbered, which only a
 reconnect or the graph's Clear produces; for those, `guide_graph` fills the
 empty graph of a disconnected guider with synthetic steps, and every test
 serving it is `@pytest.mark.synthetic`.
