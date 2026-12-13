@@ -319,6 +319,32 @@ def test_a_gust_in_a_run_reads_again_within_a_runs_fewest_steps(peak: float) -> 
     assert total is not None
 
 
+def test_a_gust_that_relocks_within_one_read_restarts_the_run_at_the_lock() -> None:
+    run = GuideRun()
+    restarted(run)
+    poll(run, 60, read=graph(OLD, steps(101, 130, 0.2)), start=15, stop=-5)
+    gust = [
+        (131, 8.0, 0.0),
+        (132, 14.0, 0.0),
+        (133, 40.0, 0.0),
+        (134, 2.0, 0.0),
+        (135, 0.2, 0.0),
+    ]
+    poll(run, 70, read=graph(OLD, steps(101, 130, 0.2), gust), start=15, stop=-5)
+    after = steps(136, 133 + MIN_RUN_STEPS, 0.2)
+    poll(run, 90, read=graph(OLD, steps(101, 130, 0.2), gust, after), start=15, stop=-5)
+    assert run.rms(GUIDING, at(90)).run_steps == MIN_RUN_STEPS
+
+
+def test_a_new_lock_after_a_runaway_is_found_in_a_cleared_list() -> None:
+    """A clear restarts the `Id`s below the latch's."""
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    poll(run, 60, read=graph(runaway(1, 6), steps(7, 30, 0.3)), stop=-5)
+    assert run.rms(GUIDING, at(60)).run_steps == 24
+
+
 def test_a_lone_jolt_after_a_runaway_is_no_new_lock() -> None:
     run = GuideRun()
     restarted(run)

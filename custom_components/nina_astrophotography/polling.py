@@ -433,9 +433,14 @@ class GuideRun:
         """The graph, read at `at` on a poll that found the guider guiding."""
         real = _guide_steps(graph)
         newest = real[-1].id if real else None
+        prior = self._newest
         if self._newest is not None and (newest is None or newest < self._newest):
             self._boundary = None
             self._read_at = None
+            prior = None
+            if self._runaway_from is not None:
+                # Every step listed since the clear is newer than the latch.
+                self._runaway_from = 0
         elif self._read_at is not None and self._newest is not None:
             added = sum(1 for step in real if step.id > self._newest)
             self._cycles.append((added, (at - self._read_at).total_seconds()))
@@ -468,7 +473,10 @@ class GuideRun:
         if self._runaway_from is None and guide_runaway(
             [step.ra_px for step in run], [step.dec_px for step in run]
         ):
-            self._runaway_from = newest
+            self._runaway_from = next(
+                (step.id for step in run if prior is None or step.id > prior),
+                run[-1].id,
+            )
         self._off_lock = bool(run) and (
             math.hypot(run[-1].ra_px, run[-1].dec_px) > RUNAWAY_FLOOR_PX
         )
