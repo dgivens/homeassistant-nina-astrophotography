@@ -19,7 +19,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   and could set the guiding alert off on guiding that was fine. The RMS
   sensors compute the RMS from N.I.N.A.'s guide graph, over the steps since
   guiding resumed after a stop, and read `unknown` until N.I.N.A. reports the
-  start settled and the run has 20 steps. A dither continues the run.
+  start settled and the run has 20 steps. A run whose guide star runs away,
+  three steps in a row each more than 5 guide pixels from the lock and each
+  farther than the last, reads as soon as it has three such steps, settled or
+  not (#423), and the `GUIDER-START` N.I.N.A. raises when its settle times out
+  does not restart it while the star is still off the lock. Such a run ends
+  where PHD2 locks afresh, at a step back within 5 px right after one more
+  than 20 px off. A dither continues the run.
   `sensor.<instance>_guider_rms_total` carries `run_steps`, the steps the RMS
   is over, and N.I.N.A.'s own figure as `nina_rms_total`, with
   `window_steps`, `guide_cycle_s` and `window_s` describing the full window.
@@ -44,15 +50,6 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   out too, and a runaway's first step can count up to six steps late.
   `sensor.<instance>_guider_rms_total` carries `outlier_steps`, the steps left
   out, which is recorded. `nina_rms_total` keeps N.I.N.A.'s own figure.
-- **Guide RMS reads a runaway guide star at once after a resume** (#423).
-  While a resumed run settled, or had fewer than 20 steps, the RMS sensors
-  read `unknown` even with the guide star running off, so the guiding alert
-  could not raise danger when it mattered most. A run with three steps in a
-  row each more than 5 guide pixels from the lock and each farther than the
-  last reads as soon as it has them, settled or not, and keeps reading until
-  guiding is next interrupted. The `GUIDER-START` N.I.N.A. raises when such a
-  run's settle times out ends the settle without restarting the run, so its
-  steps still count. `run_steps` can be as few as 3 for such a run.
 
 ## [2.12.0] - 2026-12-07
 

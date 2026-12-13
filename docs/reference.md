@@ -701,8 +701,10 @@ restarts a hold, and after a restart until N.I.N.A. reports the start settled
 and the run has 20 steps of its own, so the run before cannot carry into it.
 A run whose guide star runs away, three steps in a row each more than 5 guide
 pixels from the lock and each farther than the last, reads as soon as it has
-them, settled or not, until guiding is next interrupted; the `GUIDER-START`
-N.I.N.A. raises when its settle times out does not restart it.
+three such steps, settled or not; the `GUIDER-START` N.I.N.A. raises when its
+settle times out does not restart it while the star is still off the lock.
+Such a run ends where PHD2 locks afresh, at a step back within 5 px right after
+one more than 20 px off, and a new run settles from there.
 A dither, or a sequence starting a guider that is already guiding, continues
 the run. A `LostLock` the guider is hunting out of continues it too, unless it has held
 for ten minutes, when it reads as a stop. Where N.I.N.A. does not serve its

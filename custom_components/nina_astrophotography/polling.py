@@ -9,6 +9,7 @@ from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+import math
 import time
 from typing import Literal
 
@@ -24,7 +25,14 @@ from .api.models import (
     SequenceWaitKind,
     WeatherModel,
 )
-from .derive import RUNAWAY_STEPS, guide_jolts, guide_rms, guide_runaway
+from .derive import (
+    RUNAWAY_FLOOR_PX,
+    RUNAWAY_STEPS,
+    guide_jolts,
+    guide_new_lock,
+    guide_rms,
+    guide_runaway,
+)
 from .session import CoverMove
 
 
@@ -329,10 +337,16 @@ class GuideRun:
     N.I.N.A.'s figure keeps.
 
     A run whose guide star runs away (`derive.guide_runaway`) is judged at
-    once, settling or not and from as few as `RUNAWAY_STEPS` steps, until the
-    next interruption. N.I.N.A. raises `GUIDER-START` when a settle times out
-    as well as when it settles, so for such a run a start ends the settle
-    without moving its beginning.
+    once, settling or not and from as few as `RUNAWAY_STEPS` steps. N.I.N.A.
+    raises `GUIDER-START` when a settle times out as well as when it settles,
+    so while the star is still off the lock a start ends such a run's settle
+    without moving its beginning; once the star is back, a start begins a new
+    run. A start on the poll whose graph first shows the runaway still begins
+    a new run, which reads the runaway again once it has `RUNAWAY_STEPS` steps
+    of its own. A slow runaway reads low at first, as the RMS is the spread
+    about the steps' mean and grows as they accumulate. A step back on the
+    lock right after one far off it (`derive.guide_new_lock`) is a lock PHD2
+    took afresh with no stop between, and begins a new run, settling, there.
 
     Without the graph, N.I.N.A.'s own figure stands in once the run has lasted
     twice its window. A dither marker defeats N.I.N.A.'s eviction, so its
@@ -405,7 +419,7 @@ class GuideRun:
                 self._begin(at, settling=True)
         elif self._settling and self._since is not None:
             if start is not None and start > self._since:
-                if self._runaway:
+                if self._runaway and self._off_lock():
                     # A settle that times out raises a start too.
                     self._settling = False
                 else:
@@ -432,7 +446,17 @@ class GuideRun:
         self._newest = newest
         self._read_at = at
         self._graph = graph
-        if not self._runaway and not self._boundary_due:
+        if self._runaway:
+            run = self._run(graph)
+            lock = guide_new_lock(
+                [step.ra_px for step in run], [step.dec_px for step in run]
+            )
+            if lock is not None:
+                self._begin(at, settling=True)
+                # From the new lock's step, not from the newest.
+                self._boundary_due = False
+                self._boundary = run[lock].id - 1
+        if not self._runaway:
             run = self._run(graph)
             self._runaway = guide_runaway(
                 [step.ra_px for step in run], [step.dec_px for step in run]
@@ -491,6 +515,13 @@ class GuideRun:
             dec=dec,
             run_steps=len(kept),
             outlier_steps=len(jolts),
+        )
+
+    def _off_lock(self) -> bool:
+        """Whether the run's newest step is beyond `RUNAWAY_FLOOR_PX`."""
+        run = self._run(self._graph) if self._graph is not None else []
+        return bool(run) and math.hypot(run[-1].ra_px, run[-1].dec_px) > (
+            RUNAWAY_FLOOR_PX
         )
 
     def _run(self, graph: GuideGraph) -> list[GuideStep]:

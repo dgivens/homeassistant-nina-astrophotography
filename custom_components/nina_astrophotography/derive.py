@@ -155,6 +155,9 @@ RUNAWAY_STEPS = 3
 # ordinary scatter on a fine guide scale. In guide pixels, so the same whatever
 # the imaging camera's scale.
 RUNAWAY_FLOOR_PX = 5.0
+# A step back within the floor right after one beyond this many times it is a
+# new lock: PHD2's capped pulses cannot bring a star back that far in a cycle.
+NEW_LOCK_FACTOR = 4
 
 
 def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
@@ -177,6 +180,21 @@ def guide_runaway(ra_px: Sequence[float], dec_px: Sequence[float]) -> bool:
         if growing >= RUNAWAY_STEPS:
             return True
     return False
+
+
+def guide_new_lock(ra_px: Sequence[float], dec_px: Sequence[float]) -> int | None:
+    """The index of the newest step within `RUNAWAY_FLOOR_PX` of the lock
+    right after one beyond `NEW_LOCK_FACTOR` times it, or `None`.
+
+    Such a step is PHD2 guiding on a lock it took afresh, as after a lost
+    star it found again, not its corrections bringing the old one back.
+    """
+    distances = [math.hypot(ra, dec) for ra, dec in zip(ra_px, dec_px, strict=True)]
+    far = NEW_LOCK_FACTOR * RUNAWAY_FLOOR_PX
+    for index in range(len(distances) - 1, 0, -1):
+        if distances[index] <= RUNAWAY_FLOOR_PX and distances[index - 1] > far:
+            return index
+    return None
 
 
 def hours_to_meridian(

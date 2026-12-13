@@ -268,6 +268,49 @@ def test_a_runaway_after_the_start_reads_before_the_run_has_enough_steps() -> No
     assert total is not None
 
 
+def test_a_start_once_a_runaway_is_back_on_the_lock_begins_a_new_run() -> None:
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 103)), stop=-5)
+    back = [(104, 15.0, 0.0), (105, 3.0, 0.0), *steps(106, 110, 0.2)]
+    poll(run, 50, read=graph(OLD, runaway(101, 103), back), stop=-5)
+    at_start = poll(
+        run, 60, read=graph(OLD, runaway(101, 103), back), start=55, stop=-5
+    )
+    poll(
+        run,
+        80,
+        read=graph(OLD, runaway(101, 103), back, steps(111, 133, 0.2)),
+        start=55,
+        stop=-5,
+    )
+    assert (at_start, run.rms(GUIDING, at(80)).run_steps) == (None, 23)
+
+
+def test_a_new_lock_after_a_runaway_begins_a_new_run_there() -> None:
+    """PHD2 lost the star and locked afresh with no stop between."""
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 108)), stop=-5)
+    relocked = poll(
+        run, 50, read=graph(OLD, runaway(101, 108), steps(109, 112, 0.3)), stop=-5
+    )
+    settled = 50 + SETTLE_WAIT.total_seconds() + 1
+    poll(
+        run, settled, read=graph(OLD, runaway(101, 108), steps(109, 140, 0.3)), stop=-5
+    )
+    assert (relocked, run.rms(GUIDING, at(settled)).run_steps) == (None, 32)
+
+
+def test_a_start_as_a_runaway_first_shows_reads_it_again_from_the_new_run() -> None:
+    run = GuideRun()
+    resumed(run)
+    poll(run, 40, read=graph(OLD, runaway(101, 102)), stop=-5)
+    at_start = poll(run, 45, read=graph(OLD, runaway(101, 103)), start=44, stop=-5)
+    poll(run, 55, read=graph(OLD, runaway(101, 106)), start=44, stop=-5)
+    assert (at_start, run.rms(GUIDING, at(55)).run_steps) == (None, 3)
+
+
 def test_the_guide_cycle_is_steps_added_over_time_between_reads() -> None:
     """Steps carry no time; dither markers are not steps."""
     run = GuideRun()

@@ -6,10 +6,12 @@ from nina_astrophotography.api.v2.mapper import map_guide_graph
 from nina_astrophotography.derive import (
     JOLT_MIN_STEPS,
     MAX_RECOVERY_STEPS,
+    NEW_LOCK_FACTOR,
     RUNAWAY_FLOOR_PX,
     dew_point,
     flip_offset_minutes,
     guide_jolts,
+    guide_new_lock,
     guide_rms,
     guide_runaway,
     hfr_arcsec,
@@ -340,21 +342,30 @@ def test_a_jolt_is_at_least_the_floor_when_guiding_is_near_perfect(
     assert (10 in guide_jolts(ra, [0.0] * 30)) is is_jolt
 
 
+def _ra(*distances: float) -> tuple[list[float], list[float]]:
+    return list(distances), [0.0] * len(distances)
+
+
 @pytest.mark.parametrize(
-    ("distances", "runaway"),
+    ("steps", "runaway"),
     [
-        ([12.0, 22.0, 34.0, 47.0], True),
-        ([0.3, 6.0, 9.0, 14.0, 0.4, 0.2], True),
-        ([0.3, 0.2, 9.0, 14.0], False),
-        ([RUNAWAY_FLOOR_PX, 9.0, 14.0], False),
-        ([6.0, 6.0, 7.0], False),
-        ([12.0, 4.0, 3.0], False),
-        ([0.2, 0.3, 0.5, 12.0], False),
-        ([20.0, 12.0, 7.0, 4.0], False),
+        (_ra(12.0, 22.0, 34.0, 47.0), True),
+        (_ra(0.3, 6.0, 9.0, 14.0, 0.4, 0.2), True),
+        (([4.0, 5.0, 6.0], [4.0, 5.0, 6.0]), True),
+        # Accepted: steps just past the floor that happen to grow.
+        (_ra(6.0, 6.1, 6.2), True),
+        (_ra(0.3, 0.2, 9.0, 14.0), False),
+        (_ra(RUNAWAY_FLOOR_PX, 9.0, 14.0), False),
+        (_ra(6.0, 6.0, 7.0), False),
+        (_ra(12.0, 4.0, 3.0), False),
+        (_ra(0.2, 0.3, 0.5, 12.0), False),
+        (_ra(20.0, 12.0, 7.0, 4.0), False),
     ],
     ids=[
         "linear runaway",
         "runaway earlier in the list",
+        "beyond the floor on both axes together",
+        "plateau just past the floor",
         "only two growing",
         "first at the floor",
         "equal distances",
@@ -364,9 +375,25 @@ def test_a_jolt_is_at_least_the_floor_when_guiding_is_near_perfect(
     ],
 )
 def test_a_guide_runaway_is_steps_growing_beyond_the_floor(
-    distances: list[float], runaway: bool
+    steps: tuple[list[float], list[float]], runaway: bool
 ) -> None:
-    assert guide_runaway(distances, [0.0] * len(distances)) is runaway
+    assert guide_runaway(*steps) is runaway
+
+
+@pytest.mark.parametrize(
+    ("distances", "lock"),
+    [
+        ([12.0, 60.0, 96.0, 0.3, 0.2], 3),
+        ([96.0, 0.3, 0.2, 30.0, 4.0], 4),
+        ([96.0, NEW_LOCK_FACTOR * RUNAWAY_FLOOR_PX, 0.3], None),
+        ([96.0, 15.0, 3.0, 0.2], None),
+    ],
+    ids=["new lock", "the newest", "not far enough before", "brought back"],
+)
+def test_a_new_lock_is_a_step_on_the_lock_right_after_one_far_off(
+    distances: list[float], lock: int | None
+) -> None:
+    assert guide_new_lock(*_ra(*distances)) == lock
 
 
 def test_guide_rms_over_a_captured_window_is_ninas_own() -> None:
