@@ -300,7 +300,7 @@ itself and keeps working when Home Assistant does not.
 > shipped keeps its name, and a new one comes with a default, so your
 > automations keep working across updates. A blueprint a release retires is
 > left in the folder, so an automation on it keeps running, and a repair names
-> each one.
+> each one. Once no automation uses it, the repair offers to delete it.
 >
 > An edit to a file in that folder is overwritten by the next update. To change
 > what an automation does, open it and choose **⋮ → Take control**, which turns
