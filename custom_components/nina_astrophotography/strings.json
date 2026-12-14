@@ -739,7 +739,7 @@
         "step": {
           "confirm": {
             "title": "Delete the retired blueprint",
-            "description": "`{blueprint}` is a N.I.N.A. blueprint that is no longer shipped or maintained, and no automation Home Assistant has loaded uses it. Starting a night, ending it and closing up for unsafe conditions are best left to N.I.N.A. itself; the integration's blueprints only notify.\n\nSubmit to delete it. Home Assistant cannot see the blueprint of an automation disabled in its entity settings, or of one that shows as unavailable, so if an automation built on this one is either, cancel, and delete that automation first."
+            "description": "`{blueprint}` is a N.I.N.A. blueprint that is no longer shipped or maintained, and no automation Home Assistant has loaded uses it. Starting a night, ending it and closing up for unsafe conditions are best left to N.I.N.A. itself; the integration's blueprints only notify.\n\nHome Assistant cannot tell which blueprint an automation uses if the automation is disabled in its entity settings or shows as unavailable. If an automation built on this blueprint is in either state, cancel and delete that automation first. Otherwise, submit to delete the blueprint."
           }
         },
         "abort": {
