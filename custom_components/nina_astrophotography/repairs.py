@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
 
-from .blueprint_sync import UNUSED
+from .blueprint_sync import UNUSED, blueprint_in_use
 
 
 class DeleteRetiredBlueprintFlow(RepairsFlow):
@@ -33,8 +33,13 @@ class DeleteRetiredBlueprintFlow(RepairsFlow):
                 data_schema=vol.Schema({}),  # pyright: ignore[reportArgumentType]
                 description_placeholders=placeholders,
             )
-        # Home Assistant refuses the delete while a loaded automation uses the
-        # blueprint, which covers one built on it since the repair was raised.
+        # Checked again here, since an automation may have taken the
+        # blueprint up since the repair was raised. Home Assistant's own check
+        # in the delete compares paths exactly as an automation spells them.
+        if blueprint_in_use(self.hass, self._path):
+            return self.async_abort(
+                reason="blueprint_in_use", description_placeholders=placeholders
+            )
         try:
             await async_get_blueprints(self.hass).async_remove_blueprint(self._path)
         except FileNotFoundError:
@@ -57,6 +62,8 @@ async def async_create_fix_flow(
     data: dict[str, str | int | float | None] | None,
 ) -> RepairsFlow:
     """Create the fix flow for a fixable repair."""
-    if issue_id.startswith(f"{UNUSED}_") and data and isinstance(data["path"], str):
-        return DeleteRetiredBlueprintFlow(data["path"])
+    if issue_id.startswith(f"{UNUSED}_") and data:
+        path = data.get("path")
+        if isinstance(path, str):
+            return DeleteRetiredBlueprintFlow(path)
     raise ValueError(f"No fix flow for repair {issue_id}")

@@ -12,6 +12,7 @@ import asyncio
 import hashlib
 import logging
 from pathlib import Path
+import posixpath
 from typing import TYPE_CHECKING
 
 from homeassistant.components.automation import (
@@ -95,9 +96,8 @@ async def async_install_blueprints(hass: HomeAssistant) -> None:
 
 
 async def async_track_blueprint_users(hass: HomeAssistant) -> None:
-    """Raise a repair for each imported or retired copy an automation still
-    uses, now and whenever the automations reload, which is also when one is
-    saved.
+    """Raise the blueprint repairs, now and whenever the automations reload,
+    which is also when one is saved.
     """
 
     # Serialised, so a check from an earlier reload cannot finish last.
@@ -123,17 +123,18 @@ async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
     differs only in metadata or comments clears its repair, and lets the old
     copy be deleted, only at the next restart.
     """
-    users: dict[str, list[str]] = {}
-    for entity_id in hass.states.async_entity_ids(AUTOMATION_DOMAIN):
-        path = blueprint_in_automation(hass, entity_id)
-        if path is not None and Path(path).name in SHIPPED | RETIRED:
-            users.setdefault(path, []).append(entity_id)
+    every = _users(hass)
+    users = {
+        path: entity_ids
+        for path, entity_ids in every.items()
+        if Path(path).name in SHIPPED | RETIRED
+    }
 
     blueprints = async_get_blueprints(hass)
     imported: dict[str, dict[str, str]] = {}
     retired: dict[str, dict[str, str]] = {}
     for path, entity_ids in users.items():
-        managed = path.startswith(f"{MANAGED_FOLDER}/")
+        managed = _in_managed_folder(path)
         if not managed:
             try:
                 blueprint = await blueprints.async_get_blueprint(path)
@@ -151,13 +152,14 @@ async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
                 "automations": automations,
             }
 
+    used = {_key(path) for path in every}
     unused: dict[str, dict[str, str]] = {}
     for path, loaded in (await blueprints.async_get_blueprints()).items():
-        if Path(path).name not in RETIRED or path in users:
+        if Path(path).name not in RETIRED or _key(path) in used:
             continue
         # A copy in the managed folder is ours wherever it came from, even
         # one that no longer loads; elsewhere only its `source_url` says so.
-        if path.startswith(f"{MANAGED_FOLDER}/") or (
+        if _in_managed_folder(path) or (
             loaded is not None
             and not isinstance(loaded, HomeAssistantError)
             and _ours(loaded)
@@ -167,6 +169,38 @@ async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
     _sync_issues(hass, _IMPORTED, imported)
     _sync_issues(hass, _RETIRED, retired)
     _sync_issues(hass, UNUSED, unused, fixable=True)
+
+
+@callback
+def blueprint_in_use(hass: HomeAssistant, path: str) -> bool:
+    """Whether a loaded automation uses the blueprint at `path`, however its
+    config spells the path.
+    """
+    key = _key(path)
+    return any(_key(used) == key for used in _users(hass))
+
+
+@callback
+def _users(hass: HomeAssistant) -> dict[str, list[str]]:
+    """The loaded automations on each blueprint path, as their configs spell it."""
+    users: dict[str, list[str]] = {}
+    for entity_id in hass.states.async_entity_ids(AUTOMATION_DOMAIN):
+        if (path := blueprint_in_automation(hass, entity_id)) is not None:
+            users.setdefault(path, []).append(entity_id)
+    return users
+
+
+def _key(path: str) -> str:
+    """A blueprint path to compare. Home Assistant joins an automation's path
+    to the blueprint folder as written, so `./a.yaml` names `a.yaml`, and on a
+    case-insensitive filesystem so does `A.yaml`. Folding case can only make
+    two files look like one, which keeps a copy rather than deleting it.
+    """
+    return posixpath.normpath(path).casefold()
+
+
+def _in_managed_folder(path: str) -> bool:
+    return posixpath.normpath(path).startswith(f"{MANAGED_FOLDER}/")
 
 
 def _ours(blueprint: Blueprint) -> bool:

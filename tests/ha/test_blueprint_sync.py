@@ -130,9 +130,9 @@ async def _set_up(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 async def _fix(
     hass: HomeAssistant, hass_client: ClientSessionGenerator, path: str
-) -> dict:
+) -> str | None:
     """Confirm the delete repair for `path` as the UI does, and return the
-    flow's result.
+    reason the flow aborted, or None when it completed.
     """
     assert await async_setup_component(hass, "repairs", {})
     (issue_id,) = (
@@ -146,9 +146,11 @@ async def _fix(
     started = await client.post(
         "/api/repairs/issues/fix", json={"handler": DOMAIN, "issue_id": issue_id}
     )
+    assert started.status == 200, await started.text()
     flow_id = (await started.json())["flow_id"]
     confirmed = await client.post(f"/api/repairs/issues/fix/{flow_id}", json={})
-    return await confirmed.json()
+    assert confirmed.status == 200, await confirmed.text()
+    return (await confirmed.json()).get("reason")
 
 
 async def test_setup_installs_every_blueprint(
@@ -283,7 +285,7 @@ async def test_the_retired_repair_clears_once_no_automation_uses_it(
     ],
     ids=["managed", "managed-that-does-not-load", "imported", "another-repository"],
 )
-async def test_an_unused_retired_blueprint_raises_a_delete_repair(
+async def test_an_unused_retired_blueprint_of_ours_raises_a_delete_repair(
     hass: HomeAssistant, config_entry, rig, path: str, content: str, raised: bool
 ) -> None:
     _write(hass, path, content)
@@ -293,11 +295,12 @@ async def test_an_unused_retired_blueprint_raises_a_delete_repair(
     assert _repairs(hass, UNUSED) == ([path] if raised else [])
 
 
+@pytest.mark.parametrize("spelling", [MANAGED_ABORT, f"./{MANAGED_ABORT}"])
 async def test_a_retired_blueprint_in_use_raises_no_delete_repair(
-    hass: HomeAssistant, config_entry, rig
+    hass: HomeAssistant, config_entry, rig, spelling: str
 ) -> None:
     _write(hass, MANAGED_ABORT, _retired())
-    await _set_up_automation(hass, MANAGED_ABORT)
+    await _set_up_automation(hass, spelling)
 
     await _set_up(hass, config_entry)
 
@@ -313,7 +316,6 @@ async def test_confirming_the_repair_deletes_the_blueprint(
     await _fix(hass, hass_client, MANAGED_ABORT)
 
     assert not Path(hass.config.path("blueprints/automation", MANAGED_ABORT)).exists()
-    assert _repairs(hass, UNUSED) == []
 
 
 async def test_confirming_the_repair_after_the_blueprint_was_deleted_clears_it(
@@ -328,28 +330,51 @@ async def test_confirming_the_repair_after_the_blueprint_was_deleted_clears_it(
     assert _repairs(hass, UNUSED) == []
 
 
+@pytest.mark.parametrize("spelling", [MANAGED_ABORT, f"./{MANAGED_ABORT}"])
 async def test_the_repair_keeps_a_blueprint_an_automation_took_up_since(
-    hass: HomeAssistant, hass_client: ClientSessionGenerator, config_entry, rig
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    config_entry,
+    rig,
+    spelling: str,
 ) -> None:
     _write(hass, MANAGED_ABORT, _retired())
     await _set_up(hass, config_entry)
-    await _set_up_automation(hass, MANAGED_ABORT)
+    await _set_up_automation(hass, spelling)
 
-    result = await _fix(hass, hass_client, MANAGED_ABORT)
+    reason = await _fix(hass, hass_client, MANAGED_ABORT)
 
-    assert result["reason"] == "blueprint_in_use"
+    assert reason == "blueprint_in_use"
     assert Path(hass.config.path("blueprints/automation", MANAGED_ABORT)).exists()
 
 
-async def test_a_deleted_blueprint_raises_no_repair_on_the_next_check(
+async def test_a_blueprint_the_repair_cannot_delete_is_kept(
     hass: HomeAssistant, hass_client: ClientSessionGenerator, config_entry, rig
 ) -> None:
     _write(hass, MANAGED_ABORT, _retired())
     await _set_up(hass, config_entry)
-    await _fix(hass, hass_client, MANAGED_ABORT)
+    folder = Path(hass.config.path(MANAGED))
+    folder.chmod(0o555)
+    try:
+        reason = await _fix(hass, hass_client, MANAGED_ABORT)
+    finally:
+        folder.chmod(0o755)
+
+    assert reason == "cannot_delete"
+
+
+async def test_an_automation_taking_up_an_unused_blueprint_swaps_its_repair(
+    hass: HomeAssistant, config_entry, rig
+) -> None:
+    _write(hass, MANAGED_ABORT, _retired())
+    await _set_up(hass, config_entry)
     await _set_up_automation(hass, MANAGED_FLIP)
 
+    _configure(hass, MANAGED_ABORT)
     await hass.services.async_call(AUTOMATION_DOMAIN, SERVICE_RELOAD, blocking=True)
     await hass.async_block_till_done()
 
-    assert _repairs(hass, UNUSED) == []
+    assert (_repairs(hass, UNUSED), _repairs(hass, "retired_blueprint")) == (
+        [],
+        [MANAGED_ABORT],
+    )

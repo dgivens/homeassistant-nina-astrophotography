@@ -15,8 +15,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   blueprints do.
   Once no automation uses it, it raises a repair that deletes it when you
   confirm. Home Assistant refuses the delete while an automation it has loaded
-  uses the copy. It cannot see a disabled automation's blueprint, so the
-  confirmation asks you to delete any disabled automation built on it first.
+  uses the copy. It cannot see the blueprint of an automation disabled in its
+  entity settings or showing as unavailable, so the confirmation asks you to
+  delete any such automation built on it first.
 
 ## [2.13.0] - 2026-12-13
 
