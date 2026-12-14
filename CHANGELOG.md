@@ -4,6 +4,21 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **A repair offers to delete a retired blueprint no automation uses** (#429).
+  Retired blueprints, such as session startup, session shutdown and the
+  unsafe-conditions abort, stay installed after the release that retires them.
+  When no automation uses a copy in
+  `blueprints/automation/nina_astrophotography/`, or one imported from this
+  repository, a repair offers to delete it and does so once you confirm. Home
+  Assistant refuses the delete while an automation it has loaded uses the copy.
+  It cannot tell which blueprint an automation uses if that automation is
+  disabled in its entity settings or shows as unavailable, so the confirmation
+  asks you to delete any such automation first.
+
 ## [2.13.0] - 2026-12-13
 
 ### Added

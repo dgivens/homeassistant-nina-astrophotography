@@ -732,6 +732,21 @@
     "retired_blueprint": {
       "title": "An automation runs a retired N.I.N.A. blueprint",
       "description": "`{blueprint}` is a N.I.N.A. blueprint that is no longer shipped or maintained, and these automations still use it: {automations}. They keep running on the copy you have, but it gets no further fixes.\n\nStarting a night, ending it and closing up for unsafe conditions are best left to N.I.N.A. itself, which does not depend on Home Assistant staying up: its sequencer can react to the safety monitor, and its dome settings can close the shutter when the monitor reports unsafe. The integration's blueprints only notify.\n\nOnce N.I.N.A. does that job, delete these automations, then delete `{blueprint}` under **Settings → Automations & scenes → Blueprints**."
+    },
+    "unused_retired_blueprint": {
+      "title": "A retired N.I.N.A. blueprint is still installed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Delete the retired blueprint",
+            "description": "`{blueprint}` is a N.I.N.A. blueprint that is no longer shipped or maintained, and no automation Home Assistant has loaded uses it. Starting a night, ending it and closing up for unsafe conditions are best left to N.I.N.A. itself; the integration's blueprints only notify.\n\nHome Assistant cannot tell which blueprint an automation uses if the automation is disabled in its entity settings or shows as unavailable. If an automation built on this blueprint is in either state, cancel and delete that automation first. Otherwise, submit to delete the blueprint."
+          }
+        },
+        "abort": {
+          "blueprint_in_use": "An automation uses `{blueprint}`, so it was not deleted.",
+          "cannot_delete": "`{blueprint}` could not be deleted: {error}"
+        }
+      }
     }
   }
 }

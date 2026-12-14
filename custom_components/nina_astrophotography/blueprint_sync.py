@@ -9,10 +9,11 @@ one.
 """
 
 import asyncio
-from collections.abc import Callable
 import hashlib
 import logging
 from pathlib import Path
+import posixpath
+from typing import TYPE_CHECKING
 
 from homeassistant.components.automation import (
     EVENT_AUTOMATION_RELOADED,
@@ -28,6 +29,9 @@ from homeassistant.util.file import write_utf8_file
 
 from .const import DOMAIN
 
+if TYPE_CHECKING:
+    from homeassistant.components.blueprint.models import Blueprint
+
 _LOGGER = logging.getLogger(__name__)
 
 SHIPPED_DIR = Path(__file__).parent / "blueprints"
@@ -38,8 +42,10 @@ SHIPPED = frozenset(path.name for path in SHIPPED_DIR.glob("*.yaml"))
 # every managed blueprint's path.
 MANAGED_FOLDER = DOMAIN
 
-# Blueprints no longer shipped. An installed copy is left in place, since
-# deleting it would break the automations built on it; a repair says so instead.
+# Blueprints no longer shipped. An installed copy is never deleted on its own:
+# Home Assistant counts only the automations it has loaded as using one, so a
+# disabled automation, or one that failed to load, would lose its blueprint.
+# A repair names each copy instead, and offers to delete one nothing uses.
 RETIRED = frozenset(
     {"session_shutdown.yaml", "session_startup.yaml", "weather_abort.yaml"}
 )
@@ -49,6 +55,7 @@ RETIRED = frozenset(
 _IMPORTED_FROM = "dgivens/homeassistant-nina-astrophotography/"
 _IMPORTED = "imported_blueprint"
 _RETIRED = "retired_blueprint"
+UNUSED = "unused_retired_blueprint"
 
 
 def _install(target: Path, written: list[str]) -> None:
@@ -89,9 +96,8 @@ async def async_install_blueprints(hass: HomeAssistant) -> None:
 
 
 async def async_track_blueprint_users(hass: HomeAssistant) -> None:
-    """Raise a repair for each imported or retired copy an automation still
-    uses, now and whenever the automations reload, which is also when one is
-    saved.
+    """Raise the blueprint repairs, now and whenever the automations reload,
+    which is also when one is saved.
     """
 
     # Serialised, so a check from an earlier reload cannot finish last.
@@ -106,9 +112,10 @@ async def async_track_blueprint_users(hass: HomeAssistant) -> None:
 
 
 async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
-    """Raise a repair for each of our blueprints an automation uses that it
-    should not: an imported copy, naming the managed copy to move it onto, or
-    a retired one, managed or imported.
+    """Raise a repair for each of our blueprints that should go: an imported
+    copy an automation uses, naming the managed copy to move it onto; a
+    retired one an automation uses, managed or imported; and a retired one
+    nothing uses, which the repair offers to delete.
 
     The automation is never rewritten: the user changes its blueprint path.
     Home Assistant keeps an automation whose substituted config is unchanged,
@@ -116,50 +123,114 @@ async def _async_raise_blueprint_issues(hass: HomeAssistant) -> None:
     differs only in metadata or comments clears its repair, and lets the old
     copy be deleted, only at the next restart.
     """
-    users: dict[str, list[str]] = {}
-    for entity_id in hass.states.async_entity_ids(AUTOMATION_DOMAIN):
-        path = blueprint_in_automation(hass, entity_id)
-        if path is not None and Path(path).name in SHIPPED | RETIRED:
-            users.setdefault(path, []).append(entity_id)
+    every = _users(hass)
+    users = {
+        path: entity_ids
+        for path, entity_ids in every.items()
+        if Path(path).name in SHIPPED | RETIRED
+    }
 
     blueprints = async_get_blueprints(hass)
-    imported: dict[str, list[str]] = {}
-    retired: dict[str, list[str]] = {}
+    imported: dict[str, dict[str, str]] = {}
+    retired: dict[str, dict[str, str]] = {}
     for path, entity_ids in users.items():
-        managed = path.startswith(f"{MANAGED_FOLDER}/")
+        managed = _in_managed_folder(path)
         if not managed:
             try:
                 blueprint = await blueprints.async_get_blueprint(path)
             except HomeAssistantError:  # a copy that no longer loads
                 continue
-            if _IMPORTED_FROM not in (blueprint.metadata.get("source_url") or ""):
+            if not _ours(blueprint):
                 continue
+        automations = _names(hass, entity_ids)
         if Path(path).name in RETIRED:
-            retired[path] = entity_ids
+            retired[path] = {"blueprint": path, "automations": automations}
         elif not managed:
-            imported[path] = entity_ids
+            imported[path] = {
+                "imported": path,
+                "managed": f"{MANAGED_FOLDER}/{Path(path).name}",
+                "automations": automations,
+            }
 
-    _sync_issues(
-        hass,
-        _IMPORTED,
-        imported,
-        lambda path: {
-            "imported": path,
-            "managed": f"{MANAGED_FOLDER}/{Path(path).name}",
-        },
+    used = {_key(path) for path in every}
+    unused: dict[str, dict[str, str]] = {}
+    for path, loaded in (await blueprints.async_get_blueprints()).items():
+        if Path(path).name not in RETIRED or _key(path) in used:
+            continue
+        # A copy in the managed folder is ours wherever it came from, even
+        # one that no longer loads; elsewhere only its `source_url` says so.
+        if _in_managed_folder(path) or (
+            loaded is not None
+            and not isinstance(loaded, HomeAssistantError)
+            and _ours(loaded)
+        ):
+            unused[path] = {"blueprint": path}
+
+    _sync_issues(hass, _IMPORTED, imported)
+    _sync_issues(hass, _RETIRED, retired)
+    _sync_issues(hass, UNUSED, unused, fixable=True)
+
+
+@callback
+def blueprint_in_use(hass: HomeAssistant, path: str) -> bool:
+    """Whether a loaded automation uses the blueprint at `path`, however its
+    config spells the path.
+    """
+    key = _key(path)
+    return any(_key(used) == key for used in _users(hass))
+
+
+@callback
+def _users(hass: HomeAssistant) -> dict[str, list[str]]:
+    """The loaded automations on each blueprint path, as their configs spell it."""
+    users: dict[str, list[str]] = {}
+    for entity_id in hass.states.async_entity_ids(AUTOMATION_DOMAIN):
+        if (path := blueprint_in_automation(hass, entity_id)) is not None:
+            users.setdefault(path, []).append(entity_id)
+    return users
+
+
+def _key(path: str) -> str:
+    """A blueprint path to compare. Home Assistant joins an automation's path
+    to the blueprint folder as written, so `./a.yaml` names `a.yaml`, and on a
+    case-insensitive filesystem so does `A.yaml`. Folding case can only make
+    two files look like one, which keeps a copy rather than deleting it.
+    """
+    return posixpath.normpath(path).casefold()
+
+
+def _in_managed_folder(path: str) -> bool:
+    return posixpath.normpath(path).startswith(f"{MANAGED_FOLDER}/")
+
+
+def _ours(blueprint: Blueprint) -> bool:
+    """Whether a copy outside the managed folder was imported from this
+    repository.
+    """
+    return _IMPORTED_FROM in (blueprint.metadata.get("source_url") or "")
+
+
+def _names(hass: HomeAssistant, entity_ids: list[str]) -> str:
+    """The automations' names, sorted, for a repair to list."""
+    return ", ".join(
+        sorted(
+            state.name if (state := hass.states.get(entity_id)) else entity_id
+            for entity_id in entity_ids
+        )
     )
-    _sync_issues(hass, _RETIRED, retired, lambda path: {"blueprint": path})
 
 
 @callback
 def _sync_issues(
     hass: HomeAssistant,
     kind: str,
-    found: dict[str, list[str]],
-    placeholders: Callable[[str], dict[str, str]],
+    found: dict[str, dict[str, str]],
+    *,
+    fixable: bool = False,
 ) -> None:
     """Make the open repairs of `kind` exactly the ones for `found`, the
-    automations using each blueprint path.
+    placeholders of each blueprint path's repair. A fixable repair carries
+    its path for the fix flow.
     """
     wanted = {_issue_id(kind, path): path for path in found}
     registry = ir.async_get(hass)
@@ -171,21 +242,15 @@ def _sync_issues(
         ):
             ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id, path in wanted.items():
-        names = [
-            state.name if (state := hass.states.get(entity_id)) else entity_id
-            for entity_id in found[path]
-        ]
         ir.async_create_issue(
             hass,
             DOMAIN,
             issue_id,
-            is_fixable=False,
+            data={"path": path} if fixable else None,
+            is_fixable=fixable,
             severity=ir.IssueSeverity.WARNING,
             translation_key=kind,
-            translation_placeholders={
-                "automations": ", ".join(sorted(names)),
-                **placeholders(path),
-            },
+            translation_placeholders=found[path],
         )
 
 
