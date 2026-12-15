@@ -868,8 +868,9 @@ def test_the_captured_flip_ended_at_its_after_event(
             ),
             None,
         ),
+        ((("MOUNT-PARKED", timedelta(hours=5)),), None),
     ],
-    ids=["the first end, not a later park", "a flip since"],
+    ids=["the first end, not a later park", "a flip since", "a park after it lapsed"],
 )
 @pytest.mark.synthetic
 def test_a_flip_ended_at_the_first_event_that_ends_it(

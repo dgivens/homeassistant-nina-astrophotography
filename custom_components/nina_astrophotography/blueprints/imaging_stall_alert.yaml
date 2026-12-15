@@ -647,10 +647,11 @@ variables:
     {{ latest.at }}
   # Where the quiet clock starts: the latest of the sequencer starting and each
   # gate opening — conditions turning safe, a wait ending, a meridian flip
-  # ending, the sun setting, the quiet hours ending. A gate mutes only while it is shut, so a clock running
-  # from before it opened alerts on the first tick after, however briefly the
-  # rig has been free to work. A wait counts from its end, not its settle's:
-  # the settle then mutes only when it is longer than the quiet period.
+  # ending, the sun setting, the quiet hours ending. A gate mutes only while it
+  # is shut, so a clock running from before it opened alerts on the first tick
+  # after, however briefly the rig has been free to work. A wait counts from
+  # its end, not its settle's: the settle then mutes only when it is longer
+  # than the quiet period.
   #
   # NOTHING may be measured from before the sequencer started: `last_frame_at`
   # holds the newest frame N.I.N.A. knows of, which survives across nights
