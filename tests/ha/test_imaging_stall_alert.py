@@ -816,13 +816,11 @@ LET_WORK = timedelta(hours=1)
     [
         ("off", (SAFETY, "on", "off"), "conditions turned safe"),
         ("off", ("sun.sun", "above_horizon", "below_horizon"), "the sun set"),
-        ("off", (FLIP, "on", "off"), "a meridian flip ended"),
         ("fixed", None, "the quiet hours ended"),
     ],
     ids=[
         "conditions turned safe",
         "the sun set",
-        "a meridian flip ended",
         "the quiet hours ended",
     ],
 )
@@ -839,7 +837,6 @@ async def test_the_quiet_clock_starts_when_the_last_gate_opens(
         mute_mode=mute_mode,
         mute_from=_local(-60),
         mute_until=_local(window_ends),
-        meridian_flip=[FLIP],
     )
     await start_sequence(hass, clock)
     clock.move_to(T0 + LET_WORK)
@@ -856,6 +853,57 @@ async def test_the_quiet_clock_starts_when_the_last_gate_opens(
     assert (raised is not None) is alerts
     if raised:
         assert f"since {named}" in raised["message"]
+
+
+@pytest.mark.parametrize(
+    ("before", "ended", "after", "named"),
+    [
+        ("on", True, -1, None),
+        ("on", True, 1, "a meridian flip ended"),
+        ("unavailable", False, -1, "the sequence started"),
+    ],
+    ids=["inside the quiet period", "past it", "a mount reconnecting"],
+)
+async def test_the_quiet_clock_starts_when_a_meridian_flip_ends(
+    hass: HomeAssistant, watching, before, ended, after, named
+) -> None:
+    """From the flip's own end event, never the sensor's `last_changed`, which
+    a mount reconnecting moves as well.
+    """
+    clock = await watching(meridian_flip=[FLIP])
+    await start_sequence(hass, clock)
+    flipped = T0 + LET_WORK
+    clock.move_to(flipped)
+    hass.states.async_set(FLIP, before)
+    hass.states.async_set(
+        FLIP, "off", {"slews_at": None, "ended_at": flipped if ended else None}
+    )
+    when = flipped + timedelta(minutes=QUIET_MINUTES + after)
+
+    clock.move_to(when)
+    await tick(hass, when)
+
+    raised = alert(hass)
+    assert (raised is not None) is (named is not None)
+    if raised:
+        assert f"since {named}" in raised["message"]
+
+
+@pytest.mark.parametrize(
+    ("past_the_slew", "alerts"), [(29, False), (31, True)], ids=["late", "hung"]
+)
+async def test_a_flip_mutes_until_half_an_hour_past_its_expected_slew(
+    hass: HomeAssistant, watching, past_the_slew: int, alerts: bool
+) -> None:
+    clock = await watching(meridian_flip=[FLIP])
+    await start_sequence(hass, clock)
+    slews_at = T0 + STALLED - timedelta(minutes=past_the_slew)
+    hass.states.async_set(FLIP, "on", {"slews_at": slews_at, "ended_at": None})
+
+    clock.move_to(T0 + STALLED)
+    await tick(hass, T0 + STALLED)
+
+    assert (alert(hass) is not None) is alerts
 
 
 STALE_MINUTES = DEFAULTS["longest_exposure_seconds"] / 60 + DEFAULTS["grace_minutes"]

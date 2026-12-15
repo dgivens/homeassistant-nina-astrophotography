@@ -659,6 +659,8 @@ It also stays quiet in these situations you should know about:
   frame: 600 s subs with a 10-minute pause and Min 5 can leave 25 minutes or
   more. The sensor is on from `MOUNT-BEFORE-FLIP` until `MOUNT-AFTER-FLIP`,
   or until the sequence ends or the mount parks, homes or disconnects first.
+  The quiet timers restart from that event, the sensor's `ended_at`
+  attribute, so a mount reconnecting does not restart them.
 - **In the sequence's End area.** An End area of Park, Warm Camera and
   Disconnect parks the mount and takes no frames while the sequencer runs on
   through the warm-up. The parked case never fires there. The quiet case
@@ -715,6 +717,13 @@ Limitations:
   device, is not recognised as safety handling. A park inside it sends the
   parked alert unless the sequence is waiting two minutes after the park, as
   a loop that waits between checks usually is.
+- Only N.I.N.A.'s standard Meridian Flip trigger announces the flip before
+  its wait. With the Programmable Meridian Flip trigger in nightly builds, the
+  wait before the slew still counts as quiet.
+- A flip mutes the quiet case only until 30 minutes past the slew the
+  *meridian flip* sensor's `slews_at` expects, so a flip that hangs is
+  reported. Where the sensor expects no slew, it mutes until the integration
+  lets the flip lapse, up to three hours after it began.
 - After a restart the quiet case waits the full quiet period (20 minutes by
   default) before it can fire, because its timers restart with Home Assistant.
 - A rig taking bad frames is not stalled; this blueprint won't notice it.

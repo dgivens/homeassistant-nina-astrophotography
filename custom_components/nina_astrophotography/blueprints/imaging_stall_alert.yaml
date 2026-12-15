@@ -129,7 +129,9 @@ blueprint:
             Optional, and recommended. The mount's "Meridian flip" sensor, on
             from the moment N.I.N.A. stops imaging for a flip until the flip is
             done. With Pause before meridian set, that wait alone can outlast
-            the quiet period. The quiet clock restarts when it turns off.
+            the quiet period. It mutes only until 30 minutes past the slew the
+            sensor expects, so a flip that hangs is still reported, and the
+            quiet clock restarts when the flip ends.
           default: []
           selector:
             entity:
@@ -681,9 +683,11 @@ variables:
          'seconds': now().timestamp() - wait_ended}] %}
     {% endif %}
     {% set flip = expand(meridian_flip) | first | default(none) %}
-    {% if flip is not none and flip.state == 'off' %}
+    {% set flipped = as_timestamp(flip.attributes.get('ended_at'), none)
+       if flip is not none else none %}
+    {% if flipped is number %}
       {% set starts = starts + [{'from': 'a meridian flip ended',
-         'seconds': (now() - flip.last_changed).total_seconds()}] %}
+         'seconds': now().timestamp() - flipped}] %}
     {% endif %}
     {% set sun = states['sun.sun'] %}
     {% if night_only and sun_position and sun_position.at_rig %}
@@ -933,12 +937,18 @@ conditions:
                          and span < imaging_quiet_minutes | float(20) * 60) }}
 
           # N.I.N.A. stops imaging at the flip's start and waits for the
-          # meridian with tracking off, which is not a sequence wait.
-          - alias: "No meridian flip under way"
+          # meridian with tracking off, which is not a sequence wait. The
+          # slew, recentring and guider settle follow; one still going half an
+          # hour past the expected slew has hung. With no expected slew, the
+          # integration lapses the flip on its own.
+          - alias: "No meridian flip under way, or one that has hung"
             condition: template
             value_template: >
-              {{ expand(meridian_flip) | selectattr('state', 'eq', 'on')
-                 | list | count == 0 }}
+              {% set flip = expand(meridian_flip) | first | default(none) %}
+              {% set slews = as_timestamp(flip.attributes.get('slews_at'), none)
+                 if flip is not none else none %}
+              {{ flip is none or flip.state != 'on'
+                 or slews is number and now().timestamp() > slews + 30 * 60 }}
 
           # "Not `on`", never "is `off`", and a template rather than a
           # `condition: state` wrapped in `not`: an empty input makes that

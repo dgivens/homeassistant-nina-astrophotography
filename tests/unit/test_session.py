@@ -16,6 +16,7 @@ from nina_astrophotography.api.models import (
 from nina_astrophotography.api.v2.mapper import map_event, map_frame, map_last_autofocus
 from nina_astrophotography.session import (
     CoverMove,
+    flip_ended,
     fold,
     last_cover_move,
     latest_guider_start,
@@ -835,6 +836,46 @@ def test_the_captured_flip_runs_from_its_before_event_to_its_after(
         now=events[-1].time + timedelta(minutes=1),
     )
     assert (flip is not None) is expected
+
+
+@pytest.mark.parametrize(
+    ("cut_after", "ended"),
+    [("MOUNT-BEFORE-FLIP", False), ("MOUNT-AFTER-FLIP", True)],
+    ids=["mid-flip", "flipped"],
+)
+def test_the_captured_flip_ended_at_its_after_event(
+    night_events: list[NinaEvent], cut_after: str, ended: bool
+) -> None:
+    cut = next(i for i, e in enumerate(night_events) if e.name == cut_after)
+    events = night_events[: cut + 1]
+    assert flip_ended(events, "g1") == (events[-1].time if ended else None)
+
+
+@pytest.mark.parametrize(
+    ("logged", "expected"),
+    [
+        (
+            (
+                ("MOUNT-AFTER-FLIP", timedelta(minutes=20)),
+                ("MOUNT-PARKED", timedelta(hours=2)),
+            ),
+            FLIP_STARTED + timedelta(minutes=20),
+        ),
+        (
+            (
+                ("MOUNT-AFTER-FLIP", timedelta(minutes=20)),
+                ("MOUNT-BEFORE-FLIP", timedelta(hours=1)),
+            ),
+            None,
+        ),
+    ],
+    ids=["the first end, not a later park", "a flip since"],
+)
+@pytest.mark.synthetic
+def test_a_flip_ended_at_the_first_event_that_ends_it(
+    logged: tuple[tuple[str, timedelta], ...], expected: datetime | None
+) -> None:
+    assert flip_ended(_flip_events(*logged), "g1") == expected
 
 
 @pytest.mark.parametrize(

@@ -749,6 +749,19 @@ async def test_the_flip_sensor_runs_from_the_flips_start_to_its_end(
 
 
 @pytest.mark.synthetic
+async def test_the_flip_sensor_dates_the_flips_end(
+    hass: HomeAssistant, before_flip, push, freezer
+) -> None:
+    """Fabricates the bare `MOUNT-AFTER-FLIP` push. The stall alert restarts
+    its quiet clock from this, which a reconnect does not move.
+    """
+    freezer.tick(timedelta(minutes=2))
+    push({"Event": "MOUNT-AFTER-FLIP"})
+    await hass.async_block_till_done()
+    assert state_of(hass, MERIDIAN_FLIP).attributes["ended_at"] == dt_util.utcnow()
+
+
+@pytest.mark.synthetic
 async def test_the_flip_slews_when_the_tracked_countdown_reaches_the_window(
     hass: HomeAssistant, before_flip
 ) -> None:

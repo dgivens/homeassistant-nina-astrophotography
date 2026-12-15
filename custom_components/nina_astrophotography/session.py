@@ -590,6 +590,27 @@ def _flip_started(
     return started.time
 
 
+def flip_ended(events: Iterable[NinaEvent], generation: str | None) -> datetime | None:
+    """When the newest flip ended: the first event after its
+    `MOUNT-BEFORE-FLIP` that ends one. None while it runs, and for a flip that
+    lapsed with no such event.
+    """
+    events = list(events)
+    started = _newest(events, {_FLIP_STARTED}, generation)
+    if started is None:
+        return None
+    return min(
+        (
+            event.time
+            for event in events
+            if event.name in _FLIP_ENDED_BY
+            and event.generation == generation
+            and event.time > started.time
+        ),
+        default=None,
+    )
+
+
 def meridian_flip(
     events: Iterable[NinaEvent],
     generation: str | None,
