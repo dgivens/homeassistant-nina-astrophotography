@@ -810,7 +810,7 @@ conditions:
                  or expand(weather_frozen) | selectattr('state', 'eq', 'on')
                     | list | count > 0 }}
 
-      - alias: "Quiet, with all five gates and a threshold passed"
+      - alias: "Quiet, with every gate open and a threshold passed"
         condition: and
         conditions:
           - condition: template
