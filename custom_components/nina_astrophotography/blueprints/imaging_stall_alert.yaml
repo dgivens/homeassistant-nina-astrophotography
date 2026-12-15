@@ -128,8 +128,8 @@ blueprint:
           description: >-
             Recommended. A mount that parked itself mid-sequence, with
             conditions safe, has already ended the night. A park in the
-            sequence's End area is its shutdown; one during a wait, or while
-            frames are still being saved, is the sequence's own; and one while
+            sequence's End area is its shutdown; one during a wait, or with the
+            camera still taking frames, is the sequence's own; and one while
             conditions are unsafe, or within five minutes of their turning
             safe, is its safety handling. None of those alerts. Leave it empty
             to turn this case off.
@@ -826,10 +826,17 @@ conditions:
             condition: template
             value_template: "{{ not is_state(scheduler_waiting, 'on') }}"
 
-          # Flats or darks behind a parked mount.
-          - alias: "No frames are being saved"
+          # Flats or darks behind a parked mount. Not `imaging`, which holds
+          # `on` for five minutes after the last save, past this trigger's
+          # hold: a mount that parks itself mid-imaging would never alert.
+          - alias: "The camera is not still taking frames"
             condition: template
-            value_template: "{{ is_state(imaging, 'off') }}"
+            value_template: >
+              {% set park = expand(mount_at_park) | first | default(none) %}
+              {% set saved = as_timestamp(states(last_frame_at), none) %}
+              {{ states(camera_state) not in ['Exposing', 'Reading', 'Download']
+                 and not (park is not none and saved is number
+                          and saved > as_timestamp(park.last_changed)) }}
 
           # The quiet case's safety gate, widened to a monitor that turned
           # safe from five minutes before the park on: N.I.N.A.'s safety

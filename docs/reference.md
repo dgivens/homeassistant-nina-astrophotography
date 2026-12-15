@@ -617,7 +617,7 @@ It fires in three cases:
 | Case | Fires when |
 |---|---|
 | Unreachable | *rig reachable* has been `off` for 2 minutes, meaning N.I.N.A. or its API is down. Without that input, *sequencer running* being `unavailable` for 2 minutes, which starts only after the outage grace period |
-| Parked | the mount went from unparked to parked and has stayed parked for 2 minutes, while the sequencer is still running outside its End area, the sequence isn't waiting, no frames are being saved, and conditions are safe (see below). Leave *mount at park* empty to turn this case off |
+| Parked | the mount went from unparked to parked and has stayed parked for 2 minutes, while the sequencer is still running outside its End area, the sequence isn't waiting, the camera isn't exposing and has saved no frame since the park, and conditions are safe (see below). Leave *mount at park* empty to turn this case off |
 | Quiet | *imaging* has been off for 20 minutes, or no frame has been saved for your longest exposure (default 600 s) plus 30 minutes. Checked every minute. |
 
 Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older

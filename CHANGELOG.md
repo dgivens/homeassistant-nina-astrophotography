@@ -8,16 +8,17 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
-- **The stall alert's parked case skips a shutdown, a wait, frames being saved
-  and safety handling** (#433). It fires when the mount goes from unparked to
-  parked and stays parked for 2 minutes while the sequencer runs on outside
-  its End area, the sequence isn't waiting, no frames are being saved, and
-  the safety monitor, if wired, reads safe and has not changed since 5
-  minutes before the park. A park that is the sequence's last instruction is
-  followed by the sequencer stopping inside the 2 minutes, and does not fire.
-  A park the safety monitor does not explain, such as one by a loop keyed on
-  weather readings, still fires. *Mount at park* is optional; leave it empty
-  to turn the case off.
+- **The stall alert's parked case skips a shutdown, a wait, frames taken
+  behind a parked mount and safety handling** (#433). It fires when the mount
+  goes from unparked to parked and stays parked for 2 minutes while the
+  sequencer runs on outside its End area, the sequence isn't waiting, the
+  camera isn't exposing and has saved no frame since the park, and the safety
+  monitor, if wired, reads safe and has not changed since 5 minutes before
+  the park. A park that is the sequence's last instruction is followed by the
+  sequencer stopping inside the 2 minutes, and does not fire. A park the
+  safety monitor does not explain, such as one by a loop keyed on weather
+  readings, still fires. *Mount at park* is optional; leave it empty to turn
+  the case off.
 - **The stall alert's quiet case waits out a shutdown** (#433). It is silent
   for the first 60 minutes of the sequence's End area (*Shutdown takes at
   most*), so a camera warm-up longer than the quiet period does not fire it,

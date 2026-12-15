@@ -358,6 +358,8 @@ async def test_a_wait_that_just_ended_is_still_settling(
 
 SEQUENCER = "binary_sensor.rig_sequencer_running"
 IMAGING = "binary_sensor.rig_imaging"
+CAMERA = "sensor.rig_camera_state"
+FRAME = "sensor.rig_last_frame_at"
 PARK = "binary_sensor.rig_mount_at_park"
 # The parked trigger's hold, which is the blueprint's own and not an input.
 PARK_HOLD = timedelta(minutes=2)
@@ -380,7 +382,10 @@ DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
         # Target Scheduler parks while it waits for a target.
         ({}, [(WAITING, "on", {})], [], False),
         # Flats or darks behind a parked mount.
-        ({}, [(IMAGING, "on", {})], [], False),
+        ({}, [], [(CAMERA, "Exposing", {})], False),
+        ({}, [], [(FRAME, (PARKED_AT + timedelta(seconds=20)).isoformat(), {})], False),
+        # `imaging` holds for minutes after the last save, past the hold.
+        ({}, [(IMAGING, "on", {})], [], True),
         # A mount that comes back already parked did not just park.
         ({}, [(PARK, "unavailable", {})], [], False),
         # A safety loop parks and waits.
@@ -408,7 +413,9 @@ DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
         "the End area",
         "the Targets area",
         "a wait",
-        "frames still saved",
+        "darks exposing",
+        "flats saved since the park",
+        "the last light just before the park",
         "back already parked",
         "conditions unsafe",
         "conditions safe again since the park",
