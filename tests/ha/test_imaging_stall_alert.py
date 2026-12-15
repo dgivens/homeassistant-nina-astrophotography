@@ -69,6 +69,7 @@ STALLED = timedelta(minutes=QUIET_MINUTES + 5)
 SAFETY = "binary_sensor.rig_safety_monitor_unsafe"
 FROZEN = "binary_sensor.rig_weather_readings_frozen"
 WAITING = "binary_sensor.rig_scheduler_waiting"
+SEQUENCER = "binary_sensor.rig_sequencer_running"
 
 INPUTS = {
     "nina_rig": "device-id",
@@ -224,16 +225,30 @@ END_AREA_MINUTES = DEFAULTS["end_area_minutes"]
 
 
 @pytest.mark.parametrize(
-    ("area", "entered", "alerts"),
+    ("area", "entered", "wait_ended", "alerts"),
     [
-        ("end", STALLED, False),
-        ("end", timedelta(minutes=END_AREA_MINUTES + 1), True),
-        ("targets", STALLED, True),
+        ("end", STALLED, None, False),
+        ("end", timedelta(minutes=END_AREA_MINUTES + 1), None, True),
+        ("targets", STALLED, None, True),
+        # A wait inside the End area is not shutdown time.
+        ("end", timedelta(hours=3), timedelta(minutes=QUIET_MINUTES + 5), False),
+        ("end", timedelta(hours=3), timedelta(minutes=END_AREA_MINUTES + 1), True),
     ],
-    ids=["shutting down", "shutdown stuck", "imaging"],
+    ids=[
+        "shutting down",
+        "shutdown stuck",
+        "imaging",
+        "shutting down after a long wait",
+        "shutdown stuck after a long wait",
+    ],
 )
 async def test_the_end_area_is_quiet_for_as_long_as_a_shutdown_takes(
-    hass: HomeAssistant, watching, area: str, entered: timedelta, alerts: bool
+    hass: HomeAssistant,
+    watching,
+    area: str,
+    entered: timedelta,
+    wait_ended: timedelta | None,
+    alerts: bool,
 ) -> None:
     """Park, warm the camera and disconnect take no frames, and the warm-up
     alone can outlast the quiet period. One stuck far longer may have left the
@@ -242,14 +257,54 @@ async def test_the_end_area_is_quiet_for_as_long_as_a_shutdown_takes(
     clock = await watching()
     await start_sequence(hass, clock)
     now = T0 + max(STALLED, entered)
-    hass.states.async_set(
-        "binary_sensor.rig_sequencer_running",
-        "on",
-        {"area": area, "area_since": now - entered},
-    )
+    hass.states.async_set(SEQUENCER, "on", {"area": area, "area_since": now - entered})
+    if wait_ended is not None:
+        ended = {"kind": "time", "span_seconds": None, "ended_at": now - wait_ended}
+        hass.states.async_set(WAITING, "off", {"recent_waits": [ended]})
 
     clock.move_to(now)
     await tick(hass, now)
+
+    assert (alert(hass) is not None) is alerts
+
+
+@pytest.mark.parametrize(
+    ("overrides", "alerts"),
+    [
+        ({}, True),
+        ({"mute_mode": "sun"}, True),
+        (
+            {"mute_mode": "fixed", "mute_from": "00:00:00", "mute_until": "23:59:00"},
+            False,
+        ),
+    ],
+    ids=[
+        "night only",
+        "quiet hours while the sun is up",
+        "quiet hours between two times",
+    ],
+)
+async def test_a_shutdown_stuck_past_sunrise_is_reported_by_day(
+    hass: HomeAssistant, watching, overrides: dict, alerts: bool
+) -> None:
+    """A stuck shutdown may have left the roof open into the morning. A window
+    between two times is the user's own choice, and still mutes it.
+    """
+    site = SITES["san-diego"]
+    hass.config.latitude, hass.config.longitude = site
+    assert await async_setup_component(hass, "zone", {})
+    observer = LocationInfo(latitude=site[0], longitude=site[1]).observer
+    morning = time_at_elevation(observer, 20, T0.date(), SunDirection.RISING)
+    entered = timedelta(minutes=END_AREA_MINUTES + 1)
+    clock = await watching(**overrides)
+    await start_sequence(hass, clock, morning - timedelta(hours=8))
+    hass.states.async_set("sun.sun", "above_horizon")
+    hass.states.async_set(
+        SEQUENCER, "on", {"area": "end", "area_since": morning - entered}
+    )
+
+    clock.move_to(morning)
+    await tick(hass, morning)
 
     assert (alert(hass) is not None) is alerts
 
@@ -356,7 +411,6 @@ async def test_a_wait_that_just_ended_is_still_settling(
     assert alert(hass) is None
 
 
-SEQUENCER = "binary_sensor.rig_sequencer_running"
 IMAGING = "binary_sensor.rig_imaging"
 CAMERA = "sensor.rig_camera_state"
 FRAME = "sensor.rig_last_frame_at"
@@ -366,6 +420,12 @@ PARK_HOLD = timedelta(minutes=2)
 PARKED_AT = T0 + timedelta(minutes=10)
 # Inside the five minutes before a park that count as N.I.N.A.'s safety handling.
 DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
+
+
+def _saved(image_type: str) -> tuple[str, str, dict]:
+    """A frame of `image_type` saved after the park, inside the trigger's hold."""
+    at = PARKED_AT + timedelta(seconds=20)
+    return (FRAME, at.isoformat(), {"image_type": image_type})
 
 
 @pytest.mark.parametrize(
@@ -381,9 +441,12 @@ DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
         ({}, [(SEQUENCER, "on", {"area": "targets"})], [], True),
         # Target Scheduler parks while it waits for a target.
         ({}, [(WAITING, "on", {})], [], False),
-        # Flats or darks behind a parked mount.
-        ({}, [], [(CAMERA, "Exposing", {})], False),
-        ({}, [], [(FRAME, (PARKED_AT + timedelta(seconds=20)).isoformat(), {})], False),
+        # Flats or darks behind a parked mount are the sequence's own.
+        ({}, [], [_saved("FLAT")], False),
+        ({}, [], [_saved("DARK")], False),
+        # Lights are not: a park from outside the sequence leaves it exposing.
+        ({}, [], [_saved("LIGHT")], True),
+        ({}, [], [(CAMERA, "Exposing", {})], True),
         # `imaging` holds for minutes after the last save, past the hold.
         ({}, [(IMAGING, "on", {})], [], True),
         # A mount that comes back already parked did not just park.
@@ -413,8 +476,10 @@ DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
         "the End area",
         "the Targets area",
         "a wait",
-        "darks exposing",
         "flats saved since the park",
+        "darks saved since the park",
+        "a light saved since the park",
+        "a light exposing, nothing saved since the park",
         "the last light just before the park",
         "back already parked",
         "conditions unsafe",
@@ -435,6 +500,23 @@ async def test_a_mount_that_parked_itself(
     alerts: bool,
 ) -> None:
     clock = await watching(**overrides)
+    await park_and_hold(hass, clock, before, after)
+
+    raised = alert(hass)
+    assert (raised is not None) is alerts
+    if raised:
+        assert "parked itself" in raised["message"]
+
+
+async def park_and_hold(
+    hass: HomeAssistant,
+    clock,
+    before: list[tuple[str, str, dict]],
+    after: list[tuple[str, str, dict]],
+) -> None:
+    """Start the sequence, set `before` during the slew, park, set `after`
+    inside the hold, and tick once the hold has run out.
+    """
     await start_sequence(hass, clock)
     clock.move_to(DURING_THE_SLEW)
     for entity, state, attributes in before:
@@ -451,10 +533,19 @@ async def test_a_mount_that_parked_itself(
     clock.move_to(held)
     await tick(hass, held)
 
+
+@pytest.mark.parametrize(
+    ("after", "said"), [([_saved("LIGHT")], True), ([], False)], ids=["light", "none"]
+)
+async def test_a_park_says_when_lights_are_still_being_taken(
+    hass: HomeAssistant, watching, after: list[tuple[str, str, dict]], said: bool
+) -> None:
+    clock = await watching()
+    await park_and_hold(hass, clock, [], after)
+
     raised = alert(hass)
-    assert (raised is not None) is alerts
-    if raised:
-        assert "parked itself" in raised["message"]
+    assert raised is not None
+    assert ("Light frames are still being taken" in raised["message"]) is said
 
 
 async def test_a_just_started_sequence_is_silent(hass: HomeAssistant, watching) -> None:

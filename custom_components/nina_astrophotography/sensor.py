@@ -845,6 +845,13 @@ EQUIPMENT: tuple[NinaSensorDescription, ...] = (
         value=lambda data: (
             None if data.newest_frame is None else data.newest_frame.date
         ),
+        # Which type it was: calibration frames behind a parked mount are the
+        # sequence's own, lights behind one are not.
+        attributes=lambda data: {
+            "image_type": None
+            if data.newest_frame is None
+            else data.newest_frame.image_type
+        },
     ),
     NinaSensorDescription(
         key="sequence_progress",

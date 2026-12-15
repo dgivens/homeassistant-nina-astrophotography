@@ -707,7 +707,8 @@ STATES: dict[str, State] = {
     # Only the running chain in /sequence/json says the rig is waiting.
     "wait_for_time": dict(_WAIT_FOR_TIME),
     # The same sequence a moment earlier, the instruction before the Wait for
-    # Time still running; then that instruction having parked the mount, and
+    # Time still running; then the mount parked, standing in for a park
+    # instruction ahead of the wait (Connect All Equipment parks nothing); and
     # the next read, with the wait begun. Synthetic in the two instructions'
     # `Status` and the mount's `AtPark`.
     "before_wait": _with_statuses(_WAIT_FOR_TIME, _BEFORE_WAIT),

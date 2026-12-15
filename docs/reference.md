@@ -584,7 +584,8 @@ Two more entities explain why frames might not be arriving:
   saved, flats included. It is `unknown` after every N.I.N.A. restart until the
   first frame, because N.I.N.A.'s image history is cleared on restart. It is
   the time the frame was saved, so it comes one exposure after the exposure
-  started.
+  started. Its `image_type` attribute is that frame's type as N.I.N.A. reports
+  it: `LIGHT`, `FLAT`, `DARK`, `BIAS`, `DARKFLAT` or `SNAPSHOT`.
 
 ### Writing your own stall check
 
@@ -617,7 +618,7 @@ It fires in three cases:
 | Case | Fires when |
 |---|---|
 | Unreachable | *rig reachable* has been `off` for 2 minutes, meaning N.I.N.A. or its API is down. Without that input, *sequencer running* being `unavailable` for 2 minutes, which starts only after the outage grace period |
-| Parked | the mount went from unparked to parked and has stayed parked for 2 minutes, while the sequencer is still running outside its End area, the sequence isn't waiting, the camera isn't exposing and has saved no frame since the park, and conditions are safe (see below). Leave *mount at park* empty to turn this case off |
+| Parked | the mount went from unparked to parked and has stayed parked for 2 minutes, while the sequencer is still running outside its End area, the sequence isn't waiting, no flat, dark, bias or dark flat has been saved since the park, and conditions are safe (see below). Lights taken behind the parked mount don't mute it, and the message says they are still being taken. Leave *mount at park* empty to turn this case off |
 | Quiet | *imaging* has been off for 20 minutes, or no frame has been saved for your longest exposure (default 600 s) plus 30 minutes. Checked every minute. |
 
 Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older
@@ -652,7 +653,11 @@ It also stays quiet in these situations you should know about:
   through the warm-up. The parked case never fires there. The quiet case
   waits *shutdown takes at most* (60 minutes by default) from when the End
   area was first read, then fires: a shutdown stuck that long may have left
-  the roof open.
+  the roof open. A wait inside the End area doesn't count toward it, and a
+  Home Assistant restart or reload during the End area starts it over. A
+  shutdown stuck past it is reported in daylight too, whatever `night_only`
+  and quiet hours set by the sun say; quiet hours between two times still
+  mute it.
 - **In daylight,** because `night_only` is on by default. Turn it off for solar
   imaging. It uses the sun at the rig if you wire the site inputs (see below),
   and `sun.sun` otherwise; with neither it doesn't suppress anything.
@@ -689,10 +694,12 @@ Limitations:
   the camera at the end of its Targets area sends the parked alert, and the
   quiet alert too if the warm-up runs past the quiet period; move those
   instructions to the End area.
-- A sequence that skips to its End area after an error is not reported: from
-  the sequence alone, that looks the same as a scheduled shutdown. Only a
-  shutdown that then runs past *shutdown takes at most* raises the quiet
-  alert.
+- A sequence that skips to its End area after an error is not reported: it
+  and a scheduled shutdown aren't told apart yet. Only a shutdown that then
+  runs past *shutdown takes at most* raises the quiet alert.
+- The parked case knows flats and darks from lights only once one is saved.
+  A first dark longer than about 2 minutes, after a park in the Targets area,
+  outside a wait and with conditions safe, still sends the parked alert.
 - A safety loop keyed on weather readings, rather than on the safety monitor
   device, is not recognised as safety handling. A park inside it sends the
   parked alert unless the sequence is waiting two minutes after the park, as
