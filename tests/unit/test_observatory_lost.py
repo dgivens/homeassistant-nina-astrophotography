@@ -1,4 +1,5 @@
-"""The observatory card's Camera and Mount, under the card harness.
+"""The observatory card under the card harness: its Camera and Mount readings,
+and what its camera buttons send.
 
 A device's chip, its folded heading and the folded card's fault line must
 agree, or a folded card hides what the open one shows. The positive cases are
@@ -39,19 +40,24 @@ NOT_A_FAULT = {
 }
 
 
-def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
+def ops(scenario: str, *flags: str) -> str:
+    """What `ops.mjs` prints for `scenario`."""
     result = subprocess.run(
-        ["node", str(OPS), str(CARD), scenario, "--html"],
+        ["node", str(OPS), str(CARD), scenario, *flags],
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode:
         pytest.fail(f"ops.mjs exited {result.returncode}:\n{result.stderr}")
+    return result.stdout
+
+
+def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
     html = re.sub(
         r"<style>.*?</style>",
         "",
-        result.stdout.split("--- nodes ---")[0],
+        ops(scenario, "--html").split("--- nodes ---")[0],
         flags=re.DOTALL,
     )
     chip = re.search(
@@ -147,13 +153,7 @@ CAMERA_BUTTONS = {
 @needs_node
 @pytest.mark.parametrize("scenario", CAMERA_BUTTONS)
 def test_the_camera_buttons_send_the_cards_options(scenario: str) -> None:
-    result = subprocess.run(
-        ["node", str(OPS), str(CARD), scenario],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
     calls = re.findall(
-        r"^callService nina_astrophotography\.(.*)$", result.stdout, re.MULTILINE
+        r"^callService nina_astrophotography\.(.*)$", ops(scenario), re.MULTILINE
     )
     assert calls == [CAMERA_BUTTONS[scenario]]

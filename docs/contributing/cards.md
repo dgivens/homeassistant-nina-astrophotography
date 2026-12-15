@@ -36,7 +36,7 @@ entity and attribute names they use, and `tests/ha/test_entity_resolver.py` and
 under node. Below `setConfig`/`set hass`, CI reaches only what a few unit
 tests drive through the harness: when the sky map paints and where its Milky
 Way lies, and the observatory's Camera and Mount chips, folded cues and fault
-line (`test_observatory_lost.py`). The shadow DOM, the layout, and every other
+line, and what Cool Camera and Warm Camera send (`test_observatory_lost.py`). The shadow DOM, the layout, and every other
 branch deciding what to draw are reached by no test. Do not report a card
 change as verified on a green suite; say which of the two things below you
 actually ran.
