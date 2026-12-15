@@ -6,6 +6,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ## [Unreleased]
 
+### Added
+
+- **The Observatory card's Cool Camera and Warm Camera take their setpoint and
+  ramps from card options** (#436). `cool_temperature` (default −10 °C, −50 to
+  50), `cool_minutes` (default 15) and `warm_minutes` (default 20) are in the
+  card's visual editor, so a rig whose darks are taken at another temperature
+  cools to it from the card.
+
 ### Changed
 
 - **The weather card's seeing limits default to 4″ to warn and 6″ for danger**
@@ -17,8 +25,8 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 - **The README and the reference are accurate against the code and N.I.N.A.**
   - The README counts nine blueprints.
-  - It lists every Observatory card control, including the fixed −10 °C,
-    15-minute cool and 20-minute warm.
+  - It lists every Observatory card control, with what Cool Camera and Warm
+    Camera send.
   - It names the imported-blueprint repair.
   - The reference documents the meridian flip warning and flat cover closed
     on lights blueprints.

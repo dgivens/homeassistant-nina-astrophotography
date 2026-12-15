@@ -1,4 +1,5 @@
-"""The observatory card's Camera and Mount, under the card harness.
+"""The observatory card under the card harness: its Camera and Mount readings,
+and what its camera buttons send.
 
 A device's chip, its folded heading and the folded card's fault line must
 agree, or a folded card hides what the open one shows. The positive cases are
@@ -39,19 +40,24 @@ NOT_A_FAULT = {
 }
 
 
-def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
+def ops(scenario: str, *flags: str) -> str:
+    """What `ops.mjs` prints for `scenario`."""
     result = subprocess.run(
-        ["node", str(OPS), str(CARD), scenario, "--html"],
+        ["node", str(OPS), str(CARD), scenario, *flags],
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode:
         pytest.fail(f"ops.mjs exited {result.returncode}:\n{result.stderr}")
+    return result.stdout
+
+
+def shown(scenario: str, device: str) -> dict[str, str | bool | None]:
     html = re.sub(
         r"<style>.*?</style>",
         "",
-        result.stdout.split("--- nodes ---")[0],
+        ops(scenario, "--html").split("--- nodes ---")[0],
         flags=re.DOTALL,
     )
     chip = re.search(
@@ -131,3 +137,23 @@ def test_the_open_camera_section_pulses_the_readings_off_setpoint(
     scenario: str, pulsing: str
 ) -> None:
     assert shown(scenario, "Camera")["pulsing"] == pulsing
+
+
+# What Cool Camera and Warm Camera send, from the card's options or their
+# defaults, an option out of the action's range held to it.
+CAMERA_BUTTONS = {
+    "camera_cool_pressed": 'camera_cool {"temperature":-10,"minutes":15}',
+    "camera_cool_configured": 'camera_cool {"temperature":-15,"minutes":5}',
+    "camera_cool_out_of_range": 'camera_cool {"temperature":-50,"minutes":0}',
+    "camera_warm_pressed": 'camera_warm {"minutes":20}',
+    "camera_warm_configured": 'camera_warm {"minutes":30}',
+}
+
+
+@needs_node
+@pytest.mark.parametrize("scenario", CAMERA_BUTTONS)
+def test_the_camera_buttons_send_the_cards_options(scenario: str) -> None:
+    calls = re.findall(
+        r"^callService nina_astrophotography\.(.*)$", ops(scenario), re.MULTILINE
+    )
+    assert calls == [CAMERA_BUTTONS[scenario]]

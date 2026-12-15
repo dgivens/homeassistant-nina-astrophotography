@@ -166,8 +166,8 @@ current session, with controls to start or stop the sequence, park or unpark
 the mount, run autofocus, start or stop guiding, cool or warm the camera, and
 open or close the dome or the flat panel's cover. Stopping the sequence,
 parking, and moving the dome or the cover ask for confirmation first. **Cool
-Camera** always cools to −10 °C over 15 minutes, and **Warm Camera** warms over
-20 minutes; for another setpoint, use the `camera_cool` action. Guide RMS is
+Camera** cools to −10 °C over 15 minutes, and **Warm Camera** warms over 20
+minutes, unless the card's options set another setpoint or ramp. Guide RMS is
 graded against your imaging scale;
 [the reference](docs/reference.md#observatory-card) explains the limits.
 

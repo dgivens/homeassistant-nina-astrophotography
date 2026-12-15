@@ -88,6 +88,9 @@ const pressCover = (log, card, id) => {
   coverButtons(log, card);
 };
 
+// Presses the button `id` as an `act`.
+const press = (id) => () => ({ pressed: (card) => card.shadowRoot.getElementById(id).click() });
+
 // The captured wait on `rigState`, moved in time so that now is `into` ms
 // after the read that first showed it, as it was when dumped at 0. `changes`
 // are attributes a scenario replaces, for the waits no capture holds.
@@ -408,6 +411,27 @@ export const scenarios = {
   flat_panel_cover_stuck_after_too_short: {
     config: { cover_stuck_after: 5 },
     hass: (dump) => partWayFor(dump, 15_000).build(),
+  },
+
+  // Cool Camera, on a rig whose cooler is off, and Warm Camera, on one whose
+  // cooler is on, each send the card's options or their defaults. A setpoint
+  // past the action's -50 °C and a negative ramp are held to the range.
+  camera_cool_pressed: { hass: (dump) => rig(dump, FLATS).build(), act: press("btn-cool") },
+  camera_cool_configured: {
+    config: { cool_temperature: -15, cool_minutes: "5" },
+    hass: (dump) => rig(dump, FLATS).build(),
+    act: press("btn-cool"),
+  },
+  camera_cool_out_of_range: {
+    config: { cool_temperature: -80, cool_minutes: -3 },
+    hass: (dump) => rig(dump, FLATS).build(),
+    act: press("btn-cool"),
+  },
+  camera_warm_pressed: { hass: (dump) => rig(dump, UP).build(), act: press("btn-warm") },
+  camera_warm_configured: {
+    config: { warm_minutes: 30 },
+    hass: (dump) => rig(dump, UP).build(),
+    act: press("btn-warm"),
   },
 
   // A red chip and both buttons. The rig's panel has not failed.
