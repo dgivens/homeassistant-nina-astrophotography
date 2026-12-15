@@ -372,6 +372,9 @@ named. A `prefix:` saved in a card's config is ignored.
 | Option | Default | Meaning |
 |---|---|---|
 | `cover_stuck_after` | `60` | Seconds, 20 to 600, the flat panel's cover may read part-way before the card shows it as stuck. Set it a little longer than your cover takes to open or close, plus 10 s: the cover is read every 10 s. |
+| `cool_temperature` | `-10` | The setpoint **Cool Camera** sends `camera_cool`, in °C whatever unit system Home Assistant uses, -50 to 50. Set it to the temperature your darks are taken at. |
+| `cool_minutes` | `15` | The ramp **Cool Camera** sends `camera_cool`: the shortest time, in minutes, 0 or more, to cool to the setpoint over. |
+| `warm_minutes` | `20` | The ramp **Warm Camera** sends `camera_warm`: the shortest time, in minutes, 0 or more, to warm back to ambient over. |
 
 Guide RMS is judged against your imaging scale, the arcseconds each pixel of
 the main camera covers, worked out from its pixel size, its binning and the

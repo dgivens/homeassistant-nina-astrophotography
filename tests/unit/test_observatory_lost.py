@@ -131,3 +131,29 @@ def test_the_open_camera_section_pulses_the_readings_off_setpoint(
     scenario: str, pulsing: str
 ) -> None:
     assert shown(scenario, "Camera")["pulsing"] == pulsing
+
+
+# What Cool Camera and Warm Camera send, from the card's options or their
+# defaults, an option out of the action's range held to it.
+CAMERA_BUTTONS = {
+    "camera_cool_pressed": 'camera_cool {"temperature":-10,"minutes":15}',
+    "camera_cool_configured": 'camera_cool {"temperature":-15,"minutes":5}',
+    "camera_cool_out_of_range": 'camera_cool {"temperature":-50,"minutes":0}',
+    "camera_warm_pressed": 'camera_warm {"minutes":20}',
+    "camera_warm_configured": 'camera_warm {"minutes":30}',
+}
+
+
+@needs_node
+@pytest.mark.parametrize("scenario", CAMERA_BUTTONS)
+def test_the_camera_buttons_send_the_cards_options(scenario: str) -> None:
+    result = subprocess.run(
+        ["node", str(OPS), str(CARD), scenario],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    calls = re.findall(
+        r"^callService nina_astrophotography\.(.*)$", result.stdout, re.MULTILINE
+    )
+    assert calls == [CAMERA_BUTTONS[scenario]]

@@ -8,6 +8,9 @@
  *   type: custom:nina-observatory-card
  *   device_id: abc123   # which rig, for two or more; any one of its devices
  *   cover_stuck_after: 60   # seconds a flat cover may read part-way, 20–600
+ *   cool_temperature: -10   # °C Cool Camera cools to, -50 to 50
+ *   cool_minutes: 15        # minutes Cool Camera ramps over, 0 or more
+ *   warm_minutes: 20        # minutes Warm Camera ramps over, 0 or more
  */
 
 import { chooseRigCard, configForm, numberOption, registerCard } from "./nina-card-config.js";
@@ -58,6 +61,13 @@ const DEFAULT_COVER_STUCK_AFTER = 60;
 // every 10 s, so a Flip-Flat's travel plus one read, up to ten minutes.
 const MIN_COVER_STUCK_AFTER = 20;
 const MAX_COVER_STUCK_AFTER = 600;
+// What Cool Camera and Warm Camera send. The setpoint's range is the
+// `camera_cool` action's; a ramp is a minimum, so it has no ceiling.
+const DEFAULT_COOL_TEMPERATURE = -10;
+const MIN_COOL_TEMPERATURE = -50;
+const MAX_COOL_TEMPERATURE = 50;
+const DEFAULT_COOL_MINUTES = 15;
+const DEFAULT_WARM_MINUTES = 20;
 const COVER_MOVING = "The flat panel cover is moving";
 const COVER_SENT = "Sent; waiting for the flat panel cover to move";
 // The action refuses to open the cover of a lit panel.
@@ -390,6 +400,13 @@ class NinaObservatoryCard extends HTMLElement {
         max: MAX_COVER_STUCK_AFTER,
         fallback: DEFAULT_COVER_STUCK_AFTER,
       }),
+      cool_temperature: numberOption(config?.cool_temperature, {
+        min: MIN_COOL_TEMPERATURE,
+        max: MAX_COOL_TEMPERATURE,
+        fallback: DEFAULT_COOL_TEMPERATURE,
+      }),
+      cool_minutes: numberOption(config?.cool_minutes, { min: 0, fallback: DEFAULT_COOL_MINUTES }),
+      warm_minutes: numberOption(config?.warm_minutes, { min: 0, fallback: DEFAULT_WARM_MINUTES }),
     };
     this._rig = new RigEntities(this._config.device_id);
     this._collapse.scope(this._config);
@@ -1008,8 +1025,10 @@ class NinaObservatoryCard extends HTMLElement {
     bind("btn-dome-open",  () => svc("dome_open"));
     bind("btn-dome-close", () => svc("dome_close", undefined,
       this._mountUnparked ? CONFIRM_CLOSE_UNPARKED : CONFIRM.dome_close));
-    bind("btn-cool",       () => svc("camera_cool", { temperature: -10, minutes: 15 }));
-    bind("btn-warm",       () => svc("camera_warm", { minutes: 20 }));
+    bind("btn-cool",       () => svc("camera_cool", {
+      temperature: this._config.cool_temperature, minutes: this._config.cool_minutes,
+    }));
+    bind("btn-warm",       () => svc("camera_warm", { minutes: this._config.warm_minutes }));
     bind("btn-start-guide",() => svc("guider_start"));
     bind("btn-stop-guide", () => svc("guider_stop"));
     bind("btn-cover-open", () => this._setCover(true));
@@ -1054,6 +1073,32 @@ class NinaObservatoryCard extends HTMLElement {
             mode: "box", unit_of_measurement: "s",
           },
         },
+      },
+      {
+        name: "cool_temperature",
+        label: "Cool Camera setpoint",
+        helper: "The sensor temperature Cool Camera cools to: the one your darks are taken at.",
+        default: DEFAULT_COOL_TEMPERATURE,
+        selector: {
+          number: {
+            min: MIN_COOL_TEMPERATURE, max: MAX_COOL_TEMPERATURE, step: 0.5,
+            mode: "box", unit_of_measurement: "°C",
+          },
+        },
+      },
+      {
+        name: "cool_minutes",
+        label: "Cool Camera ramp",
+        helper: "The shortest time Cool Camera ramps to its setpoint over.",
+        default: DEFAULT_COOL_MINUTES,
+        selector: { number: { min: 0, step: "any", mode: "box", unit_of_measurement: "min" } },
+      },
+      {
+        name: "warm_minutes",
+        label: "Warm Camera ramp",
+        helper: "The shortest time Warm Camera ramps back to ambient over.",
+        default: DEFAULT_WARM_MINUTES,
+        selector: { number: { min: 0, step: "any", mode: "box", unit_of_measurement: "min" } },
       },
     ]);
   }
