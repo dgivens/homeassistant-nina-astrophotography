@@ -792,6 +792,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -3174,6 +3175,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -4157,6 +4159,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -7432,6 +7435,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -9162,6 +9166,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -10951,6 +10956,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -12740,6 +12746,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -16274,6 +16281,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -18063,6 +18071,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -19664,6 +19673,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -21538,6 +21548,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -23472,6 +23483,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "start",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -25075,6 +25087,7 @@
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
      "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
