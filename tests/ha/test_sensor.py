@@ -420,6 +420,19 @@ async def test_the_last_frame_timestamp_is_the_newest_frame_of_any_type(
 
 
 @pytest.mark.parametrize(
+    ("rig_state", "image_type"), [("dawn_flats", "FLAT"), ("imaging_guiding", "LIGHT")]
+)
+async def test_the_last_frame_timestamp_names_the_frames_type(
+    hass: HomeAssistant, config_entry, rig, set_up_at, rig_state: str, image_type: str
+) -> None:
+    """Calibration frames behind a parked mount are the sequence's own; lights
+    behind one are a stall the stall alert must report.
+    """
+    await set_up_at(hass, config_entry, rig, rig_state)
+    assert state_of(hass, LAST_FRAME_AT).attributes["image_type"] == image_type
+
+
+@pytest.mark.parametrize(
     ("entity_id", "expected"),
     [
         ("sensor.n_i_n_a_focuser_autofocus_position", 2340.0),

@@ -51,6 +51,7 @@ from .const import (
 from .derive import flip_offset_minutes, sun_altitude
 from .device import KINDS
 from .polling import (
+    AreaClock,
     CoverClosedLatch,
     CoverFaultHold,
     EndedWait,
@@ -71,7 +72,7 @@ from .polling import (
     imaging,
 )
 from .render_cache import RenderCache
-from .sequence import current_wait, running, target_name
+from .sequence import SequenceArea, current_wait, running, running_area, target_name
 from .session import (
     RecentFrame,
     autofocus_running,
@@ -102,6 +103,9 @@ _DROP_NOTICED_WITHIN = timedelta(seconds=90)
 # Between retries of a failed `/event-history` replay after a drop: it sends
 # everything the process has kept, to a rig that may be imaging.
 _REPLAY_RETRY_SECONDS = 60.0
+# The second tree read after a park: long enough for the next instruction to
+# have started, and well inside the stall alert's two-minute hold.
+_PARK_REREAD = 60.0
 
 # endpoint -> (the attribute the model is stored on, the client getter).
 _TIER_READS: dict[str, tuple[str, str]] = {
@@ -217,6 +221,10 @@ class NinaData:
     """Whether N.I.N.A. answered the last poll. False while an outage is held
     within its grace, and kept false once the coordinator fails, so the one
     entity that outlives the outage can report it."""
+    area: SequenceArea | None = None
+    """The sequence area that is running. See `sequence.running_area`."""
+    area_since: datetime | None = None
+    """When a read first showed `area`; see `AreaClock`."""
 
     @property
     def newest_frame(self) -> Frame | None:
@@ -301,6 +309,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             )
         )
         self._waits = WaitLedger()
+        self._area = AreaClock()
         self._seeded = False
         self._replayed = False
         self._mismatch_logged = False
@@ -311,6 +320,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._profile = _NO_PROFILE
         self._last_autofocus: AutoFocusReport | None = None
         self._flip_reading: FlipReading | None = None
+        self._mount_parked: bool | None = None
+        self._park_reread_at: float | None = None
         self._not_served: set[str] = set()
         self._tier_warned: set[str] = set()
         self._last_image_save: float | None = None
@@ -380,6 +391,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         )
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
+        self._reread_sequence_on_park(snapshot)
         self._weather_freeze.observe(
             snapshot.weather, read_at, self._sun_altitude(read_at)
         )
@@ -865,6 +877,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             current_wait(self._sequence),
             now=moment,
         )
+        self._area.observe(running_area(self._sequence), now=moment)
         session = fold(
             self.frames.values(),
             self.events,
@@ -909,6 +922,8 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             cover_fault_held=self._cover_fault.update(flat, move),
             weather_frozen_since=self._weather_freeze.frozen_since,
             reachable=self._reachable,
+            area=self._area.area,
+            area_since=self._area.since,
         )
 
     def _guider_stopped(self) -> bool:
@@ -941,6 +956,25 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         mount = snapshot.mount
         hours = None if mount is None else mount.time_to_meridian_flip
         self._flip_reading = None if hours is None else FlipReading(hours, read_at)
+
+    def _reread_sequence_on_park(self, snapshot: EquipmentSnapshot) -> None:
+        """Queue a `/sequence/json` read when the mount parks, and another a
+        minute later.
+
+        Whether the park is the End area's shutdown, a wait or a stall is in
+        the tree, which an idle rig reads only every five minutes. The first
+        read can land before the instruction after the park has started.
+        """
+        mount = snapshot.mount
+        parked = mount is not None and mount.at_park is True
+        now = time.monotonic()
+        if parked and self._mount_parked is False:
+            self._schedule.add_pending("/sequence/json")
+            self._park_reread_at = now + _PARK_REREAD
+        elif self._park_reread_at is not None and now >= self._park_reread_at:
+            self._schedule.add_pending("/sequence/json")
+            self._park_reread_at = None
+        self._mount_parked = parked
 
     def _meridian_flip(self, now: datetime) -> MeridianFlip | None:
         return meridian_flip(

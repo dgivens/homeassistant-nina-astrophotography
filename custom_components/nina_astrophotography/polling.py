@@ -33,6 +33,7 @@ from .derive import (
     guide_rms,
     guide_runaway_end,
 )
+from .sequence import SequenceArea
 from .session import CoverMove
 
 
@@ -880,6 +881,31 @@ class ReseedGuard:
 
     def reset(self) -> None:
         self._mismatches = 0
+
+
+class AreaClock:
+    """When the read that first showed the sequence's running area was.
+
+    Up to one sequence read after the area began, and reset by a Home
+    Assistant restart, which loses it.
+    """
+
+    def __init__(self) -> None:
+        self._area: SequenceArea | None = None
+        self._since: datetime | None = None
+
+    @property
+    def area(self) -> SequenceArea | None:
+        return self._area
+
+    @property
+    def since(self) -> datetime | None:
+        return self._since
+
+    def observe(self, area: SequenceArea | None, *, now: datetime) -> None:
+        if area != self._area:
+            self._area = area
+            self._since = None if area is None else now
 
 
 class TierSchedule:

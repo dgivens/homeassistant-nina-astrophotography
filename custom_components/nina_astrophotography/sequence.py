@@ -15,6 +15,7 @@ finds one.
 
 from collections.abc import Iterable, Iterator
 import logging
+from typing import Literal
 
 from .api.models import NinaEvent, SequenceNode, SequenceWait
 
@@ -23,6 +24,8 @@ _LOGGER = logging.getLogger(__name__)
 # A run, not a night: `SEQUENCE-FINISHED` also fires on a manual stop.
 _SEQUENCE_STARTED = "SEQUENCE-STARTING"
 _SEQUENCE_BRACKET = frozenset({_SEQUENCE_STARTED, "SEQUENCE-FINISHED"})
+type SequenceArea = Literal["start", "targets", "end"]
+_AREAS: tuple[SequenceArea, ...] = ("start", "targets", "end")
 
 
 def _walk(root: SequenceNode | None) -> Iterator[SequenceNode]:
@@ -59,6 +62,26 @@ def running(
         bracketing, key=lambda event: (event.time, event.name == _SEQUENCE_STARTED)
     )
     return newest.name == _SEQUENCE_STARTED
+
+
+def running_area(root: SequenceNode | None) -> SequenceArea | None:
+    """Which of the sequence's three areas is running: `start`, `targets` or
+    `end`, or None when none is.
+
+    Told by position: the areas are the last three top-level nodes, after the
+    global triggers, in the order N.I.N.A. always runs them.
+    """
+    if root is None or len(root.children) < len(_AREAS):
+        return None
+    areas = root.children[-len(_AREAS) :]
+    return next(
+        (
+            area
+            for area, node in zip(_AREAS, areas, strict=True)
+            if node.status == "RUNNING"
+        ),
+        None,
+    )
 
 
 def current_wait(

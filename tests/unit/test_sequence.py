@@ -9,11 +9,13 @@ from nina_astrophotography.sequence import (
     progress_percent,
     refocus_temperature,
     running,
+    running_area,
     target_name,
 )
 import pytest
 
 from helpers import load_fixture
+from scenarios.states import STATES
 
 
 def _node(
@@ -221,3 +223,24 @@ def test_a_running_wait_under_a_container_that_is_not_running_is_stale() -> None
     stale = _node("Wait", wait=SequenceWait(kind="altitude", ends=None))
     tree = _node("Sequence", _node("End", stale, status="CREATED"), status="")
     assert current_wait(tree) is None
+
+
+@pytest.mark.parametrize(
+    ("wire", "expected"),
+    [
+        (load_fixture("wait_for_time_sequence_json.json"), "start"),
+        (load_fixture("imaging_guiding_sequence_json.json"), "targets"),
+        pytest.param(
+            STATES["parked_in_end_area"]["/sequence/json"]["Response"],
+            "end",
+            marks=pytest.mark.synthetic,
+        ),
+        (load_fixture("sequence_stopped_sequence_json.json"), None),
+        (load_fixture("dawn_sequence_complete.json"), None),
+    ],
+    ids=["start", "targets", "end", "stopped", "complete"],
+)
+def test_the_running_area_is_the_top_level_container_running(
+    wire: list[dict], expected: str | None
+) -> None:
+    assert running_area(map_sequence(wire)) == expected

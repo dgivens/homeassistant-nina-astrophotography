@@ -791,6 +791,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -1157,7 +1159,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": "FLAT"
     },
     "state": "2026-09-04T11:26:34+00:00"
    },
@@ -3172,6 +3175,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -3212,7 +3217,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -4154,6 +4160,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -4588,7 +4596,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": "LIGHT"
     },
     "state": "2026-09-05T06:41:27+00:00"
    },
@@ -7428,6 +7437,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -7851,7 +7862,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -9157,6 +9169,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -9561,7 +9575,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -10945,6 +10960,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -11349,7 +11366,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -12733,6 +12751,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -13137,7 +13157,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -16266,6 +16287,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -16670,7 +16693,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -18054,6 +18078,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": null,
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -18458,7 +18484,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -19654,6 +19681,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -20088,7 +20117,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": "LIGHT"
     },
     "state": "2026-09-05T06:41:27+00:00"
    },
@@ -21527,6 +21557,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -21961,7 +21993,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": "LIGHT"
     },
     "state": "2026-09-05T06:41:27+00:00"
    },
@@ -23460,6 +23493,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "start",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -23911,7 +23946,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": null
     },
     "state": "unknown"
    },
@@ -25062,6 +25098,8 @@
    },
    "binary_sensor.n_i_n_a_sequencer_running": {
     "attributes": {
+     "area": "targets",
+     "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running"
     },
@@ -25512,7 +25550,8 @@
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
-     "friendly_name": "N.I.N.A. Last frame at"
+     "friendly_name": "N.I.N.A. Last frame at",
+     "image_type": "LIGHT"
     },
     "state": "2026-09-19T02:50:13+00:00"
    },

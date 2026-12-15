@@ -226,6 +226,10 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         # running and not imaging. Not 1.4.5's `sequence_running` `unique_id`,
         # which meant `imaging`.
         value=lambda data: data.running,
+        # `end` through the shutdown a sequence's End area runs, where a park
+        # and a camera warming up are the plan rather than a stall, for as
+        # long as `area_since` says is reasonable.
+        attributes=lambda data: {"area": data.area, "area_since": data.area_since},
     ),
     NinaBinarySensorDescription(
         key="scheduler_waiting",

@@ -23,6 +23,28 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The stall alert's parked case skips a shutdown, a wait, flats or darks
+  taken behind a parked mount and safety handling** (#433). It fires when the
+  mount goes from unparked to parked and stays parked for 2 minutes while the
+  sequencer runs on outside its End area, the sequence isn't waiting, no flat,
+  dark, bias or dark flat has been saved since the park, and the safety
+  monitor, if wired, reads safe and has not changed since 5 minutes before
+  the park. Lights taken behind the parked mount still fire it, and the
+  message says so. `sensor.<instance>_last_frame_at` gains an `image_type`
+  attribute. A park that is the sequence's last instruction is followed by the
+  sequencer stopping inside the 2 minutes, and does not fire. A park the
+  safety monitor does not explain, such as one by a loop keyed on weather
+  readings, still fires. *Mount at park* is optional; leave it empty to turn
+  the case off.
+- **The stall alert's quiet case waits out a shutdown** (#433). It is silent
+  for the first 60 minutes of the sequence's End area (*Shutdown takes at
+  most*), so a camera warm-up longer than the quiet period does not fire it,
+  and a shutdown stuck past that still does, in daylight and sun-based quiet
+  hours too. A wait inside the End area does not count toward the limit.
+  `binary_sensor.<instance>_sequencer_running` gains `area` (`start`,
+  `targets` or `end`) and `area_since` attributes, and the sequence is read
+  when the mount parks and a minute after. Installed automations pick this up
+  on the next start through blueprint sync.
 - **The README and the reference are accurate against the code and N.I.N.A.**
   - The README counts nine blueprints.
   - It lists every Observatory card control, with what Cool Camera and Warm
