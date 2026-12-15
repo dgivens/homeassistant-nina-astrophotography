@@ -12,9 +12,9 @@
  *
  * Three channels this source reports as `"NaN"` have no entity on the reference
  * rig: cloud cover, sky quality and star FWHM. Only `simulator`, the ASCOM
- * simulator's dump, renders their cells and the sky-quality section — a bar, a
- * label and a scale — and its readings are synthetic; a live rig with an SQM is
- * what `render.html` cannot stand in for.
+ * simulator's dump, and `simulator_seeing_limits` render their cells and the
+ * sky-quality section — a bar, a label and a scale — and its readings are
+ * synthetic; a live rig with an SQM is what `render.html` cannot stand in for.
  */
 
 import { linkScenarios, rig } from "../hass.mjs";
@@ -250,6 +250,13 @@ export const scenarios = {
 
   // The ASCOM simulator, whose sky brightness has a fractional part.
   simulator: { hass: (dump) => rig(dump, "simulator_dome_following").build() },
+
+  // `simulator` against seeing limits its 1.0″ FWHM crosses, so nothing is
+  // invented: the Seeing cell warns. At the defaults, 4″ and 6″, it does not.
+  simulator_seeing_limits: {
+    hass: (dump) => rig(dump, "simulator_dome_following").build(),
+    config: { seeing_warn: 0.5, seeing_danger: 1.5 },
+  },
 
   // The pressure entity disabled: its cell is left out, not dashed, and the
   // other three atmosphere cells close up.
