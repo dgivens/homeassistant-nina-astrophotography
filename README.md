@@ -14,7 +14,7 @@ It provides:
 - buttons and actions to cool, slew, park, focus and run sequences
 - Home Assistant events for everything N.I.N.A. reports
 - eight dashboard cards
-- twelve automation blueprints
+- nine automation blueprints
 
 ![The dashboard cards on a live rig imaging Sh2 132: the observatory card above a pier camera, the weather, autofocus and sky map cards, and the live stack, latest image and frame statistics cards](https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/dashboard.png)
 
@@ -162,9 +162,13 @@ want to set °C as the display unit for the camera temperature entities.
 ### Observatory
 
 `custom:nina-observatory-card`. The equipment's state and a summary of the
-current session, with controls to stop the sequence, park the mount, and open
-or close the dome or the flat panel's cover. Each of those asks for
-confirmation first. Guide RMS is graded against your imaging scale;
+current session, with controls to start or stop the sequence, park or unpark
+the mount, run autofocus, start or stop guiding, cool or warm the camera, and
+open or close the dome or the flat panel's cover. Stopping the sequence,
+parking, and moving the dome or the cover ask for confirmation first. **Cool
+Camera** always cools to −10 °C over 15 minutes, and **Warm Camera** warms over
+20 minutes; for another setpoint, use the `camera_cool` action. Guide RMS is
+graded against your imaging scale;
 [the reference](docs/reference.md#observatory-card) explains the limits.
 
 <p>
@@ -228,7 +232,10 @@ or worse than the starting HFR only when the two differ by more than the
 sweep's median error bar; otherwise it reads **within noise**. On a run that
 started in focus, the sweep's best point and the starting measurement differ by
 a few hundredths either way by chance. A sweep with no error bars gets no
-verdict at all.
+verdict at all. The error bar is the spread of star sizes within one frame,
+about a tenth of the in-focus HFR, so a real gain of 0.1–0.2 px can still read
+within noise. Best measured is not the HFR at the new focus either: N.I.N.A.
+never measures there.
 
 <p>
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run that worked: focus position 2340, 12 steps from where it started, and the focuser 13 steps past it since" width="380">
@@ -278,16 +285,18 @@ The integration installs nine blueprints, which you'll find under
 on one and pick your rig's entities; each describes its inputs there.
 
 The blueprints notify. Starting a night, ending it and closing up for unsafe
-conditions are left to N.I.N.A.'s sequencer, which reacts to the safety monitor
-itself and keeps working when Home Assistant does not.
+conditions are left to N.I.N.A., which keeps working when Home Assistant does
+not. Its sequencer reacts to the safety monitor only while the running sequence
+has a safety trigger or loop, so put one in yours. With a dome or roof, also
+enable N.I.N.A.'s *Close on unsafe* dome setting.
 
 | Blueprint | What it does |
 |---|---|
-| [Meridian flip warning](custom_components/nina_astrophotography/blueprints/meridian_flip_warning.yaml) | Notifies before a meridian flip, when it starts, and when it finishes. |
+| [Meridian flip warning](custom_components/nina_astrophotography/blueprints/meridian_flip_warning.yaml) | Notifies before a meridian flip, when it starts, and when it finishes. [Details](docs/reference.md#the-meridian-flip-warning-blueprint). |
 | [Imaging stall alert](custom_components/nina_astrophotography/blueprints/imaging_stall_alert.yaml) | Notifies when frames stop for a bad reason, such as N.I.N.A. unreachable or the mount parked mid-sequence, and when they resume. [Details](docs/reference.md#the-imaging-stall-alert-blueprint). |
 | [Guiding alert](custom_components/nina_astrophotography/blueprints/guiding_alert.yaml) | Notifies when guide RMS stays above limits derived from your imaging scale, when the guide star keeps dropping out, and when guide RMS is back to normal. [Details](docs/reference.md#the-guiding-alert-blueprint). |
 | [Guider not guiding](custom_components/nina_astrophotography/blueprints/guider_not_guiding_alert.yaml) | Notifies when lights are saved while the guider hasn't guided for a set time (3 minutes by default). [Details](docs/reference.md#the-guider-not-guiding-blueprint). |
-| [Flat cover closed on lights](custom_components/nina_astrophotography/blueprints/cover_closed_alert.yaml) | Notifies when a light frame is saved with the flat panel's cover closed. [Details](docs/reference.md#flat-panel-cover-and-light). |
+| [Flat cover closed on lights](custom_components/nina_astrophotography/blueprints/cover_closed_alert.yaml) | Notifies when a light frame is saved with the flat panel's cover closed. [Details](docs/reference.md#the-flat-cover-closed-on-lights-blueprint). |
 | [Flat cover fault](custom_components/nina_astrophotography/blueprints/cover_fault_alert.yaml) | Notifies when the flat panel's cover reports an error or stays part-way too long (60 seconds by default). [Details](docs/reference.md#flat-panel-cover-and-light). |
 | [Flat panel left lit](custom_components/nina_astrophotography/blueprints/flat_panel_left_lit_alert.yaml) | Notifies when the flat panel's light has been on for a set time (30 minutes by default) with no flat saved. [Details](docs/reference.md#the-flat-panel-left-lit-blueprint). |
 | [Flat panel lit with cover open](custom_components/nina_astrophotography/blueprints/flat_panel_lit_open_alert.yaml) | Notifies when the flat panel is lit with its cover open or part-way for a set time (20 seconds by default). [Details](docs/reference.md#the-flat-panel-lit-with-cover-open-blueprint). |
@@ -300,7 +309,11 @@ itself and keeps working when Home Assistant does not.
 > shipped keeps its name, and a new one comes with a default, so your
 > automations keep working across updates. A blueprint a release retires is
 > left in the folder, so an automation on it keeps running, and a repair names
-> each one. Once no automation uses it, the repair offers to delete it.
+> each one. Once no automation uses it, the repair offers to delete it. An
+> automation still on a copy imported from GitHub, under
+> `config/blueprints/automation/dgivens/`, gets a repair too: nothing updates
+> that copy, and the repair says how to move the automation to the installed
+> one.
 >
 > An edit to a file in that folder is overwritten by the next update. To change
 > what an automation does, open it and choose **⋮ → Take control**, which turns
@@ -384,7 +397,9 @@ not real hardware. A dome only gets the controls its driver says it supports, so
 a roll-off roof gets the shutter status and the open and close buttons. Opening
 is refused while the safety monitor reports unsafe. Whether dome park also
 closes the shutter is up to the dome's driver, so a dashboard button for it
-wants the same `confirmation:` as dome close. Please
+wants the same `confirmation:` as dome close. A roll-off roof closing over a
+telescope that isn't parked can hit it, and `dome_close` doesn't check the
+mount: enable N.I.N.A.'s *Park mount before shutter move*. Please
 [open an issue](https://github.com/dgivens/homeassistant-nina-astrophotography/issues)
 with what you see.
 
