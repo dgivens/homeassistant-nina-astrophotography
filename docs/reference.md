@@ -36,9 +36,11 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
 - [The guiding alert blueprint](#the-guiding-alert-blueprint)
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
+- [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
   - [Flat panel cover and light](#flat-panel-cover-and-light)
+    - [The flat cover closed on lights blueprint](#the-flat-cover-closed-on-lights-blueprint)
     - [The flat panel left lit blueprint](#the-flat-panel-left-lit-blueprint)
     - [The flat panel lit with cover open blueprint](#the-flat-panel-lit-with-cover-open-blueprint)
 - [Autofocus](#autofocus)
@@ -93,7 +95,8 @@ There are no per-device `*_connected` sensors. To trigger on a disconnect, use
 The safety monitor is the exception: it keeps
 `binary_sensor.<instance>_safety_monitor_connected`. Availability can't tell
 "the monitor stopped reporting" apart from "Home Assistant is restarting", and
-a roof-close automation needs to know the difference.
+a roof-close automation, kept as a backup to N.I.N.A.'s own safety handling,
+needs to know the difference.
 
 `binary_sensor.<instance>_safety_monitor_unsafe` is `on` when conditions are
 unsafe. This follows Home Assistant's `safety` device class, where `on` means
@@ -122,12 +125,12 @@ the readings your source actually provides.
 |---|---|
 | Camera | temperature, cooler power, gain, offset, state, exposure end; target temperature and USB limit (`number`); cooler and dew heater (`switch`); exposing (`binary_sensor`); abort exposure (`button`) |
 | Mount | RA, declination, altitude, azimuth, sidereal time, side of pier, time to meridian flip; at park, at home, meridian flip (`binary_sensor`); tracking rate (`select`); park, unpark, find home (`button`) |
-| Focuser | position, temperature, step size; the last autofocus run (see [Autofocus](#autofocus)); position (`number`); moving, autofocus failed (`binary_sensor`); autofocus (`button`) |
+| Focuser | position, temperature, step size; the last autofocus run (see [Autofocus](#autofocus)); position (`number`); moving, autofocus running, autofocus failed (`binary_sensor`); autofocus (`button`) |
 | Filter Wheel | filter (`select`); moving (`binary_sensor`) |
 | Guider | RMS total, RA and declination, status; guider (`switch`); clear calibration (`button`) |
 | Rotator | position, mechanical position (`number`); reverse (`switch`); moving, synced (`binary_sensor`) |
-| Flat Panel | cover state; brightness (`number`); light (`light`); cover (`switch`); light frames behind closed cover (`binary_sensor`) |
-| Weather | temperature, humidity, dew point, pressure, wind speed/direction/gust, rain rate, sky brightness, sky temperature, cloud cover, sky quality, star FWHM; readings frozen (`binary_sensor`) |
+| Flat Panel | cover state; brightness (`number`); light (`light`); and on a panel whose driver reports a cover, cover (`switch`) and light frames behind closed cover (`binary_sensor`) |
+| Weather | temperature, humidity, dew point, pressure, wind speed/direction/gust, rain rate, sky brightness, sky temperature, cloud cover, sky quality, star FWHM (`weather_seeing`); readings frozen (`binary_sensor`) |
 | Safety Monitor | unsafe, connected (`binary_sensor`) |
 | Dome | shutter status; azimuth (`number`); following (`switch`); at park, at home, slewing, synchronized (`binary_sensor`); open, close, park, home (`button`) |
 | Switch | one entity per channel the driver reports: a read-only channel is a `sensor`, an on/off channel a `switch`, a range a `number` |
@@ -157,7 +160,8 @@ These are disabled by default; enable them from the entity's settings page:
   `switch.<instance>_rotator_reverse`
 - the dome's `binary_sensor.<instance>_dome_at_home`,
   `button.<instance>_dome_home` and `number.<instance>_dome_azimuth`:
-  N.I.N.A. slaves the dome to the mount, and moving it by hand fights that
+  while dome following is on, N.I.N.A. slaves the dome to the mount, and
+  moving it by hand fights that
 
 ## Actions
 
@@ -285,7 +289,8 @@ once it reconnects, but are not fired as Home Assistant events.
 | `data` | the event's plain fields, using N.I.N.A.'s names. Nested objects and lists are left out, so `nina_filterwheel_changed` carries no `Previous` or `New` filter: read the filter sensor instead |
 | `frame` | frame statistics on `IMAGE-SAVE`, otherwise `null` |
 
-`frame` holds `date`, `filename`, `target_name`, `filter_name`, `image_type`
+`frame` holds `date` (a `datetime` in a template, not a string like
+`time`), `filename`, `target_name`, `filter_name`, `image_type`
 (`LIGHT`, `FLAT`, `DARK`, `BIAS`, …), `exposure_time` (s), `hfr`, `stars`,
 `mean`, `median`, `std_dev`, `min`, `max`, `rms_arcsec`, `temperature`,
 `gain`, `offset`, `focal_length` and `generation` (when the N.I.N.A. process
@@ -375,9 +380,9 @@ imaging-camera pixel and red past a whole one, and the card prints it in
 imaging-camera pixels too, as "px imaging". That is not the guide-camera
 pixels PHD2 and N.I.N.A. show RMS in. RA or Dec turns orange or red past 1/√2
 of those, since one axis that bad on its own stretches stars. Below 1″ per
-pixel the atmosphere blurs stars more than guiding does, so the limits never
-drop under 0.5″ and 1″. With the camera disconnected, or no focal length in
-the profile, the card uses the limits of a 2″ per pixel rig. While the guider
+pixel, seeing already makes stars several pixels wide, so a pixel of guide
+error matters less, and the limits never drop under 0.5″ and 1″. With the
+camera disconnected, or no focal length in the profile, the card uses the limits of a 2″ per pixel rig. While the guider
 reports no pixel scale for its own camera, its RMS is not in arcseconds, and
 the card grades none of it. The bars fill up at the red limit for the total.
 The red limit is the total RMS sensor's `rms_danger`, the one the guiding
@@ -440,7 +445,7 @@ more, and humidity and cloud are at most 100.
 | `gust_warn` / `gust_danger` | `10` / `15` | Wind gust limits, in m/s: about 36 / 54 km/h or 22 / 34 mph. The Wind heading, the wind rose's arrow and the folded card's banner take the worse of the speed and gust grades, or the speed's alone with no gust reading; each row is coloured by its own. |
 | `humidity_warn` / `humidity_danger` | `85` / `95` | Humidity limits, in %. |
 | `cloud_warn` / `cloud_danger` | `60` / `85` | Cloud cover limits, in %. |
-| `seeing_warn` / `seeing_danger` | `3` / `5` | Seeing limits, as star FWHM in arcsec. |
+| `seeing_warn` / `seeing_danger` | `3` / `5` | Seeing limits, as star FWHM in arcsec. These suit a good site: median seeing at a typical amateur site is 2.5–3.5″, so raise them there or the warning shows on ordinary nights. |
 | `show_sky_brightness` | `true` | Show the sky brightness reading. Set it to `false` for a station that measures only whole lux and reads 0 all night. |
 
 A reading whose entity is disabled, or that the station never reports, has no
@@ -486,7 +491,9 @@ names each one that has.
 ## Sessions
 
 A session is everything since the most recent noon on the rig's clock. That
-matches the boundary N.I.N.A.'s image history and Target Scheduler use. Session
+matches N.I.N.A.'s `$$DATEMINUS12$$` file-name token, which dates a night's
+frames by the evening it began. N.I.N.A.'s image history has no day boundary:
+it lasts until N.I.N.A. restarts. Session
 statistics cover all targets, filters and exposure lengths in that window, and
 integration time adds up the actual exposure lengths.
 
@@ -570,7 +577,7 @@ Two more entities explain why frames might not be arriving:
 - `sensor.<instance>_last_frame_at` is when the newest frame of any type was
   saved, flats included. It is `unknown` after every N.I.N.A. restart until the
   first frame, because N.I.N.A.'s image history is cleared on restart. It is
-  the time the frame was saved, so it is one exposure behind when the exposure
+  the time the frame was saved, so it comes one exposure after the exposure
   started.
 
 ### Writing your own stall check
@@ -579,9 +586,9 @@ Gaps between frames vary more than you'd expect. On real nights:
 
 | Gap | Cause |
 |---|---|
-| 31.5 min between lights | a normal night |
+| 31.5 min between lights | the longest gap on a normal night: an autofocus run, a meridian flip or a target change |
 | 116 min with no frames | conditions went unsafe and the sequence waited until dawn |
-| 11.6 min from the end of a wait to the first frame | slew, rotation, filter change, guider settle |
+| 11.6 min from the end of a wait to the first frame | slew, centering, rotation, filter change, autofocus, guider settle |
 
 A reasonable rule is: no frame for your longest exposure plus about 30 minutes,
 while the sequencer is running, the scheduler isn't waiting and conditions are
@@ -604,7 +611,7 @@ It fires in three cases:
 | Case | Fires when |
 |---|---|
 | Unreachable | *rig reachable* has been `off` for 2 minutes, meaning N.I.N.A. or its API is down. Without that input, *sequencer running* being `unavailable` for 2 minutes, which starts only after the outage grace period |
-| Parked | the mount parks while the sequencer is still running |
+| Parked | the mount parks while the sequencer is still running, whatever the safety monitor says (see the caveats below) |
 | Quiet | *imaging* has been off for 20 minutes, or no frame has been saved for your longest exposure (default 600 s) plus 30 minutes. Checked every minute. |
 
 Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older
@@ -624,19 +631,21 @@ blueprint inputs.
 
 It also stays quiet in these situations you should know about:
 
-- **While conditions are unsafe.** The rig waiting out bad weather is working
-  correctly, and N.I.N.A.'s own safety handling covers that case. If your rig has a
-  safety monitor, fill in the safety input; if you leave it empty you'll get an
-  alert during every weather hold.
+- **While conditions are unsafe,** in the quiet case. The rig waiting out bad
+  weather is working correctly, and N.I.N.A.'s own safety handling covers that
+  case. If your rig has a safety monitor, fill in the safety input; if you
+  leave it empty you'll get an alert during every weather hold. The parked case
+  ignores the safety monitor, so a safety loop that parks the mount and waits
+  sends the parked alert on every weather hold.
 - **In daylight,** because `night_only` is on by default. Turn it off for solar
   imaging. It uses the sun at the rig if you wire the site inputs (see below),
   and `sun.sun` otherwise; with neither it doesn't suppress anything.
 - **During quiet hours,** if you set them, for a rig you shut down by day.
   `mute_mode` picks the window: between two times, which may cross midnight,
   or while the sun is up — from when the rising sun passes one altitude until
-  the setting sun drops below another. The defaults are -12° (the end of
-  nautical twilight) and +3° (roughly 20–30 minutes before sunset). The window
-  covers the unreachable alert too, and a rig still unreachable when it closes
+  the setting sun drops below another. The defaults are -12° (the start of
+  nautical twilight, as the sun rises) and +3° (roughly 20–30 minutes before
+  sunset). The window covers the unreachable alert too, and a rig still unreachable when it closes
   is reported then. Fixed times are Home Assistant's local time, which is not
   the rig's if it is hosted in another time zone.
 
@@ -660,6 +669,13 @@ Limitations:
 
 - If Home Assistant restarts while an alert is open, the notification and the
   follow-up "cleared" message are both lost.
+- An End block that parks the mount before warming the camera sends the parked
+  alert at the end of every night, because the sequencer runs on through the
+  warm-up. Put the park last, or set quiet hours that cover it.
+- A meridian flip's wait is not a sequence wait, so it doesn't mute the quiet
+  case. With long subs and *Pause before meridian* set, frames can stop for
+  longer than the quiet period: 600 s subs with a 10-minute pause and Min 5
+  can leave 25 minutes or more without a frame, which reads as a stall.
 - After a restart the quiet case waits the full quiet period (20 minutes by
   default) before it can fire, because its timers restart with Home Assistant.
 - A rig taking bad frames is not stalled; this blueprint won't notice it.
@@ -687,8 +703,10 @@ disconnected, the limits for a 2″ per pixel rig stand in: 1.5″ and 2″.
 Each axis's error adds to star width in quadrature. For stars about 3 px FWHM,
 a whole pixel of total RMS widens them by about 15%, and one axis at 1/√2 of a
 pixel stretches them to an eccentricity of about 0.5. Both are common points
-for rejecting subs. Only danger looks at the axes, because RA running at about
-twice Dec is normal on many mounts. The axis values are the RMS sensor's
+for rejecting subs. On an undersampled rig, such as a wide field at 3.5″ per
+pixel, stars are nearer 1.5–2 px FWHM, and a whole pixel of RMS widens them by
+30–50%: the limits are lenient there. Only danger looks at the axes, because
+RA running at about twice Dec is normal on many mounts. The axis values are the RMS sensor's
 `rms_ra` and `rms_dec` attributes.
 
 The guide RMS sensors cover the current guiding run: the steps since guiding
@@ -717,8 +735,8 @@ about twice `HistorySize` steps.
 
 The RMS leaves out one-frame jolts, which N.I.N.A.'s own figure keeps. A filter
 change between exposures can leave one guide frame reading 10–15 px off. In a
-window of 100 steps, that one frame lifts the total RMS by about 1 px for the
-whole window, while the subs on either side of it are guided as well as ever. A
+window of 100 steps, that one frame lifts the total RMS by about 1 guide px for
+the whole window, while the subs on either side of it are guided as well as ever. A
 jolt is a step more than ten times the window's median distance from the lock
 position, and at least 3 guide pixels, while the step before it is not. PHD2
 over-corrects it for a few steps, and those steps count, since the mount really
@@ -780,10 +798,10 @@ starts again at 0 when Home Assistant restarts or the entry is reloaded.
 Each RMS alert and "cleared" gives the total and per-axis RMS in arcseconds,
 and in imaging-camera pixels where the imaging scale is known; with no guider
 pixel scale, the figures are guide pixels. A danger alert names what is above
-its limit. The
-split points to the cause. High Dec suggests polar alignment, backlash or a
-cable. RA spikes suggest wind or a mechanical snag, and RA that stays high
-suggests periodic error or balance. Both rising together suggests seeing, or thin
+its limit. The split points to the cause. High Dec suggests backlash,
+stiction, a dragging cable or the Dec guide settings; polar alignment error
+shows instead as Dec corrections that keep pushing the same way. RA spikes
+suggest wind or a mechanical snag, and RA that stays high suggests periodic error or balance. Both rising together suggests seeing, or thin
 cloud weakening the guide star's signal. The star-loss message gives the newest
 light's star count and HFR beside the median of the recent lights of the same
 target on the same filter, read from `recent_lights` on the same rig's
@@ -884,6 +902,21 @@ only of `Stopped`. A `LostLock` the switch reads off is either a stop's
 leftover or a star lost for ten minutes, so the card names both, and its
 Guiding heading reads `Not guiding`.
 
+## The meridian flip warning blueprint
+
+`meridian_flip_warning.yaml` notifies three times: ahead of a meridian flip,
+when N.I.N.A. commits to it (`MOUNT-BEFORE-FLIP`), and when it completes
+(`MOUNT-AFTER-FLIP`). Pick the rig's *Time to meridian flip* sensor and leave
+its display unit as minutes.
+
+The early warning comes *Warning before the flip* minutes (default 10, 1 to 60)
+before the earliest flip, read from the sensor's `flip_fires_at_minutes`, so
+the same setting means the same on every rig whatever its profile's meridian
+settings. It waits until the profile has been read rather than fire late. The
+Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
+warns whenever the mount tracks toward the meridian. A cancelled flip also sends
+`MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+
 ## Weather
 
 A weather channel's entity is created the first time the source reports a real
@@ -940,16 +973,18 @@ the readings. The weather readings frozen blueprint notifies, and the imaging
 stall alert stops letting an unsafe verdict mute it once you pick the sensor.
 
 Don't use weather readings to decide it's safe to image. Forecast-based
-sources such as OpenMeteo are gridded forecasts updated every 10 minutes, and
-can report 0% cloud while you're under one. Use
+sources such as Open-Meteo serve gridded model output: N.I.N.A. asks every 10
+minutes, but the models behind them run hourly or less often, and they can
+report 0% cloud while you're under one. Use
 `binary_sensor.<instance>_safety_monitor_unsafe` instead.
 
 ## Flats
 
 The `flats_*` sensors only track flats started through the Advanced API's
-`/flats` endpoints, and this integration has no action that starts them. A
-Target Scheduler flat run or N.I.N.A.'s flat wizard leaves them reading
-`Finished` with unknown iteration counts the whole time, so they ship disabled.
+`/flats` endpoints, and this integration has no action that starts them. Flats
+started any other way, by Target Scheduler, the sequencer's own flat
+instructions or N.I.N.A.'s flat wizard, leave them reading `Finished` with
+unknown iteration counts the whole time, so they ship disabled.
 They are polled every 5 minutes. Enable them only if something else starts
 flats through the API.
 
@@ -1069,6 +1104,17 @@ sequence's lights.
   when it is lit at another one, and is not switched on, though an ASCOM or
   Alpaca panel may still come on at the level sent.
 
+#### The flat cover closed on lights blueprint
+
+**Flat Cover Closed on Lights** (`cover_closed_alert.yaml`) notifies when
+`binary_sensor.<instance>_flat_panel_light_frames_behind_closed_cover` turns
+`on`: a light saved after the cover was seen closed. Every light after it is
+blank until the cover opens, so a sequence that closes the cover for flats and
+never reopens it can cost the rest of the night. Its only inputs are that
+sensor, which exists only on a panel whose driver reports a cover, and the
+notify targets. It inherits the sensor's limits above: a cover reading
+`Unknown` or `Error` cannot alert.
+
 #### The flat panel left lit blueprint
 
 **Flat Panel Left Lit** (`flat_panel_left_lit_alert.yaml`) notifies when the
@@ -1137,9 +1183,11 @@ Things to know when reading them:
   your optics produce (1.09 px against a best measured 1.55 px on one run). That
   value is `autofocus_fitted_hfr`, and the `fitted_hfr` attribute of
   `sensor.<instance>_focuser_last_autofocus`.
-- **The best measured HFR can be worse than the starting HFR on a run that
-  improved focus.** N.I.N.A. moves to a fitted position between two sweep
-  steps, and never measures HFR there. So don't treat the two as a reliable
+- **The best measured HFR is not the HFR at the new focus, and can be worse
+  than the starting HFR on a run that improved focus.** N.I.N.A. moves to a
+  fitted position, usually between two sweep steps, and never measures HFR
+  there. Seeing and backlash also move each frame's HFR by a few hundredths to
+  a few tenths of a pixel. So don't treat the two as a reliable
   before-and-after.
 - **A rejected run still replaces the previous report.** The report doesn't
   say whether N.I.N.A. accepted it; only the `AUTOFOCUS-FINISHED` event that
@@ -1209,7 +1257,7 @@ Things to know when reading them:
 
 | Attribute | Meaning |
 |---|---|
-| `reason` | `hung`, `rejected`, `out_of_range`, or `null` when the last run failed none of those ways. A hung run usually means a sequence problem. A rejected one wasn't accepted by the autofocuser: with `r_squared` under `r_squared_threshold` it failed the R² check, and the focus range or star detection needs adjusting; otherwise it failed a check the report doesn't carry, such as too few stars or a final HFR worse than where it started. An out-of-range one put focus outside the positions it measured: start the run nearer focus, or widen the sweep with a larger step size or more steps. A run failing both the R² and the range check reads `rejected`, the check N.I.N.A. runs first. Only for `hung` do the other autofocus sensors show a different run from the one that failed. |
+| `reason` | `hung`, `rejected`, `out_of_range`, or `null` when the last run failed none of those ways. A hung run usually means a sequence problem. A rejected one wasn't accepted by the autofocuser: with `r_squared` under `r_squared_threshold` it failed the R² check, which usually means backlash, too short an exposure or too few stars, cloud or poor seeing during the sweep, or a focus range or star detection that needs adjusting; otherwise it failed a check the report doesn't carry, such as too few stars or a final HFR worse than where it started. An out-of-range one put focus outside the positions it measured: start the run nearer focus, or widen the sweep with a larger step size or more steps. A run failing both the R² and the range check reads `rejected`, the check N.I.N.A. runs first. Only for `hung` do the other autofocus sensors show a different run from the one that failed. |
 | `r_squared` | the report's R²: the worst among the judged curves |
 | `r_squared_threshold` | your profile's `RSquaredThreshold`, or `null` when it is 0 or below and the check is off, or before the profile has been read |
 | `refocus_temperature_delta` | the °C of focuser drift past which your sequence's "AF After Temperature Change" trigger refocuses, or `null` with no such trigger. With several, the smallest: which one is in scope cannot be told. The autofocus card flags drift against it. |
@@ -1272,11 +1320,13 @@ curve:
   focuses every method other than `STARHFR` at the curve's maximum.
 - `value` is `null` when that frame measured nothing, usually because the stars
   were too bloated at the end of the sweep. The row is kept so a chart can
-  break its line there. Nulls at only one end suggest the sweep is too wide.
+  break its line there. Nulls at one end suggest the run started off focus
+  toward that end; nulls at both ends, that the sweep is too wide.
   `measured_points` counts the non-null rows.
 - `error` is the spread of star sizes in that frame, which N.I.N.A. draws as an
-  error bar. A large spread points at tilt, field curvature or elongation, not
-  at an unreliable point.
+  error bar. It grows with defocus and with few or faint stars,
+  so wide bars in the wings are normal. A wide bar near focus points at tilt,
+  field curvature or elongation, not at an unreliable point.
 
 Don't assume:
 
@@ -1455,8 +1505,9 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   The range is when the mount slews, not when imaging stops. With *Pause
   before meridian* set, N.I.N.A. stops imaging Min + Pause minutes before the
   earliest end, at meridian − Pause, and waits; the flip itself still comes at
-  the earliest end. N.I.N.A. also stops early when the next exposure would not
-  finish by the latest end.
+  the earliest end. Without a pause, N.I.N.A. also stops early when the next
+  exposure would not finish by the latest end; with one, the deadline is
+  meridian − Pause, so imaging can stop up to one exposure before it.
 
   While N.I.N.A. waits for meridian + Min it turns tracking off, so the
   countdown reads `unknown` for the whole wait.
@@ -1468,7 +1519,8 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   the mount was tracking. It is `null` when no such reading or profile is
   available, as after a Home Assistant restart in mid-wait. A cancelled flip
   also sends `MOUNT-AFTER-FLIP`, so the sensor turning `off` does not prove the
-  mount flipped.
+  mount flipped. In N.I.N.A. 3.2, a flip cancelled during its wait also leaves
+  tracking off and guiding stopped until you restart them.
 
 - `sensor.<instance>_last_image_mean_adu` has `recent_frames`: the 20 newest
   frames of every type, then whichever of the 20 newest lights are older than
@@ -1494,8 +1546,9 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   pixels, and 2×2 roughly halves it.
 
   Its ADU chart plots the median, the sky background: stars, hot pixels and
-  bright cores pull the mean up, so thin cloud, which dims the stars as it
-  brightens the sky, can leave the mean flat while the median climbs. A light
+  bright cores pull the mean up, and the median ignores them. Under light
+  pollution or moonlight, thin cloud brightens the background and the median
+  climbs; at a dark site, cloud can darken it instead. A light
   without a median is left out of the chart, never drawn at its mean or at
   zero.
 
@@ -1505,7 +1558,8 @@ card, an ApexCharts `data_generator`, or a template. For history, chart
   newest light among these, and its trend and chart scale follow that light's
   run. Where that light is not the newest, the Exposure box gives its target
   and the time it was taken, in Home Assistant's time zone. A night whose
-  lights carry no filter name, as a one-shot-colour camera's do, has no
+  lights carry no filter name, as on a rig with no filter wheel, which many
+  one-shot-colour setups are, has no
   `by_filter` rows, and the box reads the session's average and best HFR.
 
   Both cards read the camera's full scale from their frames' max: a camera
@@ -1541,13 +1595,20 @@ A dome gets only the entities its driver supports:
 | `CanSetAzimuth` | azimuth, slewing, synchronized, following |
 
 So a roll-off roof with no azimuth, park or home gets the shutter status, open
-and close. Slewing reports the dome turning, not the shutter moving, so a roof
-has none.
+and close. Slewing is created only with `CanSetAzimuth`, so a roof has none.
 
 `sensor.<instance>_dome_shutter_status` reads `open`, `closed`, `opening`,
 `closing` or `error`. A driver with no shutter reads `unknown`. A roof-close
 automation should wait for `closed` rather than trust the close command: N.I.N.A.
-answers it before the roof moves.
+answers it before the roof moves. Keep such an automation as a backup: put the
+safety handling in the sequence, and enable N.I.N.A.'s *Close on unsafe* dome
+setting.
+
+A roll-off roof closing over a telescope that isn't parked can hit it, and
+`dome_close` doesn't check the mount; the Observatory card warns before such
+a close. Enable N.I.N.A.'s *Park mount before shutter move*
+(`park_mount_before_shutter_move` below), and check on your rig that it
+applies to a close sent through the API.
 
 The shutter status also carries N.I.N.A.'s own dome interlocks from your
 profile, which N.I.N.A. enforces whatever Home Assistant does. Each is `true`
@@ -1605,9 +1666,10 @@ them.
   autofocus error event doesn't fire; `autofocus_timeout` is this
   integration's own check. [Details](#error-events).
 - **The flat sensors see only API-started flats.** The `flats_*` sensors track
-  flats started through the Advanced API's `/flats` endpoints. Target
-  Scheduler flats and N.I.N.A.'s flat wizard don't show there, so the sensors
-  ship disabled; those flats appear as FLAT frames instead.
+  flats started through the Advanced API's `/flats` endpoints. Flats
+  started any other way, by Target Scheduler, the sequencer's flat
+  instructions or the flat wizard, don't show there, so the sensors ship
+  disabled; those flats appear as FLAT frames instead.
   [Details](#flats).
 - **The dome is untested on real hardware.** It is tested against a
   simulated dome only. [Details](#dome).

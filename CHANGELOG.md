@@ -4,6 +4,30 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **The README and the reference are accurate against the code and N.I.N.A.**
+  - The README counts nine blueprints.
+  - It lists every Observatory card control, including the fixed −10 °C,
+    15-minute cool and 20-minute warm.
+  - It names the imported-blueprint repair.
+  - The reference documents the meridian flip warning and flat cover closed
+    on lights blueprints.
+  - The stall alert's parked case is documented as ignoring the safety
+    monitor. So are the false stalls it can raise from an End block that
+    parks before the warm-up, or from a long meridian flip wait.
+  - The session boundary is tied to N.I.N.A.'s `$$DATEMINUS12$$` token, not
+    its image history.
+  - The flats sensors miss the sequencer's own flat instructions too.
+  - The docs add caveats for roll-off roofs over an unparked mount, for safety
+    handling that needs a safety trigger in the sequence, for guide limits on
+    undersampled rigs and for the default seeing limits.
+  - The autofocus guidance is corrected: "within noise", best measured, blank
+    points at the sweep's ends, error bars and the causes of rejected runs.
+  - So are the Dec RMS diagnosis and Open-Meteo's update rate.
+
 ## [2.14.0] - 2026-12-14
 
 ### Added

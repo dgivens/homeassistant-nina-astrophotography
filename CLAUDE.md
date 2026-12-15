@@ -21,10 +21,11 @@ behaviour that are expensive to rediscover.
 ## Commands
 
 ```bash
+just setup                                               # full dev env: both test groups and the redaction pre-commit hook
 uv sync                                                  # the `test` group only — no Home Assistant
 uv run pytest tests/unit -p no:homeassistant -q          # fast: about two seconds
 uv run --group test-ha pytest tests/ha -q                # the Home Assistant suite; never -n auto
-uv run --group dev --group test-ha pyright                      # custom_components/, scripts/, tests/, tools/
+uv run --group dev --group test-ha pyright                  # custom_components/, scripts/, tests/, tools/
 uv run --group dev ruff check --fix . && uv run --group dev ruff format .   # lint and format
 ```
 
@@ -68,6 +69,7 @@ custom_components/nina_astrophotography/
   polling.py          HA-free polling decisions: restart, reseed, tiers, event ledger
   const.py            domain, config keys, action names, enums
   config_flow.py      UI setup
+  repairs.py          fix flows for repair issues (deleting a retired blueprint)
   services.yaml       the action schemas the UI reads; strings.json and
                       translations/en.json must agree with it, field for field
   binary_sensor.py sensor.py number.py select.py light.py switch.py
@@ -81,7 +83,7 @@ custom_components/nina_astrophotography/
   render_cache.py     HA-free LRU and single-flight for the image proxy's
                       renders, one per entry
   brand/              the icon and logo, which Home Assistant and HACS read
-  blueprints/         12 automation blueprints; entities come from typed
+  blueprints/         9 automation blueprints, notify-only; entities come from typed
                       `!input` selectors, never hardcoded, and each is
                       instantiated for real in tests/ha/test_blueprints.py.
                       `blueprint_sync.py` installs them into
@@ -89,7 +91,10 @@ custom_components/nina_astrophotography/
                       on every start, so every automation runs the shipped
                       version: never remove or rename a released input, and
                       give a new one a default (`RELEASED` and `RELEASED_REQUIRED` in
-                      that test enforce it)
+                      that test enforce it). To drop a blueprint, add it to
+                      `blueprint_sync.RETIRED`, never delete it outright: the
+                      installed copy stays so automations on it keep running,
+                      and a repair offers to delete it once nothing uses it
 tests/unit/                                    HA-free; tests/ha/ under PHACC
 tests/scenarios/                               FakeRig — see its README
 ```
@@ -216,9 +221,10 @@ restate the name, the setup or the assertion.
   `TargetTemp` reads 0 whatever the camera is cooling to. A warm-up leaves the
   setpoint at its final value.
 - **`/flats/status` only tracks flats started through the API** (`/flats/*`).
-  Target Scheduler flats and the flat wizard leave it `Finished` / `-1`; they
-  show up as FLAT frames in the image history. Rotator `Position` is the sky
-  angle; `ROTATOR-MOVED` carries the mechanical angle.
+  Target Scheduler flats, the sequencer's flat instructions and the flat
+  wizard leave it `Finished` / `-1`; they show up as FLAT frames in the image
+  history. Rotator `Position` is the sky angle; `ROTATOR-MOVED` carries the
+  mechanical angle.
 - **Out-of-range input is silently clamped** and answers `Success: true`.
   Validate client-side and raise `ServiceValidationError` — schema validation
   raising `vol.Invalid` is not the same thing, and Home Assistant re-raises it
