@@ -188,6 +188,16 @@ def _with_readings(state: State, device: str, **readings: Any) -> State:
     return _replace_device(state, device, {**block, **readings})
 
 
+def _in_end_area(state: State) -> State:
+    """A copy of `state` whose sequence runs its End area: the last top-level
+    container's `Status` moved to RUNNING, every other reading the capture's.
+    """
+    envelope = state["/sequence/json"]
+    *rest, end = envelope["Response"]
+    response = [*rest, {**end, "Status": "RUNNING"}]
+    return {**state, "/sequence/json": {**envelope, "Response": response}}
+
+
 def _with_nina_version(state: State, version: str) -> State:
     """A copy of `state` whose `/version/nina` reports another build."""
     return {**state, "/version/nina": ok(version)}
@@ -587,6 +597,10 @@ STATES: dict[str, State] = {
     "sequence_complete_tracking_off": _replace_device(
         _IMAGING, "Mount", load_envelope("dawn_mount_tracking_off.json")["Response"]
     ),
+    # The dawn rig parked by its sequence's End area, which runs on through a
+    # camera warm-up. Synthetic in the End container's `Status` and the mount's
+    # `AtPark`: the dawn capture was taken after the sequence had finished.
+    "parked_in_end_area": _with_readings(_in_end_area(_IMAGING), "Mount", AtPark=True),
     # 20:46 rig-local, before the night's first sub: Targets_Container RUNNING
     # while Target Scheduler waits out a target's start window, with no frame
     # in the history. The activity heuristic alone reads this as a stopped

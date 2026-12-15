@@ -519,7 +519,11 @@ disagree for hours:
 
 - **`binary_sensor.<instance>_sequencer_running`**: the sequencer is running.
   It stays `on` while the sequence waits for darkness, for a target to rise,
-  for the moon to move away, or for unsafe conditions to clear.
+  for the moon to move away, or for unsafe conditions to clear. Its `area`
+  attribute says which of the sequence's areas is running: `start`, `targets`
+  or `end`, or none. It comes from the sequence, which is read every 30
+  seconds while imaging, every 5 minutes otherwise, and again when the mount
+  parks.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`
   when the image count is rising, the camera is exposing or was in the last
   two minutes, or a frame was saved in the last five minutes. The two minutes
@@ -611,7 +615,7 @@ It fires in three cases:
 | Case | Fires when |
 |---|---|
 | Unreachable | *rig reachable* has been `off` for 2 minutes, meaning N.I.N.A. or its API is down. Without that input, *sequencer running* being `unavailable` for 2 minutes, which starts only after the outage grace period |
-| Parked | the mount parks while the sequencer is still running, whatever the safety monitor says (see the caveats below) |
+| Parked | the mount has been parked for 2 minutes while the sequencer is still running, outside the sequence's End area, with conditions safe since the park. Leave *mount at park* empty to turn this case off |
 | Quiet | *imaging* has been off for 20 minutes, or no frame has been saved for your longest exposure (default 600 s) plus 30 minutes. Checked every minute. |
 
 Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older
@@ -619,7 +623,8 @@ blueprints keep loading, but without it a lost rig is reported one outage grace
 period later.
 
 The quiet case doesn't fire while the sequencer is stopped, while the sequence
-is waiting, for 15 minutes after a wait ends, or in daylight. A Wait for Time
+is waiting, for 15 minutes after a wait ends, while the sequence runs its End
+area, or in daylight. A Wait for Time
 Span shorter than the quiet period counts as neither: it paces a retry loop,
 which is how a stall often looks. The quiet case's timers start
 at the latest of the sequencer starting, conditions turning safe, a wait
@@ -631,12 +636,16 @@ blueprint inputs.
 
 It also stays quiet in these situations you should know about:
 
-- **While conditions are unsafe,** in the quiet case. The rig waiting out bad
-  weather is working correctly, and N.I.N.A.'s own safety handling covers that
-  case. If your rig has a safety monitor, fill in the safety input; if you
-  leave it empty you'll get an alert during every weather hold. The parked case
-  ignores the safety monitor, so a safety loop that parks the mount and waits
-  sends the parked alert on every weather hold.
+- **While conditions are unsafe.** The rig waiting out bad weather is working
+  correctly, and N.I.N.A.'s own safety handling covers that case. If your rig
+  has a safety monitor, fill in the safety input; if you leave it empty you'll
+  get an alert during every weather hold. The parked case also stays quiet
+  once conditions turn safe again after the park, since the safety loop
+  unparks only when it next checks. With *weather readings frozen* wired, an
+  unsafe verdict over frozen readings mutes neither case.
+- **Through the sequence's End area.** An End area of Park, Warm Camera and
+  Disconnect parks the mount and takes no frames while the sequencer runs on
+  through the warm-up. Neither case fires there, however long it takes.
 - **In daylight,** because `night_only` is on by default. Turn it off for solar
   imaging. It uses the sun at the rig if you wire the site inputs (see below),
   and `sun.sun` otherwise; with neither it doesn't suppress anything.
@@ -669,9 +678,9 @@ Limitations:
 
 - If Home Assistant restarts while an alert is open, the notification and the
   follow-up "cleared" message are both lost.
-- An End block that parks the mount before warming the camera sends the parked
-  alert at the end of every night, because the sequencer runs on through the
-  warm-up. Put the park last, or set quiet hours that cover it.
+- Only the End area counts as shutting down. A sequence that parks and warms
+  the camera at the end of its Targets area sends the parked alert; move those
+  instructions to the End area.
 - A meridian flip's wait is not a sequence wait, so it doesn't mute the quiet
   case. With long subs and *Pause before meridian* set, frames can stop for
   longer than the quiet period: 600 s subs with a 10-minute pause and Min 5

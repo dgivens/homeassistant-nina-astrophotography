@@ -36,7 +36,7 @@ from .entity import (
     async_add_observed,
     usable,
 )
-from .sequence import refocus_temperature
+from .sequence import refocus_temperature, running_area
 
 PARALLEL_UPDATES = 0
 
@@ -226,6 +226,9 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         # running and not imaging. Not 1.4.5's `sequence_running` `unique_id`,
         # which meant `imaging`.
         value=lambda data: data.running,
+        # `end` through the shutdown a sequence's End area runs, where a park
+        # and a camera warming up are the plan rather than a stall.
+        attributes=lambda data: {"area": running_area(data.sequence)},
     ),
     NinaBinarySensorDescription(
         key="scheduler_waiting",

@@ -9,16 +9,16 @@ blueprint:
     Three arms, because a stall has three shapes. N.I.N.A. itself unreachable
     leaves nothing current to read, so no template over the rig's own state can
     see that one; the rig's Reachable sensor, or failing it every entity going
-    unavailable, does. A mount that parked itself under a running sequencer is
-    a stall with no ambiguity and no timer. And the ordinary case: the frames
+    unavailable, does. A mount that parked itself mid-sequence, with conditions
+    safe, is a stall with no ambiguity. And the ordinary case: the frames
     simply stopped.
 
     Waiting is most of what a sequence does — for darkness, for a target's
     start window, for moon separation, for a safety loop — so the quiet arm is
     gated hard. It is silent while the sequence is waiting, for a settling
     period after a wait ends, while conditions are unsafe (N.I.N.A.'s own
-    safety handling owns that case), and, unless you turn that off, in
-    daylight. A Wait for Time Span shorter than the quiet period does neither:
+    safety handling owns that case), through the sequence's End area, and,
+    unless you turn that off, in daylight. A Wait for Time Span shorter than the quiet period does neither:
     it paces a retry loop, which is how a stall often looks. Its clock starts when the last of
     those opens — for a wait, when the wait ends, not its settle — and not when
     the sequence started: a rig that has only just been let work has not
@@ -125,15 +125,12 @@ blueprint:
         mount_at_park:
           name: Mount at park
           description: >-
-            A mount that parked itself while the sequencer is running has
-            already ended the night.
-
-            Required, where the guider and meridian sensors below are optional,
-            and the difference is deliberate: a rig without a guider is
-            ordinary, a rig without a mount is not an imaging rig. This one
-            also drives an alert arm rather than a line of the message, so
-            leaving it empty would delete one of the three ways a stall is
-            noticed instead of shortening a sentence.
+            Recommended. A mount that parked itself mid-sequence, with
+            conditions safe, has already ended the night. A park in the
+            sequence's End area is its shutdown, and one while conditions are
+            unsafe, or after they turn safe again, is its safety handling;
+            neither alerts. Leave it empty to turn this case off.
+          default: []
           selector:
             entity:
               integration: nina_astrophotography
@@ -715,9 +712,13 @@ triggers:
     for: "00:02:00"
     id: unreachable
 
+  # Held so the sequence tree, which the integration re-reads when the mount
+  # parks, says which area parked it, and so a park that is the sequence's last
+  # instruction is followed by the sequencer stopping.
   - trigger: state
     entity_id: !input mount_at_park
     to: "on"
+    for: "00:02:00"
     id: parked
 
   # The clock gates below have to be re-evaluated, so the quiet arm needs a
@@ -782,7 +783,7 @@ conditions:
       - condition: template
         value_template: "{{ arm == 'unreachable' }}"
 
-      - alias: "A park is only a stall if the sequencer was still running"
+      - alias: "A park is only a stall mid-sequence, with conditions safe"
         condition: and
         conditions:
           - condition: trigger
@@ -790,6 +791,24 @@ conditions:
           - condition: state
             entity_id: !input sequencer_running
             state: "on"
+
+          - alias: "The sequence is not in its End area — a shutdown parks"
+            condition: template
+            value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
+
+          # As the quiet case's safety gate, and also muted when conditions
+          # turned safe again after the park: the safety loop that parked the
+          # mount unparks it only once it next checks, which can be minutes on.
+          - alias: "Conditions have been safe since the park"
+            condition: template
+            value_template: >
+              {% set monitor = expand(safety_unsafe) | first | default(none) %}
+              {% set park = expand(mount_at_park) | first | default(none) %}
+              {{ monitor is none
+                 or monitor.state != 'on'
+                    and (park is none or monitor.last_changed < park.last_changed)
+                 or expand(weather_frozen) | selectattr('state', 'eq', 'on')
+                    | list | count > 0 }}
 
       - alias: "Quiet, with all five gates and a threshold passed"
         condition: and
@@ -801,6 +820,13 @@ conditions:
             condition: state
             entity_id: !input sequencer_running
             state: "on"
+
+          # The End area parks, warms the camera and disconnects, none of
+          # which takes a frame, and a warm-up alone can outlast the quiet
+          # period.
+          - alias: "The sequence is not in its End area — a shutdown is not a stall"
+            condition: template
+            value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
 
           # A short span paces a retry loop, so it explains none of the
           # silence. Unavailable mutes: the unreachable arm owns that.
@@ -907,7 +933,8 @@ actions:
         Home Assistant cannot reach N.I.N.A. — it has not answered for at least
         two minutes.
         {%- elif arm == 'parked' %}
-        The mount parked itself while the sequencer was still running.
+        The mount parked itself mid-sequence: the sequencer is still running, and
+        not in its End area.
         {%- elif floored %}
         No frames in the {{ quiet_minutes }} minutes since {{ clock.from }}.
         {%- else %}
@@ -941,16 +968,17 @@ actions:
         {%- set err = expand(error_event) | first | default(none) %}
         {%- set frame_target = states(last_image_target) %}
         {%- set now_target = states(sequence_target) %}
-        {%- set park = states(mount_at_park) %}
+        {%- set park = expand(mount_at_park) | map(attribute='state')
+           | first | default(none) %}
         Last frame {{ frame_target }}{% if filt %},
         filter {{ filt.state }}{% endif %}{% if now_target not in
         [frame_target, 'unknown', 'unavailable'] %},
         now on {{ now_target }}{% endif %} ·
         camera {{ states(camera_state) }} at {{ states(camera_temperature) }} °C,
         cooler {{ states(camera_cooler_power) }} %
-        {%- if guider %} · guider {{ guider.state }}{% if rms %} (RMS {{ rms.state }}){% endif %}{% endif %} ·
-        mount {{ {'on': 'parked', 'off': 'not parked'}.get(park, 'park ' ~ park) }}
-        {%- if homed %}, {{ 'at home' if homed.state == 'on' else 'not at home' }}{% endif %}
+        {%- if guider %} · guider {{ guider.state }}{% if rms %} (RMS {{ rms.state }}){% endif %}{% endif %}
+        {%- if park is not none %} · mount {{ {'on': 'parked', 'off': 'not parked'}.get(park, 'park ' ~ park) }}{% endif %}
+        {%- if homed %}{{ ',' if park is not none else ' · mount' }} {{ 'at home' if homed.state == 'on' else 'not at home' }}{% endif %}
         {%- if flip %} · flip {{ flip.state }}{% endif %}
         {%- if af %} · autofocus failed {{ af.state }}{% endif %}
         {%- if safety %} · safety monitor connected {{ safety.state }}{% endif %}

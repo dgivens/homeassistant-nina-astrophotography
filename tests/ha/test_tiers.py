@@ -334,3 +334,16 @@ async def test_a_sequence_boundary_refetches_the_sequence(
     push({"Event": event, "Time": AT})
     await tick(hass, freezer, TierSchedule.SEQUENCE_DEBOUNCE)
     assert rig.reads("/sequence/json") == 1
+
+
+@pytest.mark.synthetic
+async def test_a_mount_parking_refetches_the_sequence(hass, tiers, freezer) -> None:
+    """Whether the park is the End area's shutdown is in the tree, which the
+    idle cadence would leave five minutes stale. Past the debounce, before
+    the cadence is due.
+    """
+    rig = await tiers()
+    await tick(hass, freezer, TierSchedule.SEQUENCE_DEBOUNCE)
+    rig.goto("parked_in_end_area")
+    await tick(hass, freezer, _TICK)
+    assert rig.reads("/sequence/json") == 1

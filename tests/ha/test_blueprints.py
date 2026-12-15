@@ -64,7 +64,6 @@ REQUIRED: dict[str, dict[str, object]] = {
         "sequencer_running": "binary_sensor.rig_sequencer_running",
         "imaging": "binary_sensor.rig_imaging",
         "scheduler_waiting": "binary_sensor.rig_scheduler_waiting",
-        "mount_at_park": "binary_sensor.rig_mount_at_park",
         "last_frame_at": "sensor.rig_last_frame_at",
         "camera_state": "sensor.rig_camera_state",
         "last_image_target": "sensor.rig_last_image_target",
@@ -103,6 +102,7 @@ OPTIONAL: dict[str, dict[str, object]] = {
     },
     "imaging_stall_alert.yaml": {
         "rig_reachable": ["binary_sensor.rig_reachable"],
+        "mount_at_park": "binary_sensor.rig_mount_at_park",
         "site_latitude": ["sensor.rig_site_latitude"],
         "site_longitude": ["sensor.rig_site_longitude"],
         "safety_unsafe": ["binary_sensor.rig_safety_monitor_unsafe"],
@@ -265,10 +265,11 @@ def test_every_declared_input_is_recorded_as_released(path: Path) -> None:
     assert not set(_inputs(path)) - RELEASED[path.name]
 
 
-# The inputs released without a default. Never add one: the integration updates
-# the blueprint under every automation already built from it, and an
-# automation missing a required input stops loading. The guiding alert's
-# `nina_rig` was withdrawn on purpose, as `RELEASED` says.
+# The inputs that may still lack a default. Never add one: the integration
+# updates the blueprint under every automation already built from it, and an
+# automation missing a required input stops loading. An input given a default
+# leaves this set for good, since automations built since may omit it. The
+# guiding alert's `nina_rig` was withdrawn on purpose, as `RELEASED` says.
 RELEASED_REQUIRED: dict[str, frozenset[str]] = {
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset({"cover_state", "notify_target"}),
@@ -296,7 +297,6 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
             "imaging",
             "last_frame_at",
             "last_image_target",
-            "mount_at_park",
             "nina_rig",
             "scheduler_waiting",
             "sequence_target",

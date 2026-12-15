@@ -8,6 +8,18 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The stall alert's parked case fires only on a park mid-sequence with
+  conditions safe** (#433). A park in the sequence's End area is its shutdown,
+  and one while conditions are unsafe, or after they turn safe again, is its
+  safety handling; neither alerts. The case waits 2 minutes after the park,
+  so a park that is the sequence's last instruction is followed by the
+  sequencer stopping. The quiet case is silent through the End area too, so a
+  camera warm-up longer than the quiet period is not a stall.
+  *Mount at park* is optional; leave it empty to turn the case off.
+  `binary_sensor.<instance>_sequencer_running` gains an `area` attribute,
+  `start`, `targets` or `end`, and the sequence is read again when the mount
+  parks. Installed automations pick this up on the next start through
+  blueprint sync.
 - **The README and the reference are accurate against the code and N.I.N.A.**
   - The README counts nine blueprints.
   - It lists every Observatory card control, including the fixed −10 °C,

@@ -220,6 +220,23 @@ async def test_a_gate_decides_whether_a_quiet_rig_alerts(
     assert (alert(hass) is not None) is alerts
 
 
+@pytest.mark.parametrize(("area", "alerts"), [("end", False), ("targets", True)])
+async def test_the_end_area_is_not_a_quiet_rig(
+    hass: HomeAssistant, watching, area: str, alerts: bool
+) -> None:
+    """It parks, warms the camera and disconnects, and the warm-up alone can
+    outlast the quiet period.
+    """
+    clock = await watching()
+    await start_sequence(hass, clock)
+    hass.states.async_set("binary_sensor.rig_sequencer_running", "on", {"area": area})
+
+    clock.move_to(T0 + STALLED)
+    await tick(hass, T0 + STALLED)
+
+    assert (alert(hass) is not None) is alerts
+
+
 @pytest.mark.parametrize(
     ("frozen", "alerts"), [("off", False), ("on", True)], ids=["live", "frozen"]
 )
@@ -322,28 +339,78 @@ async def test_a_wait_that_just_ended_is_still_settling(
     assert alert(hass) is None
 
 
+SEQUENCER = "binary_sensor.rig_sequencer_running"
+PARK = "binary_sensor.rig_mount_at_park"
+# The parked trigger's hold, which is the blueprint's own and not an input.
+PARK_HOLD = timedelta(minutes=2)
+PARKED_AT = T0 + timedelta(minutes=10)
+
+
 @pytest.mark.parametrize(
-    ("sequencer", "alerts"),
-    [("on", True), ("off", False)],
-    ids=["sequencer running", "sequencer stopped"],
+    ("overrides", "before", "after", "alerts"),
+    [
+        # The positive control: without it every silence below proves nothing.
+        ({}, {}, {}, True),
+        # A park that is the sequence's last instruction: the sequencer stops.
+        ({}, {}, {SEQUENCER: ("off", {})}, False),
+        # The End area parks before it warms the camera, and runs on through it.
+        ({}, {SEQUENCER: ("on", {"area": "end"})}, {}, False),
+        ({}, {SEQUENCER: ("on", {"area": "targets"})}, {}, True),
+        # A safety loop parks and waits.
+        ({}, {SAFETY: ("on", {})}, {}, False),
+        # It unparks only when it next checks, after conditions turn safe.
+        ({}, {SAFETY: ("on", {})}, {SAFETY: ("off", {})}, False),
+        # A monitor fed by frozen readings keeps the verdict it froze on.
+        (
+            {"weather_frozen": [FROZEN]},
+            {SAFETY: ("on", {}), FROZEN: ("on", {})},
+            {},
+            True,
+        ),
+        ({"safety_unsafe": []}, {SAFETY: ("on", {})}, {}, True),
+        # Unwired, the case is off.
+        ({"mount_at_park": []}, {}, {}, False),
+    ],
+    ids=[
+        "mid-sequence",
+        "the sequence's last instruction",
+        "the End area",
+        "the Targets area",
+        "conditions unsafe",
+        "conditions safe again since the park",
+        "unsafe over frozen readings",
+        "no monitor to wire",
+        "no mount wired",
+    ],
 )
 async def test_a_mount_that_parked_itself(
-    hass: HomeAssistant, watching, sequencer: str, alerts: bool
+    hass: HomeAssistant,
+    watching,
+    overrides: dict,
+    before: dict,
+    after: dict,
+    alerts: bool,
 ) -> None:
-    """A park under a running sequencer has already ended the night. A park
-    after it stopped is how every night ends.
-    """
-    clock = await watching()
+    clock = await watching(**overrides)
     await start_sequence(hass, clock)
-    hass.states.async_set("binary_sensor.rig_sequencer_running", sequencer)
+    for entity, (state, attributes) in before.items():
+        hass.states.async_set(entity, state, attributes)
+    clock.move_to(PARKED_AT)
+    hass.states.async_set(PARK, "on")
+    await hass.async_block_till_done()
+    clock.move_to(PARKED_AT + timedelta(seconds=30))
+    for entity, (state, attributes) in after.items():
+        hass.states.async_set(entity, state, attributes)
+    await hass.async_block_till_done()
 
-    hass.states.async_set("binary_sensor.rig_mount_at_park", "on")
-    for _ in range(2000):
-        await asyncio.sleep(0)
-        if alert(hass):
-            break
+    held = PARKED_AT + PARK_HOLD + timedelta(seconds=1)
+    clock.move_to(held)
+    await tick(hass, held)
 
-    assert (alert(hass) is not None) is alerts
+    raised = alert(hass)
+    assert (raised is not None) is alerts
+    if raised:
+        assert "parked itself" in raised["message"]
 
 
 async def test_a_just_started_sequence_is_silent(hass: HomeAssistant, watching) -> None:

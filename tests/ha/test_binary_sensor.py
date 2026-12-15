@@ -355,6 +355,25 @@ async def test_the_sequencer_runs_through_a_wait_that_takes_no_frames(
 
 
 @pytest.mark.parametrize(
+    ("state", "area"),
+    [
+        ("wait_for_time", "start"),
+        ("imaging_guiding", "targets"),
+        pytest.param("parked_in_end_area", "end", marks=pytest.mark.synthetic),
+        ("sequence_stopped", None),
+    ],
+)
+async def test_the_sequencer_names_the_area_it_is_running(
+    hass: HomeAssistant, config_entry, rig, set_up_at, state: str, area: str | None
+) -> None:
+    """The End area parks and warms the camera on purpose, which the stall
+    alert must tell from a park mid-night.
+    """
+    await set_up_at(hass, config_entry, rig, state)
+    assert state_of(hass, SEQUENCER_RUNNING).attributes["area"] == area
+
+
+@pytest.mark.parametrize(
     "suffix", ["focuser_is_moving", "filterwheel_is_moving", "rotator_is_moving"]
 )
 async def test_the_long_tail_ships_diagnostic_and_disabled(

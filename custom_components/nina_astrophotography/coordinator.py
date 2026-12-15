@@ -311,6 +311,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         self._profile = _NO_PROFILE
         self._last_autofocus: AutoFocusReport | None = None
         self._flip_reading: FlipReading | None = None
+        self._mount_parked: bool | None = None
         self._not_served: set[str] = set()
         self._tier_warned: set[str] = set()
         self._last_image_save: float | None = None
@@ -380,6 +381,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         )
         self._log_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
+        self._reread_sequence_on_park(snapshot)
         self._weather_freeze.observe(
             snapshot.weather, read_at, self._sun_altitude(read_at)
         )
@@ -941,6 +943,18 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         mount = snapshot.mount
         hours = None if mount is None else mount.time_to_meridian_flip
         self._flip_reading = None if hours is None else FlipReading(hours, read_at)
+
+    def _reread_sequence_on_park(self, snapshot: EquipmentSnapshot) -> None:
+        """Queue a `/sequence/json` read when the mount parks.
+
+        Whether the park is the End area's shutdown or a stall is in the tree,
+        which an idle rig reads only every five minutes.
+        """
+        mount = snapshot.mount
+        parked = mount is not None and mount.at_park is True
+        if parked and self._mount_parked is False:
+            self._schedule.add_pending("/sequence/json")
+        self._mount_parked = parked
 
     def _meridian_flip(self, now: datetime) -> MeridianFlip | None:
         return meridian_flip(
