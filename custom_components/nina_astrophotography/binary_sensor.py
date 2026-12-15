@@ -88,9 +88,16 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
 def _flip_slew(data: NinaData) -> Mapping[str, Any]:
     """`slews_at`: when the flip's wait ends, estimated from the last tracked
     countdown; `None` outside a flip, or where nothing places it.
+
+    `ended_at`: when the newest flip ended, by an event that ends one; `None`
+    during a flip and after one that lapsed. Unlike the state's
+    `last_changed`, a reconnect or a restart does not move it.
     """
     flip = data.meridian_flip
-    return {"slews_at": None if flip is None else flip.slews_at}
+    return {
+        "slews_at": None if flip is None else flip.slews_at,
+        "ended_at": data.meridian_flip_ended,
+    }
 
 
 def _waits(data: NinaData) -> Mapping[str, Any]:

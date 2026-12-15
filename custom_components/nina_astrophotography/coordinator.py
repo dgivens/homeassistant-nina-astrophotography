@@ -76,6 +76,7 @@ from .sequence import SequenceArea, current_wait, running, running_area, target_
 from .session import (
     RecentFrame,
     autofocus_running,
+    flip_ended,
     fold,
     last_cover_move,
     latest_guider_start,
@@ -225,6 +226,8 @@ class NinaData:
     """The sequence area that is running. See `sequence.running_area`."""
     area_since: datetime | None = None
     """When a read first showed `area`; see `AreaClock`."""
+    meridian_flip_ended: datetime | None = None
+    """When the newest flip ended; see `session.flip_ended`."""
 
     @property
     def newest_frame(self) -> Frame | None:
@@ -924,6 +927,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             reachable=self._reachable,
             area=self._area.area,
             area_since=self._area.since,
+            meridian_flip_ended=flip_ended(self.events, self.generation),
         )
 
     def _guider_stopped(self) -> bool:

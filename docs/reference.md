@@ -626,16 +626,17 @@ It fires in three cases:
 
 Pick the rig's *Reachable* sensor for *rig reachable*. It is optional so that automations made from the older
 blueprints keep loading, but without it a lost rig is reported one outage grace
-period later.
+period later. Pick `binary_sensor.<instance>_mount_meridian_flip` for
+*meridian flip*, which is optional for the same reason.
 
 The quiet case doesn't fire while the sequencer is stopped, while the sequence
-is waiting, for 15 minutes after a wait ends, for the first 60 minutes of the
-sequence's End area, or in daylight. A Wait for Time Span shorter than the
-quiet period counts as neither a wait nor a settle: it paces a retry loop,
-which is how a stall often looks. The quiet case's timers start
-at the latest of the sequencer starting, conditions turning safe, a wait
-ending, the sun setting and the quiet hours ending. So neither the last frame
-of the previous night nor an hour spent waiting for dark or for a target
+is waiting, for 15 minutes after a wait ends, during a meridian flip, for the
+first 60 minutes of the sequence's End area, or in daylight. A Wait for Time
+Span shorter than the quiet period counts as neither a wait nor a settle: it
+paces a retry loop, which is how a stall often looks. The quiet case's timers
+start at the latest of the sequencer starting, conditions turning safe, a wait
+ending, a meridian flip ending, the sun setting and the quiet hours ending. So
+neither the last frame of the previous night nor an hour spent waiting for dark or for a target
 triggers an alert the moment the rig is let work: after a wait, frames are due
 within the quiet thresholds above, counted from its end. All of these times are
 blueprint inputs.
@@ -651,6 +652,15 @@ It also stays quiet in these situations you should know about:
   it next checks. A monitor reading `unknown` mutes neither case. With
   *weather readings frozen* wired, an unsafe verdict over frozen readings
   mutes neither case either.
+- **During a meridian flip,** if you wire *meridian flip*. N.I.N.A. stops
+  imaging when the flip starts and waits for the meridian with tracking off.
+  With long subs and *Pause before meridian* set, that wait, the slew,
+  centering and guider settle can leave more than the quiet period without a
+  frame: 600 s subs with a 10-minute pause and Min 5 can leave 25 minutes or
+  more. The sensor is on from `MOUNT-BEFORE-FLIP` until `MOUNT-AFTER-FLIP`,
+  or until the sequence ends or the mount parks, homes or disconnects first.
+  The quiet timers restart from that event, the sensor's `ended_at`
+  attribute, so a mount reconnecting does not restart them.
 - **In the sequence's End area.** An End area of Park, Warm Camera and
   Disconnect parks the mount and takes no frames while the sequencer runs on
   through the warm-up. The parked case never fires there. The quiet case
@@ -707,10 +717,13 @@ Limitations:
   device, is not recognised as safety handling. A park inside it sends the
   parked alert unless the sequence is waiting two minutes after the park, as
   a loop that waits between checks usually is.
-- A meridian flip's wait is not a sequence wait, so it doesn't mute the quiet
-  case. With long subs and *Pause before meridian* set, frames can stop for
-  longer than the quiet period: 600 s subs with a 10-minute pause and Min 5
-  can leave 25 minutes or more without a frame, which reads as a stall.
+- Only N.I.N.A.'s standard Meridian Flip trigger announces the flip before
+  its wait. With the Programmable Meridian Flip trigger in nightly builds, the
+  wait before the slew still counts as quiet.
+- A flip mutes the quiet case only until 30 minutes past the slew the
+  *meridian flip* sensor's `slews_at` expects, so a flip that hangs is
+  reported. Where the sensor expects no slew, it mutes until the integration
+  lets the flip lapse, up to three hours after it began.
 - After a restart the quiet case waits the full quiet period (20 minutes by
   default) before it can fire, because its timers restart with Home Assistant.
 - A rig taking bad frames is not stalled; this blueprint won't notice it.

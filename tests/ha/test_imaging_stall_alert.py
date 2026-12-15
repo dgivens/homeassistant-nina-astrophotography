@@ -70,6 +70,7 @@ SAFETY = "binary_sensor.rig_safety_monitor_unsafe"
 FROZEN = "binary_sensor.rig_weather_readings_frozen"
 WAITING = "binary_sensor.rig_scheduler_waiting"
 SEQUENCER = "binary_sensor.rig_sequencer_running"
+FLIP = "binary_sensor.rig_mount_meridian_flip"
 
 INPUTS = {
     "nina_rig": "device-id",
@@ -184,6 +185,10 @@ async def start_sequence(hass: HomeAssistant, clock, when=T0) -> None:
         # With `sun.sun` gone, "is below the horizon" would be false forever and
         # `night_only` would silence the quiet arm without a word.
         ({}, "sun.sun", None, True),
+        # N.I.N.A. waits for the meridian before it flips, with no frames.
+        ({"meridian_flip": [FLIP]}, FLIP, "on", False),
+        ({"meridian_flip": [FLIP]}, FLIP, "off", True),
+        ({}, FLIP, "on", True),
     ],
     ids=[
         "quiet rig",
@@ -195,6 +200,9 @@ async def start_sequence(hass: HomeAssistant, clock, when=T0) -> None:
         "no monitor to wire",
         "monitor dropped out",
         "no sun entity",
+        "meridian flip",
+        "no meridian flip",
+        "meridian flip unwired",
     ],
 )
 async def test_a_gate_decides_whether_a_quiet_rig_alerts(
@@ -810,7 +818,11 @@ LET_WORK = timedelta(hours=1)
         ("off", ("sun.sun", "above_horizon", "below_horizon"), "the sun set"),
         ("fixed", None, "the quiet hours ended"),
     ],
-    ids=["conditions turned safe", "the sun set", "the quiet hours ended"],
+    ids=[
+        "conditions turned safe",
+        "the sun set",
+        "the quiet hours ended",
+    ],
 )
 @pytest.mark.parametrize(("after", "alerts"), [(-1, False), (1, True)])
 async def test_the_quiet_clock_starts_when_the_last_gate_opens(
@@ -822,7 +834,9 @@ async def test_the_quiet_clock_starts_when_the_last_gate_opens(
     """
     window_ends = LET_WORK // timedelta(minutes=1)
     clock = await watching(
-        mute_mode=mute_mode, mute_from=_local(-60), mute_until=_local(window_ends)
+        mute_mode=mute_mode,
+        mute_from=_local(-60),
+        mute_until=_local(window_ends),
     )
     await start_sequence(hass, clock)
     clock.move_to(T0 + LET_WORK)
@@ -839,6 +853,57 @@ async def test_the_quiet_clock_starts_when_the_last_gate_opens(
     assert (raised is not None) is alerts
     if raised:
         assert f"since {named}" in raised["message"]
+
+
+@pytest.mark.parametrize(
+    ("before", "ended", "after", "named"),
+    [
+        ("on", True, -1, None),
+        ("on", True, 1, "a meridian flip ended"),
+        ("unavailable", False, -1, "the sequence started"),
+    ],
+    ids=["inside the quiet period", "past it", "a mount reconnecting"],
+)
+async def test_the_quiet_clock_starts_when_a_meridian_flip_ends(
+    hass: HomeAssistant, watching, before, ended, after, named
+) -> None:
+    """From the flip's own end event, never the sensor's `last_changed`, which
+    a mount reconnecting moves as well.
+    """
+    clock = await watching(meridian_flip=[FLIP])
+    await start_sequence(hass, clock)
+    flipped = T0 + LET_WORK
+    clock.move_to(flipped)
+    hass.states.async_set(FLIP, before)
+    hass.states.async_set(
+        FLIP, "off", {"slews_at": None, "ended_at": flipped if ended else None}
+    )
+    when = flipped + timedelta(minutes=QUIET_MINUTES + after)
+
+    clock.move_to(when)
+    await tick(hass, when)
+
+    raised = alert(hass)
+    assert (raised is not None) is (named is not None)
+    if raised:
+        assert f"since {named}" in raised["message"]
+
+
+@pytest.mark.parametrize(
+    ("past_the_slew", "alerts"), [(29, False), (31, True)], ids=["late", "hung"]
+)
+async def test_a_flip_mutes_until_half_an_hour_past_its_expected_slew(
+    hass: HomeAssistant, watching, past_the_slew: int, alerts: bool
+) -> None:
+    clock = await watching(meridian_flip=[FLIP])
+    await start_sequence(hass, clock)
+    slews_at = T0 + STALLED - timedelta(minutes=past_the_slew)
+    hass.states.async_set(FLIP, "on", {"slews_at": slews_at, "ended_at": None})
+
+    clock.move_to(T0 + STALLED)
+    await tick(hass, T0 + STALLED)
+
+    assert (alert(hass) is not None) is alerts
 
 
 STALE_MINUTES = DEFAULTS["longest_exposure_seconds"] / 60 + DEFAULTS["grace_minutes"]

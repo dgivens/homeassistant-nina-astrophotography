@@ -102,6 +102,7 @@ OPTIONAL: dict[str, dict[str, object]] = {
     },
     "imaging_stall_alert.yaml": {
         "rig_reachable": ["binary_sensor.rig_reachable"],
+        "meridian_flip": ["binary_sensor.rig_mount_meridian_flip"],
         "mount_at_park": "binary_sensor.rig_mount_at_park",
         "site_latitude": ["sensor.rig_site_latitude"],
         "site_longitude": ["sensor.rig_site_longitude"],
@@ -220,6 +221,7 @@ RELEASED: dict[str, frozenset[str]] = {
             "last_image_filter",
             "last_image_target",
             "longest_exposure_seconds",
+            "meridian_flip",
             "mount_at_home",
             "mount_at_park",
             "mute_evening_altitude",

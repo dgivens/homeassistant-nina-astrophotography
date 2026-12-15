@@ -746,6 +746,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": "2026-09-04T03:54:59.387404-05:00",
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -4115,6 +4116,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -7392,6 +7394,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -9124,6 +9127,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -10915,6 +10919,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -12706,6 +12711,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -16242,6 +16248,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -18033,6 +18040,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -19636,6 +19644,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -21512,6 +21521,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -23448,6 +23458,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },
@@ -25046,6 +25057,7 @@
    "binary_sensor.n_i_n_a_mount_meridian_flip": {
     "attributes": {
      "device_class": "running",
+     "ended_at": null,
      "friendly_name": "N.I.N.A. Mount Meridian flip",
      "slews_at": null
     },

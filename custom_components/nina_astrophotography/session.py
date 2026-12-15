@@ -590,6 +590,34 @@ def _flip_started(
     return started.time
 
 
+def flip_ended(events: Iterable[NinaEvent], generation: str | None) -> datetime | None:
+    """When the newest flip ended: the first event after its
+    `MOUNT-BEFORE-FLIP` that ends one. None while it runs, and for a flip that
+    lapsed with no such event.
+
+    Only events within the longest a flip can run count, so a park hours after
+    a lapsed flip is not its end. The bound is that longest run, not the lapse
+    `meridian_flip` places from `slews_at`: the countdown reading behind
+    `slews_at` is replaced once the flip lapses, and this answer must not
+    change with it.
+    """
+    events = list(events)
+    started = _newest(events, {_FLIP_STARTED}, generation)
+    if started is None:
+        return None
+    lapsed = started.time + _LONGEST_FLIP_WAIT + _FLIP_STEPS
+    return min(
+        (
+            event.time
+            for event in events
+            if event.name in _FLIP_ENDED_BY
+            and event.generation == generation
+            and started.time < event.time <= lapsed
+        ),
+        default=None,
+    )
+
+
 def meridian_flip(
     events: Iterable[NinaEvent],
     generation: str | None,
