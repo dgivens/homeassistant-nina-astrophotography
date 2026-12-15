@@ -14,6 +14,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   card's visual editor, so a rig whose darks are taken at another temperature
   cools to it from the card.
 
+### Changed
+
+- **The weather card's seeing limits default to 4″ to warn and 6″ for danger**
+  (#435). Median seeing at a typical amateur site is 2.5–3.5″ FWHM, so an
+  ordinary night there reads plain. A card with `seeing_warn` or
+  `seeing_danger` set keeps its own limits; at a good site, set them lower.
+
 ### Fixed
 
 - **The README and the reference are accurate against the code and N.I.N.A.**

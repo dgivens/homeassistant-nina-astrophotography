@@ -190,8 +190,10 @@ const LIMITS = {
   gust_danger: 15,
   cloud_warn: 60,
   cloud_danger: 85,
-  seeing_warn: 3,
-  seeing_danger: 5,
+  // Median seeing at a typical amateur site is 2.5–3.5″ FWHM, so the warning
+  // starts past an ordinary night there.
+  seeing_warn: 4,
+  seeing_danger: 6,
 };
 const PERCENT = { min: 0, max: 100 };
 

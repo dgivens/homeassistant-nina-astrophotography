@@ -448,7 +448,7 @@ more, and humidity and cloud are at most 100.
 | `gust_warn` / `gust_danger` | `10` / `15` | Wind gust limits, in m/s: about 36 / 54 km/h or 22 / 34 mph. The Wind heading, the wind rose's arrow and the folded card's banner take the worse of the speed and gust grades, or the speed's alone with no gust reading; each row is coloured by its own. |
 | `humidity_warn` / `humidity_danger` | `85` / `95` | Humidity limits, in %. |
 | `cloud_warn` / `cloud_danger` | `60` / `85` | Cloud cover limits, in %. |
-| `seeing_warn` / `seeing_danger` | `3` / `5` | Seeing limits, as star FWHM in arcsec. These suit a good site: median seeing at a typical amateur site is 2.5–3.5″, so raise them there or the warning shows on ordinary nights. |
+| `seeing_warn` / `seeing_danger` | `4` / `6` | Seeing limits, as star FWHM in arcsec. Median seeing at a typical amateur site is 2.5–3.5″, so an ordinary night there stays below the warning. At a good site, lower them to flag a night that is poor for it. |
 | `show_sky_brightness` | `true` | Show the sky brightness reading. Set it to `false` for a station that measures only whole lux and reads 0 all night. |
 
 A reading whose entity is disabled, or that the station never reports, has no
