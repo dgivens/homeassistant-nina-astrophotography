@@ -17,13 +17,13 @@ blueprint:
     start window, for moon separation, for a safety loop — so the quiet arm is
     gated hard. It is silent while the sequence is waiting, for a settling
     period after a wait ends, while conditions are unsafe (N.I.N.A.'s own
-    safety handling owns that case), for as long as a shutdown should take in
-    the sequence's End area, and, unless you turn that off, in daylight. A
-    Wait for Time Span shorter than the quiet period counts as neither a wait
-    nor a settle: it paces a retry loop, which is how a stall often looks. Its
-    clock starts when the last of those opens — for a wait, when the wait
-    ends, not its settle — and not when the sequence started: a rig that has
-    only just been let work has not stalled.
+    safety handling owns that case), through a meridian flip, for as long as
+    a shutdown should take in the sequence's End area, and, unless you turn
+    that off, in daylight. A Wait for Time Span shorter than the quiet period
+    counts as neither a wait nor a settle: it paces a retry loop, which is how
+    a stall often looks. Its clock starts when the last of those opens — for a
+    wait, when the wait ends, not its settle — and not when the sequence
+    started: a rig that has only just been let work has not stalled.
 
     It cannot see a rig that is imaging but producing garbage. Star count, HFR
     and RMS entities exist for that; it is a different alarm with different
@@ -122,6 +122,20 @@ blueprint:
               integration: nina_astrophotography
               domain: binary_sensor
               device_class: problem
+              multiple: true
+        meridian_flip:
+          name: Meridian flip
+          description: >-
+            Optional, and recommended. The mount's "Meridian flip" sensor, on
+            from the moment N.I.N.A. stops imaging for a flip until the flip is
+            done. With Pause before meridian set, that wait alone can outlast
+            the quiet period. The quiet clock restarts when it turns off.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: running
               multiple: true
         mount_at_park:
           name: Mount at park
@@ -527,6 +541,7 @@ variables:
   sequencer_running: !input sequencer_running
   rig_reachable: !input rig_reachable
   scheduler_waiting: !input scheduler_waiting
+  meridian_flip: !input meridian_flip
   mount_at_park: !input mount_at_park
   safety_unsafe: !input safety_unsafe
   weather_frozen: !input weather_frozen
@@ -629,8 +644,8 @@ variables:
     {% endfor %}
     {{ latest.at }}
   # Where the quiet clock starts: the latest of the sequencer starting and each
-  # gate opening — conditions turning safe, a wait ending, the sun setting, the
-  # quiet hours ending. A gate mutes only while it is shut, so a clock running
+  # gate opening — conditions turning safe, a wait ending, a meridian flip
+  # ending, the sun setting, the quiet hours ending. A gate mutes only while it is shut, so a clock running
   # from before it opened alerts on the first tick after, however briefly the
   # rig has been free to work. A wait counts from its end, not its settle's:
   # the settle then mutes only when it is longer than the quiet period.
@@ -664,6 +679,11 @@ variables:
     {% if wait_ended is number %}
       {% set starts = starts + [{'from': 'a wait ended',
          'seconds': now().timestamp() - wait_ended}] %}
+    {% endif %}
+    {% set flip = expand(meridian_flip) | first | default(none) %}
+    {% if flip is not none and flip.state == 'off' %}
+      {% set starts = starts + [{'from': 'a meridian flip ended',
+         'seconds': (now() - flip.last_changed).total_seconds()}] %}
     {% endif %}
     {% set sun = states['sun.sun'] %}
     {% if night_only and sun_position and sun_position.at_rig %}
@@ -911,6 +931,14 @@ conditions:
                  and (waiting.state == 'off'
                       or waiting.state == 'on' and span is number
                          and span < imaging_quiet_minutes | float(20) * 60) }}
+
+          # N.I.N.A. stops imaging at the flip's start and waits for the
+          # meridian with tracking off, which is not a sequence wait.
+          - alias: "No meridian flip under way"
+            condition: template
+            value_template: >
+              {{ expand(meridian_flip) | selectattr('state', 'eq', 'on')
+                 | list | count == 0 }}
 
           # "Not `on`", never "is `off`", and a template rather than a
           # `condition: state` wrapped in `not`: an empty input makes that

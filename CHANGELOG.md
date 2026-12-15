@@ -23,6 +23,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The stall alert is silent through a meridian flip** (#434). Its new
+  optional *Meridian flip* input takes
+  `binary_sensor.<instance>_mount_meridian_flip`. While it is on, the quiet
+  case doesn't fire, and when it turns off the quiet clock restarts, as it
+  does when a wait ends. A flip's wait for the meridian, with long subs and
+  *Pause before meridian* set, can outlast the quiet period. Installed
+  automations pick this up on the next start through blueprint sync; wire
+  the input to use it.
 - **The stall alert's parked case skips a shutdown, a wait, flats or darks
   taken behind a parked mount and safety handling** (#433). It fires when the
   mount goes from unparked to parked and stays parked for 2 minutes while the

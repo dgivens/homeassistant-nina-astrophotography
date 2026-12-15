@@ -70,6 +70,7 @@ SAFETY = "binary_sensor.rig_safety_monitor_unsafe"
 FROZEN = "binary_sensor.rig_weather_readings_frozen"
 WAITING = "binary_sensor.rig_scheduler_waiting"
 SEQUENCER = "binary_sensor.rig_sequencer_running"
+FLIP = "binary_sensor.rig_mount_meridian_flip"
 
 INPUTS = {
     "nina_rig": "device-id",
@@ -184,6 +185,10 @@ async def start_sequence(hass: HomeAssistant, clock, when=T0) -> None:
         # With `sun.sun` gone, "is below the horizon" would be false forever and
         # `night_only` would silence the quiet arm without a word.
         ({}, "sun.sun", None, True),
+        # N.I.N.A. waits for the meridian before it flips, with no frames.
+        ({"meridian_flip": [FLIP]}, FLIP, "on", False),
+        ({"meridian_flip": [FLIP]}, FLIP, "off", True),
+        ({}, FLIP, "on", True),
     ],
     ids=[
         "quiet rig",
@@ -195,6 +200,9 @@ async def start_sequence(hass: HomeAssistant, clock, when=T0) -> None:
         "no monitor to wire",
         "monitor dropped out",
         "no sun entity",
+        "meridian flip",
+        "no meridian flip",
+        "meridian flip unwired",
     ],
 )
 async def test_a_gate_decides_whether_a_quiet_rig_alerts(
@@ -808,9 +816,15 @@ LET_WORK = timedelta(hours=1)
     [
         ("off", (SAFETY, "on", "off"), "conditions turned safe"),
         ("off", ("sun.sun", "above_horizon", "below_horizon"), "the sun set"),
+        ("off", (FLIP, "on", "off"), "a meridian flip ended"),
         ("fixed", None, "the quiet hours ended"),
     ],
-    ids=["conditions turned safe", "the sun set", "the quiet hours ended"],
+    ids=[
+        "conditions turned safe",
+        "the sun set",
+        "a meridian flip ended",
+        "the quiet hours ended",
+    ],
 )
 @pytest.mark.parametrize(("after", "alerts"), [(-1, False), (1, True)])
 async def test_the_quiet_clock_starts_when_the_last_gate_opens(
@@ -822,7 +836,10 @@ async def test_the_quiet_clock_starts_when_the_last_gate_opens(
     """
     window_ends = LET_WORK // timedelta(minutes=1)
     clock = await watching(
-        mute_mode=mute_mode, mute_from=_local(-60), mute_until=_local(window_ends)
+        mute_mode=mute_mode,
+        mute_from=_local(-60),
+        mute_until=_local(window_ends),
+        meridian_flip=[FLIP],
     )
     await start_sequence(hass, clock)
     clock.move_to(T0 + LET_WORK)
