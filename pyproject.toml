@@ -62,7 +62,7 @@ dev = [
     # nodejs extra bundles Node rather than downloading it on first run.
     "pyright[nodejs]==1.1.414",
     # Pinned like pyright; Home Assistant core's rule set, see [tool.ruff].
-    "ruff==0.17.5",
+    "ruff==0.17.7",
 ]
 
 [tool.pytest.ini_options]
