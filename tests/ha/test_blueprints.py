@@ -119,6 +119,7 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "longest_exposure_seconds": 300,
         "grace_minutes": 45,
         "settle_minutes": 20,
+        "end_area_minutes": 90,
         # This and the mute inputs gate nothing structural: they are read
         # inside condition templates, so every value builds the same
         # automation. These are still the values worth sending — the
@@ -205,6 +206,7 @@ RELEASED: dict[str, frozenset[str]] = {
             "camera_cooler_power",
             "camera_state",
             "camera_temperature",
+            "end_area_minutes",
             "error_event",
             "escalate_minutes",
             "escalations",

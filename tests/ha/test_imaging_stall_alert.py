@@ -220,19 +220,36 @@ async def test_a_gate_decides_whether_a_quiet_rig_alerts(
     assert (alert(hass) is not None) is alerts
 
 
-@pytest.mark.parametrize(("area", "alerts"), [("end", False), ("targets", True)])
-async def test_the_end_area_is_not_a_quiet_rig(
-    hass: HomeAssistant, watching, area: str, alerts: bool
+END_AREA_MINUTES = DEFAULTS["end_area_minutes"]
+
+
+@pytest.mark.parametrize(
+    ("area", "entered", "alerts"),
+    [
+        ("end", STALLED, False),
+        ("end", timedelta(minutes=END_AREA_MINUTES + 1), True),
+        ("targets", STALLED, True),
+    ],
+    ids=["shutting down", "shutdown stuck", "imaging"],
+)
+async def test_the_end_area_is_quiet_for_as_long_as_a_shutdown_takes(
+    hass: HomeAssistant, watching, area: str, entered: timedelta, alerts: bool
 ) -> None:
-    """It parks, warms the camera and disconnects, and the warm-up alone can
-    outlast the quiet period.
+    """Park, warm the camera and disconnect take no frames, and the warm-up
+    alone can outlast the quiet period. One stuck far longer may have left the
+    roof open.
     """
     clock = await watching()
     await start_sequence(hass, clock)
-    hass.states.async_set("binary_sensor.rig_sequencer_running", "on", {"area": area})
+    now = T0 + max(STALLED, entered)
+    hass.states.async_set(
+        "binary_sensor.rig_sequencer_running",
+        "on",
+        {"area": area, "area_since": now - entered},
+    )
 
-    clock.move_to(T0 + STALLED)
-    await tick(hass, T0 + STALLED)
+    clock.move_to(now)
+    await tick(hass, now)
 
     assert (alert(hass) is not None) is alerts
 
@@ -340,44 +357,63 @@ async def test_a_wait_that_just_ended_is_still_settling(
 
 
 SEQUENCER = "binary_sensor.rig_sequencer_running"
+IMAGING = "binary_sensor.rig_imaging"
 PARK = "binary_sensor.rig_mount_at_park"
 # The parked trigger's hold, which is the blueprint's own and not an input.
 PARK_HOLD = timedelta(minutes=2)
 PARKED_AT = T0 + timedelta(minutes=10)
+# Inside the five minutes before a park that count as N.I.N.A.'s safety handling.
+DURING_THE_SLEW = PARKED_AT - timedelta(minutes=3)
 
 
 @pytest.mark.parametrize(
     ("overrides", "before", "after", "alerts"),
     [
         # The positive control: without it every silence below proves nothing.
-        ({}, {}, {}, True),
+        # Its monitor turned safe at T0, ten minutes before the park.
+        ({}, [], [], True),
         # A park that is the sequence's last instruction: the sequencer stops.
-        ({}, {}, {SEQUENCER: ("off", {})}, False),
+        ({}, [], [(SEQUENCER, "off", {})], False),
         # The End area parks before it warms the camera, and runs on through it.
-        ({}, {SEQUENCER: ("on", {"area": "end"})}, {}, False),
-        ({}, {SEQUENCER: ("on", {"area": "targets"})}, {}, True),
+        ({}, [(SEQUENCER, "on", {"area": "end"})], [], False),
+        ({}, [(SEQUENCER, "on", {"area": "targets"})], [], True),
+        # Target Scheduler parks while it waits for a target.
+        ({}, [(WAITING, "on", {})], [], False),
+        # Flats or darks behind a parked mount.
+        ({}, [(IMAGING, "on", {})], [], False),
+        # A mount that comes back already parked did not just park.
+        ({}, [(PARK, "unavailable", {})], [], False),
         # A safety loop parks and waits.
-        ({}, {SAFETY: ("on", {})}, {}, False),
+        ({}, [(SAFETY, "on", {})], [], False),
         # It unparks only when it next checks, after conditions turn safe.
-        ({}, {SAFETY: ("on", {})}, {SAFETY: ("off", {})}, False),
+        ({}, [(SAFETY, "on", {})], [(SAFETY, "off", {})], False),
+        # A monitor can recover while the mount slews to park.
+        ({}, [(SAFETY, "on", {}), (SAFETY, "off", {})], [], False),
+        # A monitor that drops out explains nothing, whenever it does.
+        ({}, [], [(SAFETY, "unknown", {})], True),
         # A monitor fed by frozen readings keeps the verdict it froze on.
         (
             {"weather_frozen": [FROZEN]},
-            {SAFETY: ("on", {}), FROZEN: ("on", {})},
-            {},
+            [(SAFETY, "on", {}), (FROZEN, "on", {})],
+            [],
             True,
         ),
-        ({"safety_unsafe": []}, {SAFETY: ("on", {})}, {}, True),
+        ({"safety_unsafe": []}, [(SAFETY, "on", {})], [], True),
         # Unwired, the case is off.
-        ({"mount_at_park": []}, {}, {}, False),
+        ({"mount_at_park": []}, [], [], False),
     ],
     ids=[
         "mid-sequence",
         "the sequence's last instruction",
         "the End area",
         "the Targets area",
+        "a wait",
+        "frames still saved",
+        "back already parked",
         "conditions unsafe",
         "conditions safe again since the park",
+        "conditions safe again during the slew",
+        "monitor dropped out",
         "unsafe over frozen readings",
         "no monitor to wire",
         "no mount wired",
@@ -387,19 +423,20 @@ async def test_a_mount_that_parked_itself(
     hass: HomeAssistant,
     watching,
     overrides: dict,
-    before: dict,
-    after: dict,
+    before: list[tuple[str, str, dict]],
+    after: list[tuple[str, str, dict]],
     alerts: bool,
 ) -> None:
     clock = await watching(**overrides)
     await start_sequence(hass, clock)
-    for entity, (state, attributes) in before.items():
+    clock.move_to(DURING_THE_SLEW)
+    for entity, state, attributes in before:
         hass.states.async_set(entity, state, attributes)
     clock.move_to(PARKED_AT)
     hass.states.async_set(PARK, "on")
     await hass.async_block_till_done()
     clock.move_to(PARKED_AT + timedelta(seconds=30))
-    for entity, (state, attributes) in after.items():
+    for entity, state, attributes in after:
         hass.states.async_set(entity, state, attributes)
     await hass.async_block_till_done()
 

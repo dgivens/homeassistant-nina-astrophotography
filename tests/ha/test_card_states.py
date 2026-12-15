@@ -123,9 +123,10 @@ DUMPS: dict[str, Dump] = {
     "simulator_guider_paused": Dump("simulator_guider_paused", None, METRIC_SYSTEM),
 }
 
-# Home Assistant mints these per run, so they are the one thing here that is not
-# reproducible — and a token is not something to commit either way.
-VOLATILE = ("access_token", "entity_picture")
+# Home Assistant mints the first two per run — and a token is not something to
+# commit either way. `area_since` is the time of a read, which is the real clock
+# in a dump that sets none.
+VOLATILE = ("access_token", "entity_picture", "area_since")
 
 
 def _attributes(attributes: Any) -> dict:

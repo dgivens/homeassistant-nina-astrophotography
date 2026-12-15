@@ -347,3 +347,22 @@ async def test_a_mount_parking_refetches_the_sequence(hass, tiers, freezer) -> N
     rig.goto("parked_in_end_area")
     await tick(hass, freezer, _TICK)
     assert rig.reads("/sequence/json") == 1
+
+
+@pytest.mark.synthetic
+async def test_a_wait_begun_after_a_park_shows_within_the_stall_alerts_hold(
+    hass, tiers, freezer
+) -> None:
+    """The stall alert reads the wait sensor two minutes after a park. The read
+    the park itself buys can land before the next instruction starts, and the
+    idle cadence would not read the tree again for five minutes.
+    """
+    freezer.move_to("2026-11-11T23:57:00+00:00")
+    rig = await tiers("before_wait")
+    await tick(hass, freezer, TierSchedule.SEQUENCE_DEBOUNCE)
+    rig.goto("parked_before_wait")
+    await tick(hass, freezer, _TICK)
+    rig.goto("parked_waiting")
+    for _ in range(9):
+        await tick(hass, freezer, _TICK)
+    assert state_of(hass, "binary_sensor.n_i_n_a_sequence_waiting").state == "on"

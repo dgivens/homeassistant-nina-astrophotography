@@ -373,6 +373,18 @@ async def test_the_sequencer_names_the_area_it_is_running(
     assert state_of(hass, SEQUENCER_RUNNING).attributes["area"] == area
 
 
+@pytest.mark.synthetic
+async def test_the_sequencer_dates_the_area_from_the_read_that_first_showed_it(
+    hass: HomeAssistant, config_entry, rig, set_up_at, freezer
+) -> None:
+    entered = dt_util.utcnow()
+    await set_up_at(hass, config_entry, rig, "parked_in_end_area")
+    freezer.tick(timedelta(minutes=10))
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert state_of(hass, SEQUENCER_RUNNING).attributes["area_since"] == entered
+
+
 @pytest.mark.parametrize(
     "suffix", ["focuser_is_moving", "filterwheel_is_moving", "rotator_is_moving"]
 )

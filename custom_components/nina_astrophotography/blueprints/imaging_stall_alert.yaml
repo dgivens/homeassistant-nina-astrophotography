@@ -17,12 +17,13 @@ blueprint:
     start window, for moon separation, for a safety loop — so the quiet arm is
     gated hard. It is silent while the sequence is waiting, for a settling
     period after a wait ends, while conditions are unsafe (N.I.N.A.'s own
-    safety handling owns that case), through the sequence's End area, and,
-    unless you turn that off, in daylight. A Wait for Time Span shorter than the quiet period does neither:
-    it paces a retry loop, which is how a stall often looks. Its clock starts when the last of
-    those opens — for a wait, when the wait ends, not its settle — and not when
-    the sequence started: a rig that has only just been let work has not
-    stalled.
+    safety handling owns that case), for as long as a shutdown should take in
+    the sequence's End area, and, unless you turn that off, in daylight. A
+    Wait for Time Span shorter than the quiet period counts as neither a wait
+    nor a settle: it paces a retry loop, which is how a stall often looks. Its
+    clock starts when the last of those opens — for a wait, when the wait
+    ends, not its settle — and not when the sequence started: a rig that has
+    only just been let work has not stalled.
 
     It cannot see a rig that is imaging but producing garbage. Star count, HFR
     and RMS entities exist for that; it is a different alarm with different
@@ -127,9 +128,11 @@ blueprint:
           description: >-
             Recommended. A mount that parked itself mid-sequence, with
             conditions safe, has already ended the night. A park in the
-            sequence's End area is its shutdown, and one while conditions are
-            unsafe, or after they turn safe again, is its safety handling;
-            neither alerts. Leave it empty to turn this case off.
+            sequence's End area is its shutdown; one during a wait, or while
+            frames are still being saved, is the sequence's own; and one while
+            conditions are unsafe, or within five minutes of their turning
+            safe, is its safety handling. None of those alerts. Leave it empty
+            to turn this case off.
           default: []
           selector:
             entity:
@@ -375,6 +378,21 @@ blueprint:
               min: 1
               max: 60
               unit_of_measurement: min
+        end_area_minutes:
+          name: Shutdown takes at most
+          description: >-
+            How long the sequence's End area may run without a frame before it
+            counts as a stall. Park, a camera warm-up and disconnecting take
+            no frames, and a warm-up alone can take 20 minutes or more; a
+            shutdown stuck past this may have left the roof open. Counted from
+            the first sequence read that showed the End area, up to five
+            minutes late on an idle rig.
+          default: 60
+          selector:
+            number:
+              min: 10
+              max: 240
+              unit_of_measurement: min
         night_only:
           name: Only alert at night
           description: >-
@@ -524,6 +542,7 @@ variables:
   safety_connected: !input safety_connected
   error_event: !input error_event
   settle_minutes: !input settle_minutes
+  end_area_minutes: !input end_area_minutes
   night_only: !input night_only
   mute_mode: !input mute_mode
   mute_from: !input mute_from
@@ -535,6 +554,7 @@ variables:
   grace_minutes: !input grace_minutes
   escalations: !input escalations
   notify_target: !input notify_target
+  in_end_area: "{{ state_attr(sequencer_running, 'area') == 'end' }}"
   # Added, never multiplied — see the input description.
   stale_after_seconds: >
     {{ longest_exposure_seconds | float(600) + grace_minutes | float(30) * 60 }}
@@ -713,10 +733,13 @@ triggers:
     id: unreachable
 
   # Held so the sequence tree, which the integration re-reads when the mount
-  # parks, says which area parked it, and so a park that is the sequence's last
-  # instruction is followed by the sequencer stopping.
+  # parks and a minute later, says which area parked it and what followed, and
+  # so a park that is the sequence's last instruction is followed by the
+  # sequencer stopping. From `off` only: a mount that comes back already
+  # parked, after a reconnect, a restart or an outage, did not just park.
   - trigger: state
     entity_id: !input mount_at_park
+    from: "off"
     to: "on"
     for: "00:02:00"
     id: parked
@@ -794,19 +817,36 @@ conditions:
 
           - alias: "The sequence is not in its End area — a shutdown parks"
             condition: template
-            value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
+            value_template: "{{ not in_end_area }}"
 
-          # As the quiet case's safety gate, and also muted when conditions
-          # turned safe again after the park: the safety loop that parked the
-          # mount unparks it only once it next checks, which can be minutes on.
-          - alias: "Conditions have been safe since the park"
+          # Target Scheduler parks while it waits for a target, and a sequence
+          # may park before a wait of its own. A short span counts too: no
+          # retry loop parks between its passes.
+          - alias: "The sequence is not waiting"
+            condition: template
+            value_template: "{{ not is_state(scheduler_waiting, 'on') }}"
+
+          # Flats or darks behind a parked mount.
+          - alias: "No frames are being saved"
+            condition: template
+            value_template: "{{ is_state(imaging, 'off') }}"
+
+          # The quiet case's safety gate, widened to a monitor that turned
+          # safe from five minutes before the park on: N.I.N.A.'s safety
+          # handling parked the mount, and it may recover during the slew, or
+          # be unparked only when the loop next checks. `unknown` never mutes,
+          # as in the quiet case.
+          - alias: "Conditions were safe before the park and have been since"
             condition: template
             value_template: >
               {% set monitor = expand(safety_unsafe) | first | default(none) %}
               {% set park = expand(mount_at_park) | first | default(none) %}
-              {{ monitor is none
-                 or monitor.state != 'on'
-                    and (park is none or monitor.last_changed < park.last_changed)
+              {% set handled = monitor is not none
+                 and (monitor.state == 'on'
+                      or monitor.state == 'off' and park is not none
+                         and monitor.last_changed
+                            >= park.last_changed - timedelta(minutes=5)) %}
+              {{ not handled
                  or expand(weather_frozen) | selectattr('state', 'eq', 'on')
                     | list | count > 0 }}
 
@@ -823,10 +863,16 @@ conditions:
 
           # The End area parks, warms the camera and disconnects, none of
           # which takes a frame, and a warm-up alone can outlast the quiet
-          # period.
-          - alias: "The sequence is not in its End area — a shutdown is not a stall"
+          # period. One stuck far past that may have left the roof open. An
+          # End area with no entry time cannot be bounded, so it mutes nothing.
+          - alias: "Not shutting down in the End area for less than the limit"
             condition: template
-            value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
+            value_template: >
+              {% set since = as_timestamp(
+                 state_attr(sequencer_running, 'area_since'), none) %}
+              {{ not in_end_area or since is none
+                 or now().timestamp() - since
+                    > end_area_minutes | float(60) * 60 }}
 
           # A short span paces a retry loop, so it explains none of the
           # silence. Unavailable mutes: the unreachable arm owns that.
@@ -940,6 +986,8 @@ actions:
         {%- else %}
         No frames for {{ quiet_minutes }} minutes.
         {%- endif %}
+        {%- if arm == 'quiet' and in_end_area %} The sequence's End area has
+        run longer than its shutdown should take.{% endif %}
       # Read once, here, so the raise and the notification carry the same
       # snapshot. `expand` takes the optional inputs whether they hold one
       # entity or none, and silently drops one that does not exist. Folded to a

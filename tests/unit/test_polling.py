@@ -5,7 +5,7 @@ tested as functions of their arguments rather than through a config entry.
 """
 
 from dataclasses import fields, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from nina_astrophotography.api.models import (
     EquipmentSnapshot,
@@ -21,6 +21,7 @@ from nina_astrophotography.polling import (
     DRIFTING_CHANNELS,
     STALE_LOST_LOCK,
     STAR_LOSS_WINDOW,
+    AreaClock,
     CoverClosedLatch,
     CoverFaultHold,
     EventLedger,
@@ -950,3 +951,23 @@ def test_every_drifting_channel_is_one_the_mapper_produces() -> None:
     """A misspelt name would never be read, and drop out of the judgement."""
     assert _FROZEN is not None
     assert set(_FROZEN.channels) >= DRIFTING_CHANNELS
+
+
+def test_the_area_clock_keeps_the_first_read_of_each_area() -> None:
+    """The stall alert bounds the End area's silence from this, so a later
+    read of the same area must not restart it.
+    """
+    start = datetime(2026, 9, 4, 5, 0, tzinfo=UTC)
+    reads = [("targets", 0), ("targets", 5), ("end", 10), ("end", 15), (None, 20)]
+    clock = AreaClock()
+    seen = []
+    for area, minutes in reads:
+        clock.observe(area, now=start + timedelta(minutes=minutes))
+        seen.append(clock.since)
+    assert seen == [
+        start,
+        start,
+        start + timedelta(minutes=10),
+        start + timedelta(minutes=10),
+        None,
+    ]

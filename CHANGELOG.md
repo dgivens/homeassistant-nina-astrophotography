@@ -8,18 +8,24 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
-- **The stall alert's parked case fires only on a park mid-sequence with
-  conditions safe** (#433). A park in the sequence's End area is its shutdown,
-  and one while conditions are unsafe, or after they turn safe again, is its
-  safety handling; neither alerts. The case waits 2 minutes after the park,
-  so a park that is the sequence's last instruction is followed by the
-  sequencer stopping. The quiet case is silent through the End area too, so a
-  camera warm-up longer than the quiet period is not a stall.
-  *Mount at park* is optional; leave it empty to turn the case off.
-  `binary_sensor.<instance>_sequencer_running` gains an `area` attribute,
-  `start`, `targets` or `end`, and the sequence is read again when the mount
-  parks. Installed automations pick this up on the next start through
-  blueprint sync.
+- **The stall alert's parked case skips a shutdown, a wait, frames being saved
+  and safety handling** (#433). It fires when the mount goes from unparked to
+  parked and stays parked for 2 minutes while the sequencer runs on outside
+  its End area, the sequence isn't waiting, no frames are being saved, and
+  the safety monitor, if wired, reads safe and has not changed since 5
+  minutes before the park. A park that is the sequence's last instruction is
+  followed by the sequencer stopping inside the 2 minutes, and does not fire.
+  A park the safety monitor does not explain, such as one by a loop keyed on
+  weather readings, still fires. *Mount at park* is optional; leave it empty
+  to turn the case off.
+- **The stall alert's quiet case waits out a shutdown** (#433). It is silent
+  for the first 60 minutes of the sequence's End area (*Shutdown takes at
+  most*), so a camera warm-up longer than the quiet period does not fire it,
+  and a shutdown stuck past that still does.
+  `binary_sensor.<instance>_sequencer_running` gains `area` (`start`,
+  `targets` or `end`) and `area_since` attributes, and the sequence is read
+  when the mount parks and a minute after. Installed automations pick this up
+  on the next start through blueprint sync.
 - **The README and the reference are accurate against the code and N.I.N.A.**
   - The README counts nine blueprints.
   - It lists every Observatory card control, including the fixed −10 °C,

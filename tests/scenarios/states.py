@@ -23,6 +23,7 @@ document. A state the corpus cannot show belongs in `AWAITING_CAPTURE`.
 """
 
 from collections.abc import Iterable
+import copy
 import json
 from typing import Any
 
@@ -188,14 +189,27 @@ def _with_readings(state: State, device: str, **readings: Any) -> State:
     return _replace_device(state, device, {**block, **readings})
 
 
-def _in_end_area(state: State) -> State:
-    """A copy of `state` whose sequence runs its End area: the last top-level
-    container's `Status` moved to RUNNING, every other reading the capture's.
+def _with_statuses(state: State, statuses: dict[tuple[int, ...], str]) -> State:
+    """A copy of `state` with some `/sequence/json` nodes' `Status` moved.
+
+    A path is the top-level index, then an index into each container's
+    `Items`. Every other reading stays the capture's.
     """
     envelope = state["/sequence/json"]
-    *rest, end = envelope["Response"]
-    response = [*rest, {**end, "Status": "RUNNING"}]
+    response = copy.deepcopy(envelope["Response"])
+    for (top, *items), status in statuses.items():
+        node = response[top]
+        for index in items:
+            node = node["Items"][index]
+        node["Status"] = status
     return {**state, "/sequence/json": {**envelope, "Response": response}}
+
+
+def _in_end_area(state: State) -> State:
+    """A copy of `state` whose sequence runs its End area and that area's
+    first item, as N.I.N.A. runs them.
+    """
+    return _with_statuses(state, {(-1,): "RUNNING", (-1, 0): "RUNNING"})
 
 
 def _with_nina_version(state: State, version: str) -> State:
@@ -409,6 +423,10 @@ def _newest_image(count_name: str) -> str:
 # history holds no stack serves no such path, and creates no `image.livestack`.
 _DAWN_STACK = "/livestack/image/NGC%20281/S"
 _GUIDING_STACK = "/livestack/image/NGC%20281/H"
+
+_WAIT_FOR_TIME: State = _captured("wait_for_time")
+# Start area, MY START: Connect All Equipment running, the Wait for Time next.
+_BEFORE_WAIT = {(1, 1, 0): "RUNNING", (1, 1, 1): "CREATED"}
 
 _IMAGING: State = {
     **_versions(),
@@ -687,7 +705,16 @@ STATES: dict[str, State] = {
     # 17:56 on 2026-11-11: the start container's Wait for Time holding for
     # civil dusk at 18:06, with the roof open, no frame yet and no TS-WAITSTART.
     # Only the running chain in /sequence/json says the rig is waiting.
-    "wait_for_time": _captured("wait_for_time"),
+    "wait_for_time": dict(_WAIT_FOR_TIME),
+    # The same sequence a moment earlier, the instruction before the Wait for
+    # Time still running; then that instruction having parked the mount, and
+    # the next read, with the wait begun. Synthetic in the two instructions'
+    # `Status` and the mount's `AtPark`.
+    "before_wait": _with_statuses(_WAIT_FOR_TIME, _BEFORE_WAIT),
+    "parked_before_wait": _with_readings(
+        _with_statuses(_WAIT_FOR_TIME, _BEFORE_WAIT), "Mount", AtPark=True
+    ),
+    "parked_waiting": _with_readings(_WAIT_FOR_TIME, "Mount", AtPark=True),
     # Captured from the simulator rig (`docs/test-vm.md`), 19:58 on 2026-11-23
     # at UTC-6: a Wait if Sun Altitude running, which N.I.N.A. expects to end
     # at 20:22, ahead of a Wait for Altitude, a Wait until Above horizon and
