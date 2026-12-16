@@ -1,0 +1,268 @@
+blueprint:
+  name: "N.I.N.A. – Equipment Disconnected Alert"
+  description: >
+    Notifies when a piece of equipment drops out of N.I.N.A. while a sequence
+    runs. N.I.N.A. carries on without it: a lost focuser lets focus drift all
+    night, a lost filter wheel leaves every frame shot through one filter, and
+    the stall alert notices only if frames stop.
+
+    N.I.N.A.'s own disconnect events report a drop as it happens, for the
+    equipment chosen below. Events sent while Home Assistant's connection to
+    N.I.N.A. was down are not fired again, so the entities chosen below catch
+    what those miss, once one has been unavailable for a minute.
+
+    It waits a minute after an event, then stays quiet if N.I.N.A. has become
+    unreachable, as when the link drops or N.I.N.A. closes, or if the
+    sequence is in its End area, which disconnects equipment on purpose. The
+    flat panel is left out by default, since sequences connect and disconnect
+    it around flats.
+  domain: automation
+  author: dgivens
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    rig:
+      name: Rig
+      icon: mdi:telescope
+      input:
+        sequencer_running:
+          name: Sequencer running
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: running
+        rig_reachable:
+          name: Rig reachable
+          description: >-
+            The rig's "Reachable" sensor. A lost link makes every device's
+            entities unavailable at once, which is not a device dropping.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: connectivity
+        equipment:
+          name: Equipment to watch
+          description: >-
+            The equipment whose disconnect events alert.
+          default:
+            - camera
+            - mount
+            - focuser
+            - filter_wheel
+            - guider
+            - rotator
+            - dome
+            - weather
+            - safety_monitor
+            - switch_device
+          selector:
+            select:
+              multiple: true
+              options:
+                - label: Camera
+                  value: camera
+                - label: Mount
+                  value: mount
+                - label: Focuser
+                  value: focuser
+                - label: Filter wheel
+                  value: filter_wheel
+                - label: Guider
+                  value: guider
+                - label: Rotator
+                  value: rotator
+                - label: Dome
+                  value: dome
+                - label: Flat panel
+                  value: flat_device
+                - label: Weather
+                  value: weather
+                - label: Safety monitor
+                  value: safety_monitor
+                - label: Switch
+                  value: switch_device
+        watched:
+          name: Entities that go unavailable
+          description: >-
+            Optional, and recommended: one entity per device, such as the
+            camera state, the focuser position and the filter wheel's filter,
+            for a drop the events missed. It alerts once one has been
+            unavailable for a minute. Do not pick a "Connected" sensor, a hub
+            sensor such as "Sequencer running", or the flat panel's "Light
+            frames behind closed cover": those stay available when the device
+            drops.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              multiple: true
+
+    settings:
+      name: Settings
+      icon: mdi:cog
+      input:
+        notify_target:
+          name: Notify
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+
+# Each drop is its own run, so equipment that drops together, as on a lost
+# USB hub, is reported device by device.
+mode: parallel
+max: 11
+max_exceeded: silent
+
+variables:
+  sequencer_running: !input sequencer_running
+  equipment: !input equipment
+  rig: "{{ config_entry_id(sequencer_running) }}"
+  # A device's kind, named as the integration names its devices. An entity's
+  # device identifier is `<entry id>_<kind>`.
+  kind: >-
+    {%- if trigger.id == 'event' -%}
+      {%- set name = trigger.event.event_type[5:-13] -%}
+      {{- {'filterwheel': 'filter_wheel', 'flat': 'flat_device',
+           'safety': 'safety_monitor', 'switch': 'switch_device'}.get(name, name) -}}
+    {%- else -%}
+      {%- set entry = config_entry_id(trigger.entity_id) -%}
+      {%- set device = device_id(trigger.entity_id) -%}
+      {%- set ns = namespace(kind=none) -%}
+      {%- for domain, identifier in
+            ((device_attr(device, 'identifiers') if device else none) or []) | list
+          if entry and domain == 'nina_astrophotography'
+          and identifier.startswith(entry ~ '_') -%}
+        {%- set ns.kind = identifier[entry | length + 1:] -%}
+      {%- endfor -%}
+      {{- ns.kind -}}
+    {%- endif -%}
+  in_end_area: "{{ state_attr(sequencer_running, 'area') == 'end' }}"
+
+triggers:
+  # Every rig fires these; the conditions keep this rig's, and the equipment
+  # chosen.
+  - trigger: event
+    event_type:
+      - nina_camera_disconnected
+      - nina_mount_disconnected
+      - nina_focuser_disconnected
+      - nina_filterwheel_disconnected
+      - nina_guider_disconnected
+      - nina_rotator_disconnected
+      - nina_dome_disconnected
+      - nina_flat_disconnected
+      - nina_weather_disconnected
+      - nina_safety_disconnected
+      - nina_switch_disconnected
+    id: event
+
+  # Held so a reload or a restart of the integration, which makes every entity
+  # unavailable for a moment, is not a drop.
+  - trigger: state
+    entity_id: !input watched
+    to: "unavailable"
+    for: "00:01:00"
+    id: unavailable
+
+conditions:
+  - alias: "The event is for equipment being watched"
+    condition: template
+    value_template: "{{ trigger.id != 'event' or kind in equipment }}"
+
+  # Selectors cannot cross-filter, so the entities can name another rig. Only
+  # blocks when they positively disagree.
+  - alias: "The trigger and the sequencer name the same rig"
+    condition: template
+    value_template: >
+      {% if trigger.id == 'event' %}
+        {{ rig is none or trigger.event.data.entry_id == rig }}
+      {% else %}
+        {% set entry = config_entry_id(trigger.entity_id) %}
+        {{ rig is none or entry is none or entry == rig }}
+      {% endif %}
+
+  - condition: state
+    entity_id: !input rig_reachable
+    state: "on"
+
+  - condition: state
+    entity_id: !input sequencer_running
+    state: "on"
+
+  - alias: "The sequence is not in its End area, which disconnects on purpose"
+    condition: template
+    value_template: "{{ not in_end_area }}"
+
+  # With the connection up, the event and the entity report the same drop. A
+  # run since the entity went unavailable, or within a minute before, has
+  # reported it.
+  - alias: "No run has reported this drop already"
+    condition: template
+    value_template: >
+      {{ trigger.id != 'unavailable' or this is none
+         or as_timestamp(this.attributes.last_triggered, 0)
+            < as_timestamp(trigger.to_state.last_changed) - 60 }}
+
+actions:
+  # The End area is read with the sequence, up to half a minute after it
+  # starts, and N.I.N.A. disconnects everything as it closes. The entity
+  # trigger has already held for its minute. The gates below sit at the top
+  # level: a condition that fails inside a branch ends only the branch.
+  - if:
+      - condition: trigger
+        id: event
+    then:
+      - delay: "00:01:00"
+
+  - condition: state
+    entity_id: !input rig_reachable
+    state: "on"
+
+  # Read again: `in_end_area` holds the trigger's moment.
+  - condition: template
+    value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
+
+  - variables:
+      label: >-
+        {{ {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
+            'filter_wheel': 'Filter Wheel', 'guider': 'Guider',
+            'rotator': 'Rotator', 'dome': 'Dome', 'flat_device': 'Flat Panel',
+            'weather': 'Weather', 'safety_monitor': 'Safety Monitor',
+            'switch_device': 'Switch'}.get(kind, 'Equipment') }}
+      device_name: >-
+        {%- if trigger.id == 'event' -%}
+          {{- trigger.event.data.instance }} {{ label -}}
+        {%- else -%}
+          {%- set device = device_id(trigger.entity_id) -%}
+          {{- device and (device_attr(device, 'name_by_user')
+                          or device_attr(device, 'name'))
+              or trigger.to_state.name -}}
+        {%- endif -%}
+      dropped_at: >-
+        {{ as_timestamp(trigger.event.data.time if trigger.id == 'event'
+                        else trigger.to_state.last_changed)
+           | timestamp_custom('%H:%M') }}
+      consequence: >-
+        {{ {'camera': 'No frames are being taken.',
+            'mount': 'N.I.N.A. can no longer slew, flip or park it.',
+            'focuser': 'N.I.N.A. can no longer refocus, so focus drifts.',
+            'filter_wheel': 'Every frame is shot through the filter it stopped on.',
+            'guider': 'N.I.N.A. can no longer dither or restart guiding.',
+            'rotator': "N.I.N.A. can no longer turn to a target's angle.",
+            'dome': 'N.I.N.A. can no longer move or close it.',
+            'weather': 'N.I.N.A. no longer reads the weather.',
+            'safety_monitor': 'N.I.N.A. no longer reads whether it is safe.',
+            'switch_device': 'N.I.N.A. can no longer switch its outputs.'}.get(kind, '') }}
+
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: "🔌 {{ label }} disconnected"
+      message: >
+        {{ device_name }} disconnected at {{ dropped_at }}, mid-sequence.
+        {{ consequence }} The sequence carries on without it: reconnect it in
+        N.I.N.A.

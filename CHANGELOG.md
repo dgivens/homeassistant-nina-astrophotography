@@ -13,11 +13,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
 
-### Fixed
-
-- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
-  Camera target** (#452), which does not track the driver's setpoint; the
-  setpoint entity reads `TemperatureSetPoint`.
+- **An equipment disconnected alert blueprint** (#445). It notifies when a
+  device drops out of N.I.N.A. while the sequence runs, from N.I.N.A.'s own
+  disconnect events and, for a drop those missed, from entities you pick
+  going unavailable for a minute. It stays quiet in the sequence's End area,
+  while N.I.N.A. is unreachable, and for the flat panel unless you add it.
 
 ### Changed
 
@@ -27,6 +27,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   warning. The stuck flat cover, unsafe weather, rejected autofocus and
   collapsed cards keep their earlier screenshots: the rig wasn't in those
   states.
+
+### Fixed
+
+- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
+  Camera target** (#452), which does not track the driver's setpoint; the
+  setpoint entity reads `TemperatureSetPoint`.
 
 ## [2.15.0] - 2026-12-15
 

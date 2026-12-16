@@ -36,6 +36,11 @@ REQUIRED: dict[str, dict[str, object]] = {
         "cover_state": "sensor.rig_flat_panel_cover_state",
         "notify_target": ["notify.phone"],
     },
+    "equipment_disconnected_alert.yaml": {
+        "sequencer_running": "binary_sensor.rig_sequencer_running",
+        "rig_reachable": "binary_sensor.rig_reachable",
+        "notify_target": ["notify.phone"],
+    },
     "flat_panel_left_lit_alert.yaml": {
         "flat_panel_light": "light.rig_flat_panel_light",
         "notify_target": ["notify.phone"],
@@ -86,6 +91,10 @@ REQUIRED: dict[str, dict[str, object]] = {
 OPTIONAL: dict[str, dict[str, object]] = {
     "cover_closed_alert.yaml": {},
     "cover_fault_alert.yaml": {"stuck_after": 30, "after_move_only": True},
+    "equipment_disconnected_alert.yaml": {
+        "equipment": ["camera", "flat_device"],
+        "watched": ["sensor.rig_focuser_position"],
+    },
     "flat_panel_left_lit_alert.yaml": {"lit_minutes": 45},
     "flat_panel_lit_open_alert.yaml": {"lit_open_seconds": 0},
     "guider_not_guiding_alert.yaml": {
@@ -168,6 +177,9 @@ RELEASED: dict[str, frozenset[str]] = {
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset(
         {"after_move_only", "cover_state", "notify_target", "stuck_after"}
+    ),
+    "equipment_disconnected_alert.yaml": frozenset(
+        {"equipment", "notify_target", "rig_reachable", "sequencer_running", "watched"}
     ),
     "flat_panel_left_lit_alert.yaml": frozenset(
         {"flat_panel_light", "lit_minutes", "notify_target"}
@@ -277,6 +289,9 @@ def test_every_declared_input_is_recorded_as_released(path: Path) -> None:
 RELEASED_REQUIRED: dict[str, frozenset[str]] = {
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset({"cover_state", "notify_target"}),
+    "equipment_disconnected_alert.yaml": frozenset(
+        {"notify_target", "rig_reachable", "sequencer_running"}
+    ),
     "flat_panel_left_lit_alert.yaml": frozenset({"flat_panel_light", "notify_target"}),
     "flat_panel_lit_open_alert.yaml": frozenset(
         {"cover_state", "flat_panel_light", "notify_target"}

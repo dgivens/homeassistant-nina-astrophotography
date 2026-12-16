@@ -37,6 +37,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The guiding alert blueprint](#the-guiding-alert-blueprint)
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
+- [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
   - [Flat panel cover and light](#flat-panel-cover-and-light)
@@ -964,6 +965,42 @@ settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
 warns whenever the mount tracks toward the meridian. A cancelled flip also sends
 `MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+
+## The equipment disconnected alert blueprint
+
+`equipment_disconnected_alert.yaml` notifies when a device drops out of N.I.N.A.
+while `binary_sensor.<instance>_sequencer_running` is on. N.I.N.A. carries on
+without it: a lost focuser lets focus drift, a lost filter wheel leaves every
+frame on one filter, and the [stall alert](#the-imaging-stall-alert-blueprint)
+notices only if frames stop. The message names the device and what its loss
+stops N.I.N.A. doing.
+
+It hears a drop two ways:
+
+- **N.I.N.A.'s disconnect events**, such as `nina_focuser_disconnected`, for
+  the equipment ticked under *Equipment to watch*. Every device is ticked but
+  the flat panel, which sequences connect and disconnect around flats.
+- **An entity going `unavailable`** and staying so for a minute, for the
+  entities picked under *Entities that go unavailable*. Events N.I.N.A. sent
+  while Home Assistant's connection to it was down are never fired, so this
+  catches those drops. Pick one per device, such as
+  `sensor.<instance>_camera_state`, `sensor.<instance>_focuser_position` and
+  `select.<instance>_filter_wheel_filter`. Entities on the N.I.N.A. hub,
+  `binary_sensor.<instance>_safety_monitor_connected` and the flat panel's
+  light-frames-behind-closed-cover sensor stay available when their device
+  drops, so they never fire. A drop that both fires an event and makes an
+  entity unavailable is reported once.
+
+It needs `binary_sensor.<instance>_reachable` on, so a lost link, which makes
+every entity unavailable at once, is not reported as every device dropping.
+It stays quiet while the sequence is in its End area (the sequencer sensor's
+`area` attribute reads `end`), which parks, warms and disconnects on purpose.
+
+After an event it waits a minute and checks both again: the End area is read
+with the sequence, up to half a minute after it starts, and N.I.N.A. closing
+disconnects every device before it stops answering. A drop that ends the
+sequence within that minute is still reported. A device already down when the
+sequence starts is not.
 
 ## Weather
 

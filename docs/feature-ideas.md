@@ -22,7 +22,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when the night ends early](#alert-when-the-night-ends-early) | blueprint, entity | S–M | High |
 | [Check the rig is put to bed](#check-the-rig-is-put-to-bed) | blueprint | S | High |
-| [Alert on equipment dropping mid-sequence](#alert-on-equipment-dropping-mid-sequence) | blueprint | S | High |
 | [Alert when the camera misses its setpoint](#alert-when-the-camera-misses-its-setpoint) | blueprint | S | High |
 | [Detect degrading frames](#detect-degrading-frames) | entity, blueprint | M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
@@ -112,23 +111,6 @@ model or session-fold work, and **L** adds a card plus new requests.
   `sequencer_running`.
 - **Watch out for:** some hosted sites leave cooling on deliberately. The dome
   entities have been tested on the simulator only.
-
-### Alert on equipment dropping mid-sequence
-
-- **Problem:** the focuser disconnects at midnight and focus drifts all night,
-  or the filter wheel drops and every sub is shot through one filter. The stall
-  alert only notices if frames stop, and only after 20 minutes or more.
-- **Proposal:** a blueprint triggered by the `nina_<device>_disconnected` bus
-  events, or by a chosen entity going `unavailable`, while
-  `sequencer_running` is on.
-- **Watch out for:**
-  - Sequences disconnect the flat panel, and everything at the end, on purpose,
-    so leave the flat panel out by default.
-  - Events missed while the socket was down are not fired again, so trigger on
-    `unavailable` too. Pick entities that do go unavailable on a disconnect:
-    those with `_survives_disconnect` (`entity.py`) keep their state.
-  - Gate on `reachable`, so that losing the link isn't reported as every device
-    dropping at once.
 
 ### Alert when the camera misses its setpoint
 
