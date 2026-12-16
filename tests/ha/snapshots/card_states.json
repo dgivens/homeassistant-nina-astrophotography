@@ -137,6 +137,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -721,6 +727,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -2969,6 +2988,12 @@
    }
   },
   "entities": {
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -3150,6 +3175,19 @@
    }
   },
   "states": {
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
+    },
+    "state": "off"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "attributes": {
      "device_class": "running",
@@ -3499,6 +3537,12 @@
     "entity_id": "binary_sensor.n_i_n_a_focuser_autofocus_running",
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
    },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
@@ -4092,6 +4136,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -5378,6 +5435,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -5965,6 +6028,13 @@
     "attributes": {
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running"
+    },
+    "state": "unavailable"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "N.I.N.A. Frames degraded"
     },
     "state": "unavailable"
    },
@@ -6785,6 +6855,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -7371,6 +7447,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -8371,6 +8460,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -9105,6 +9200,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -10164,6 +10272,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -10898,6 +11012,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -11957,6 +12084,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -12691,6 +12824,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -13750,6 +13896,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -14479,6 +14631,13 @@
     "attributes": {
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running"
+    },
+    "state": "unavailable"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "device_class": "problem",
+     "friendly_name": "N.I.N.A. Frames degraded"
     },
     "state": "unavailable"
    },
@@ -15495,6 +15654,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -16229,6 +16394,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -17288,6 +17466,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -18022,6 +18206,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -19035,6 +19232,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -19627,6 +19830,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -20913,6 +21129,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -21505,6 +21727,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -22808,6 +23043,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -23443,6 +23684,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
@@ -24451,6 +24705,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "autofocus_running"
    },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "device_id": "hub",
+    "entity_id": "binary_sensor.n_i_n_a_frames_degraded",
+    "platform": "nina_astrophotography",
+    "translation_key": "frames_degraded"
+   },
    "binary_sensor.n_i_n_a_imaging": {
     "device_id": "hub",
     "entity_id": "binary_sensor.n_i_n_a_imaging",
@@ -25043,6 +25303,19 @@
      "device_class": "running",
      "friendly_name": "N.I.N.A. Focuser Autofocus running",
      "started_at": null
+    },
+    "state": "off"
+   },
+   "binary_sensor.n_i_n_a_frames_degraded": {
+    "attributes": {
+     "baseline": null,
+     "device_class": "problem",
+     "filter": null,
+     "friendly_name": "N.I.N.A. Frames degraded",
+     "reason": null,
+     "since": null,
+     "target": null,
+     "value": null
     },
     "state": "off"
    },
