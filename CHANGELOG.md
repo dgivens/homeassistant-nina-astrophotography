@@ -4,7 +4,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
-## [Unreleased]
+## [2.15.0] - 2026-12-15
 
 ### Added
 
@@ -55,6 +55,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   when the mount parks and a minute after. Installed automations pick this up
   on the next start through blueprint sync.
 - **The README and the reference are accurate against the code and N.I.N.A.**
+  (#437)
   - The README counts nine blueprints.
   - It lists every Observatory card control, with what Cool Camera and Warm
     Camera send.
