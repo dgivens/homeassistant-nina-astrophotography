@@ -1,7 +1,8 @@
 # Captured fixtures
 
 Recorded from a live rig running **Advanced API 2.2.15.2 / N.I.N.A. 3.2.0.9001**
-on 2026-09-03/04, then redacted. These are the *authoritative* record of what
+on 2026-09-03/04, then redacted; later sets name their own versions where they
+differ (`imaging_session` is on Advanced API 2.2.15.4). These are the *authoritative* record of what
 the wire actually sends — the published OpenAPI spec is reliable about field
 names and unreliable about types, enum values and request parameter names, so
 where they disagree, these win.
@@ -102,6 +103,32 @@ capture that produced this file redacted it: `"username"` was a substring rule
 and `autofocusername` contains it across the `AutoFocuser`/`Name` seam. The rule
 is now whole-camel-word, and this one field was restored from the verified raw
 read rather than being left wrong.
+
+### Imaging session (mid-session, every polled endpoint)
+
+Captured 2026-12-15 22:28 rig-local (UTC−6), an hour after a N.I.N.A. restart
+at 21:26, on **Advanced API 2.2.15.4** / N.I.N.A. 3.2.0.9001, with Target
+Scheduler imaging one target. The first mid-imaging set that holds every
+endpoint the integration polls, the guide graph included, and the first real-rig
+profile carrying the site, the dome interlocks and the rotator range. The
+optics differ from `imaging_guiding`: `FocalLength 350`, guider
+`PixelScale 2.35731`.
+
+| File | Contents |
+|---|---|
+| `imaging_session_equipment_info.json` | 11 devices, 9 connected; Dome and Rotator down. Camera `Exposing` at −10 °C on a −10 °C `TemperatureSetPoint`, cooler 10 %, `AtTargetTemp true`, and **`TargetTemp -10`**, not 0. Guider `Guiding`, total RMS 0.33 px (0.77″); Mount tracking `pierWest`, `TimeToMeridianFlip 0.47` h; FlatDevice connected, cover `Open`, `MaxBrightness 4096`; weather station live with `CloudCover`, `SkyQuality` and `StarFWHM` `"NaN"` |
+| `imaging_session_off_setpoint_equipment_info.json` | The same rig at 22:35, mid-exposure: `Temperature -9.9` on the −10 °C setpoint, cooler 9 %, and **`AtTargetTemp false`**. In ten reads two minutes apart from 22:29 to 22:47, `AtTargetTemp` was true on the four at exactly −10 and false on all six off it, at −9.9, −9.6, −9.8 and −10.2 (twice), with the cooler at 9–12 %. It is an exact-equality flag, too strict to alert on. Read outside the capture script; its `_meta` is written to match the script's |
+| `imaging_session_image_history_all.json` | 20 LIGHT frames 21:40 → 22:28: one target (`M 45`), one filter (`G`), 120 s at gain 100 / offset 50. HFR climbs from 1.43 to 1.48 after the 21:36 autofocus; stars 4,216–4,799; `Mean` 827 → 820; `Max 65535` on every frame |
+| `imaging_session_image_history_count.json` | `?count=true` → `20` |
+| `imaging_session_image_history_latest.json` | Bare `/image-history`: a single-element list |
+| `imaging_session_event_history.json` | 135 events, 33 distinct types, 21:27 → 22:28. A connect storm in which every device that connected sent `*-DISCONNECTED` then `*-CONNECTED` within two seconds, the guider only `GUIDER-CONNECTED`, and the two that stayed down a lone `ROTATOR-`/`DOME-DISCONNECTED`, all before `SEQUENCE-STARTING`. Then one autofocus (9 `AUTOFOCUS-POINT-ADDED`), a `GUIDER-START` after every exposure, a `GUIDER-DITHER` every second one, and a `TS-TARGETSTART` per exposure whose `Time` is UTC without an offset |
+| `imaging_session_last_af.json` | The 21:32 run: filter `L`, `STARHFR`/`TRENDPARABOLIC`, 9 points, `Duration 00:03:51`, `Temperature 3.3` |
+| `imaging_session_sequence_json.json` / `imaging_session_sequence_state.json` | The Target Scheduler container `RUNNING` in the Targets area. The state carries a Robocopy plugin instruction's `RobocopySrc`/`RobocopyDst` (redacted, being paths) and `RobocopyStopDelay` |
+| `imaging_session_guider_graph.json` | 101 guide steps at `PixelScale 2.35731` |
+| `imaging_session_profile.json` | The allowlist projection: `FocalLength 350` and, alone among the real rig's profiles, `AstrometrySettings`, `DomeSettings` and `RotatorSettings` |
+| `imaging_session_livestack_status.json` / `imaging_session_flats_status.json` | `"Running"`; the idle flat sentinels |
+| `imaging_session_application_start.json` | `2026-12-15T21:26:37…-06:00` |
+| `imaging_session_version.json` / `imaging_session_nina_version.json` | `REDACTED` (see `imaging_guiding_version.json`; `_meta.api_version` holds `2.2.15.4`) / `3.2.0.9001`. `/version` is read before `/version/nina`, so its own `_meta.nina_version` is `unknown` |
 
 ### After a N.I.N.A. restart (in-process state reset)
 

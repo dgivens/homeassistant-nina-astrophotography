@@ -218,7 +218,9 @@ restate the name, the setup or the assertion.
   `MaxBrightness` and varies by hardware; mount tracking modes come from
   `TrackingModes` and differ by mount. Never hardcode either.
 - **The camera's setpoint is `TemperatureSetPoint`, not `TargetTemp`.**
-  `TargetTemp` reads 0 whatever the camera is cooling to. A warm-up leaves the
+  `TargetTemp` is N.I.N.A.'s own Cool Camera target and does not track the
+  driver's setpoint: the captures show 0 while cooling to −5, −5 against a
+  setpoint of 20 after a warm-up, and −10 on −10 mid-run. A warm-up leaves the
   setpoint at its final value.
 - **`/flats/status` only tracks flats started through the API** (`/flats/*`).
   Target Scheduler flats, the sequencer's flat instructions and the flat

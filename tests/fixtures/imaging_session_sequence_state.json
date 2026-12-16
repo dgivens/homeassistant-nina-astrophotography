@@ -1,0 +1,1912 @@
+{
+  "Response": [
+    {
+      "GlobalTriggers": [
+        {
+          "Name": "Failures to Discord_Trigger",
+          "Status": "CREATED",
+          "Issues": []
+        },
+        {
+          "Status": "CREATED",
+          "Name": "Dew Heater Control_Trigger"
+        }
+      ]
+    },
+    {
+      "Name": "Start_Container",
+      "Items": [
+        {
+          "Name": "Constant/Variable Container_Container",
+          "Items": [
+            {
+              "OValueExpr": null,
+              "Name": "Global Variable",
+              "Issues": [],
+              "Expr": {
+                "Expression": "0",
+                "Type": "Any"
+              },
+              "OriginalExpr": {
+                "Expression": "0",
+                "Type": "Any"
+              },
+              "isDataSymbol": false,
+              "IsGlobalVariable": true,
+              "Variable": null,
+              "CValueExpr": null,
+              "Status": "FINISHED",
+              "IsReference": false,
+              "Definition": "0",
+              "Identifier": "AbortNight",
+              "OriginalDefinition": "0",
+              "Executed": true,
+              "CValue": null
+            },
+            {
+              "OValueExpr": null,
+              "Name": "Global Variable",
+              "Issues": [],
+              "Expr": {
+                "Expression": "0",
+                "Type": "Any"
+              },
+              "OriginalExpr": {
+                "Expression": "0",
+                "Type": "Any"
+              },
+              "isDataSymbol": false,
+              "IsGlobalVariable": true,
+              "Variable": null,
+              "CValueExpr": null,
+              "Status": "FINISHED",
+              "IsReference": false,
+              "Definition": "0",
+              "Identifier": "DiscordUnsafeNotified",
+              "OriginalDefinition": "0",
+              "Executed": true,
+              "CValue": null
+            }
+          ],
+          "Triggers": [],
+          "Status": "FINISHED",
+          "ShowAddTemplate": false,
+          "Conditions": [],
+          "Iterations": 1
+        },
+        {
+          "Name": "MY START_Container",
+          "Items": [
+            {
+              "Name": "Connect All Equipment",
+              "Status": "FINISHED",
+              "Issues": []
+            },
+            {
+              "Name": "Wait for Time",
+              "Seconds": 46,
+              "Hours": 18,
+              "SelectedProvider": {},
+              "Minutes": 2,
+              "Status": "FINISHED",
+              "RolloverTime": "07:30:16.8899928",
+              "Issues": [],
+              "MinutesOffset": 0
+            },
+            {
+              "EmbedTitle": "",
+              "EmbedText": "",
+              "Message": "\ud83d\udce1 FRA500 -  Beginning startup sequence",
+              "Status": "FINISHED",
+              "WindowService": {},
+              "ShowEmbed": false,
+              "Issues": [],
+              "EmbedEdgeColor": "#FF206694",
+              "Name": "Send to Discord"
+            },
+            {
+              "Name": "Check PSF Guard connection",
+              "Status": "FINISHED",
+              "Issues": []
+            },
+            {
+              "Name": "Pull PSF Guard planning",
+              "Status": "FINISHED",
+              "Issues": []
+            },
+            {
+              "Name": "Pull PSF Guard grades",
+              "Status": "FINISHED",
+              "Issues": []
+            },
+            {
+              "Name": "If_Container",
+              "Iterations": 0,
+              "Items": [
+                {
+                  "EmbedTitle": "",
+                  "EmbedText": "",
+                  "Message": "\ud83d\udce1 FRA500 - Initial startup paused due to unsafe conditions",
+                  "Status": "CREATED",
+                  "WindowService": {},
+                  "ShowEmbed": false,
+                  "Issues": [],
+                  "EmbedEdgeColor": "#FFFFA500",
+                  "Name": "Send to Discord"
+                },
+                {
+                  "Name": "Wait for safety_Container",
+                  "Items": [
+                    {
+                      "Name": "Wait for Time Span",
+                      "Status": "CREATED",
+                      "Time": 60.0
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "CREATED",
+                  "Conditions": [
+                    {
+                      "Name": "Loop while unsafe_Condition",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Loop Until Time_Condition",
+                      "Seconds": 52,
+                      "Hours": 6,
+                      "SelectedProvider": {},
+                      "Minutes": 32,
+                      "Status": "CREATED",
+                      "RolloverTime": "17:36:04.5710053",
+                      "Issues": [],
+                      "MinutesOffset": 0
+                    }
+                  ],
+                  "Iterations": 0
+                },
+                {
+                  "Name": "If/Then/Else_Container",
+                  "ElseInstructions": {
+                    "Strategy": {},
+                    "Name": "If/Then/Else",
+                    "Conditions": [],
+                    "IsExpanded": true,
+                    "Items": [
+                      {
+                        "Message": "\ud83d\udce1 FRA500 - Safety conditions never cleared overnight.",
+                        "EmbedTitle": "",
+                        "EmbedText": "",
+                        "EmbedEdgeColor": "#FFFF0000",
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      {
+                        "Expr": {
+                          "Expression": "1",
+                          "Type": "Any"
+                        },
+                        "Variable": "AbortNight",
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      }
+                    ],
+                    "Triggers": [],
+                    "ErrorBehavior": 0,
+                    "Attempts": 1
+                  },
+                  "Items": [
+                    {
+                      "EmbedTitle": "",
+                      "EmbedText": "",
+                      "Message": "\ud83d\udce1 FRA500 - Conditions are now safe. Proceeding with startup.",
+                      "Status": "CREATED",
+                      "WindowService": {},
+                      "ShowEmbed": false,
+                      "Issues": [],
+                      "EmbedEdgeColor": "#FF206694",
+                      "Name": "Send to Discord"
+                    }
+                  ],
+                  "Status": "CREATED",
+                  "IfExpr": {
+                    "Expression": "IsSafe",
+                    "Type": "Any"
+                  },
+                  "Switches": null,
+                  "Issues": [],
+                  "Predicate": null,
+                  "Iterations": 0
+                }
+              ],
+              "Status": "FINISHED",
+              "IfExpr": {
+                "Expression": "!IsSafe",
+                "Type": "Any"
+              },
+              "Switches": [
+                "TargetRA: 3.79",
+                "TargetDec: 24.11",
+                "TargetValid: 1",
+                "TargetName: 'M 45'",
+                "TargetRotation: 6",
+                "TS_TargetName: 'M 45'",
+                "TS_ProjectName: 'Pleiades'",
+                "TS_Target_Rotation: 6",
+                "TS_Target_RA: 3.79",
+                "TS_Target_Dec: 24.11",
+                "MoonAltitude: 13.11",
+                "MoonIllumination: 0.4",
+                "MoonSeparation: 79.03",
+                "SunAltitude: -61.46",
+                "SunAzimuth: 279.03",
+                "LocalSiderealTime: 3.52",
+                "TIME: 3763",
+                "EXITCODE: 0",
+                "Altitude: 81.61",
+                "Azimuth: 150.19",
+                "AtPark: 'False'",
+                "RightAscension: 3.8",
+                "Declination: 24.11",
+                "SideOfPier: PierWest",
+                "IsSafe: 'True'",
+                "FocuserPosition: 6237",
+                "FocuserTemperature: 1.7",
+                "SensorTemp: -10",
+                "CoverState: CoverOpen",
+                "CurrentFilter: Filter_G",
+                "G: AlwaysOnDC1DC1: 1",
+                "G: PWMDC3DC3: 0",
+                "S: Regulated013.2VadjustableDC2DC2: 1",
+                "S: DC46DC4_6: 1",
+                "S: USBUSB: 1",
+                "W: DewPoint: -5",
+                "W: Humidity: 57.7",
+                "W: Pressure: 964.1",
+                "W: RainRate: 0",
+                "W: SkyBrightness: 0",
+                "W: SkyTemperature: -31.9",
+                "W: Temperature: 2.4",
+                "W: WindDirection: 243",
+                "W: WindGust: 1.1",
+                "W: WindSpeed: 0",
+                "Image_HFR: 1.48",
+                "Image_StarCount: 4799",
+                "Image_Id: 55",
+                "Image_ExposureTime: 120",
+                "Image_MeanADU: 820.07",
+                "Image_RMS: 0.36",
+                "Image_Type: LIGHT",
+                "Image_Gain: 100",
+                "Image_Offset: 50",
+                "Image_Eccentricity: 0.42",
+                "Image_FWHM: 5.92"
+              ],
+              "Issues": [],
+              "Predicate": null
+            },
+            {
+              "Name": "If_Container",
+              "Iterations": 1,
+              "Items": [
+                {
+                  "Name": "Connect All Equipment",
+                  "Status": "FINISHED",
+                  "Issues": []
+                },
+                {
+                  "Name": "Wait for Time Span",
+                  "Status": "FINISHED",
+                  "Time": 5.0
+                },
+                {
+                  "Name": "Initial Startup_Container",
+                  "Items": [
+                    {
+                      "Name": "Open Flat Panel Cover",
+                      "Status": "FINISHED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Find home",
+                      "Status": "FINISHED",
+                      "Issues": []
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "FINISHED",
+                  "Conditions": [],
+                  "Iterations": 0
+                },
+                {
+                  "Name": "Wait for Time",
+                  "Seconds": 6,
+                  "Hours": 18,
+                  "SelectedProvider": {},
+                  "Minutes": 23,
+                  "Status": "FINISHED",
+                  "RolloverTime": "07:30:16.8899928",
+                  "Issues": [],
+                  "MinutesOffset": -10
+                },
+                {
+                  "Status": "FINISHED",
+                  "Name": "Start live stacking"
+                }
+              ],
+              "Status": "FINISHED",
+              "IfExpr": {
+                "Expression": "!AbortNight",
+                "Type": "Any"
+              },
+              "Switches": [
+                "TargetRA: 3.79",
+                "TargetDec: 24.11",
+                "TargetValid: 1",
+                "TargetName: 'M 45'",
+                "TargetRotation: 6",
+                "TS_TargetName: 'M 45'",
+                "TS_ProjectName: 'Pleiades'",
+                "TS_Target_Rotation: 6",
+                "TS_Target_RA: 3.79",
+                "TS_Target_Dec: 24.11",
+                "MoonAltitude: 13.11",
+                "MoonIllumination: 0.4",
+                "MoonSeparation: 79.03",
+                "SunAltitude: -61.46",
+                "SunAzimuth: 279.03",
+                "LocalSiderealTime: 3.52",
+                "TIME: 3763",
+                "EXITCODE: 0",
+                "Altitude: 81.61",
+                "Azimuth: 150.19",
+                "AtPark: 'False'",
+                "RightAscension: 3.8",
+                "Declination: 24.11",
+                "SideOfPier: PierWest",
+                "IsSafe: 'True'",
+                "FocuserPosition: 6237",
+                "FocuserTemperature: 1.7",
+                "SensorTemp: -10",
+                "CoverState: CoverOpen",
+                "CurrentFilter: Filter_G",
+                "G: AlwaysOnDC1DC1: 1",
+                "G: PWMDC3DC3: 0",
+                "S: Regulated013.2VadjustableDC2DC2: 1",
+                "S: DC46DC4_6: 1",
+                "S: USBUSB: 1",
+                "W: DewPoint: -5",
+                "W: Humidity: 57.7",
+                "W: Pressure: 964.1",
+                "W: RainRate: 0",
+                "W: SkyBrightness: 0",
+                "W: SkyTemperature: -31.9",
+                "W: Temperature: 2.4",
+                "W: WindDirection: 243",
+                "W: WindGust: 1.1",
+                "W: WindSpeed: 0",
+                "Image_HFR: 1.48",
+                "Image_StarCount: 4799",
+                "Image_Id: 55",
+                "Image_ExposureTime: 120",
+                "Image_MeanADU: 820.07",
+                "Image_RMS: 0.36",
+                "Image_Type: LIGHT",
+                "Image_Gain: 100",
+                "Image_Offset: 50",
+                "Image_Eccentricity: 0.42",
+                "Image_FWHM: 5.92"
+              ],
+              "Issues": [],
+              "Predicate": null
+            }
+          ],
+          "Triggers": [],
+          "Status": "FINISHED",
+          "Conditions": [],
+          "Iterations": 1
+        }
+      ],
+      "Triggers": [],
+      "Status": "FINISHED",
+      "Conditions": [],
+      "Iterations": 1
+    },
+    {
+      "Name": "Targets_Container",
+      "Items": [
+        {
+          "Name": "If_Container",
+          "Iterations": 0,
+          "Items": [
+            {
+              "Status": "FINISHED",
+              "Name": "Night Summary Start"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Dynamic Cool Camera"
+            },
+            {
+              "Name": "Run Autofocus",
+              "Status": "FINISHED",
+              "WindowServiceFactory": {},
+              "Issues": []
+            },
+            {
+              "Name": "Robocopy Start",
+              "Status": "FINISHED",
+              "Issues": [],
+              "RobocopySrc": "REDACTED",
+              "RobocopyDst": "REDACTED"
+            },
+            {
+              "Name": "Target Scheduler Imaging_Container",
+              "Items": [
+                {
+                  "Name": "Target Acquisition_Container",
+                  "Items": [
+                    {
+                      "Target": {
+                        "TargetName": "M 45",
+                        "PositionAngle": 6.0,
+                        "InputCoordinates": {
+                          "RAHours": 3,
+                          "RAMinutes": 47,
+                          "RASeconds": 28.6,
+                          "NegativeDec": false,
+                          "DecDegrees": 24,
+                          "DecMinutes": 6,
+                          "DecSeconds": 19.0
+                        }
+                      },
+                      "AfterTargetCompleteContainer": {
+                        "EventContainerType": 6,
+                        "Strategy": {},
+                        "Name": "AfterTargetComplete",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [
+                          {
+                            "Condition": {
+                              "Strategy": {},
+                              "Conditions": [],
+                              "IsExpanded": true,
+                              "Items": [
+                                {
+                                  "Message": "\ud83d\udce1 Ground Station - FRA500",
+                                  "EmbedTitle": "Completion",
+                                  "EmbedText": "Target Scheduler has completed imaging of the current target",
+                                  "EmbedEdgeColor": "#FF206694",
+                                  "ErrorBehavior": 0,
+                                  "Attempts": 1
+                                }
+                              ],
+                              "Triggers": [],
+                              "ErrorBehavior": 0,
+                              "Attempts": 1
+                            },
+                            "Instructions": {
+                              "Strategy": {},
+                              "Conditions": [],
+                              "IsExpanded": true,
+                              "Items": [],
+                              "Triggers": [],
+                              "ErrorBehavior": 0,
+                              "Attempts": 1
+                            },
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          }
+                        ],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "Conditions": [],
+                      "UnpauseRequested": false,
+                      "AfterWaitContainer": {
+                        "EventContainerType": 1,
+                        "Strategy": {},
+                        "Name": "AfterWait",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [
+                          {
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          }
+                        ],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "BeforeTargetContainer": {
+                        "EventContainerType": 2,
+                        "Strategy": {},
+                        "Name": "BeforeTarget",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [
+                          {
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          }
+                        ],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "PauseRequested": false,
+                      "Name": "Target Scheduler Container_Container",
+                      "AfterTargetContainer": {
+                        "EventContainerType": 4,
+                        "Strategy": {},
+                        "Name": "AfterTarget",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "AfterAllTargetsContainer": {
+                        "EventContainerType": 5,
+                        "Strategy": {},
+                        "Name": "AfterEachTarget",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "ContainerPaused": false,
+                      "PauseEnabled": true,
+                      "Items": [],
+                      "Status": "RUNNING",
+                      "AfterEachExposureContainer": {
+                        "EventContainerType": 3,
+                        "Strategy": {},
+                        "Name": "AfterEachExposure",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "TotalExposureCount": 20,
+                      "BeforeWaitContainer": {
+                        "EventContainerType": 0,
+                        "Strategy": {},
+                        "Name": "BeforeWait",
+                        "Conditions": [],
+                        "IsExpanded": true,
+                        "Items": [
+                          {
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          },
+                          {
+                            "TrackingMode": 5,
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          },
+                          {
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          },
+                          {
+                            "Condition": {
+                              "Strategy": {},
+                              "Conditions": [],
+                              "IsExpanded": true,
+                              "Items": [
+                                {
+                                  "Message": "\ud83d\udce1 FRA500 - Target Scheduler",
+                                  "EmbedTitle": "Beginning wait",
+                                  "EmbedText": "Target Scheduler has paused until {TS_NextTargetStart} for the next target {TS_NextTargetName}",
+                                  "EmbedEdgeColor": "#FF206694",
+                                  "ErrorBehavior": 0,
+                                  "Attempts": 1
+                                }
+                              ],
+                              "Triggers": [],
+                              "ErrorBehavior": 0,
+                              "Attempts": 1
+                            },
+                            "Instructions": {
+                              "Strategy": {},
+                              "Conditions": [],
+                              "IsExpanded": true,
+                              "Items": [],
+                              "Triggers": [],
+                              "ErrorBehavior": 0,
+                              "Attempts": 1
+                            },
+                            "ErrorBehavior": 0,
+                            "Attempts": 1
+                          }
+                        ],
+                        "Triggers": [],
+                        "ErrorBehavior": 0,
+                        "Attempts": 1
+                      },
+                      "Iterations": 0,
+                      "UnpauseEnabled": false,
+                      "Triggers": [],
+                      "SchedulerProgress": {
+                        "CurrentRow": {
+                          "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                          "ItemName": "TakeExposure",
+                          "FilterName": "G",
+                          "StartTime": "2026-12-15T22:28:41.9436995-06:00",
+                          "EndTime": "0001-01-01T00:00:00",
+                          "IsComplete": false,
+                          "Complete": "System.Windows.Media.GeometryGroup"
+                        },
+                        "CurrentGroup": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                        "ProgressItemList": [
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Slew",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:36:29.0265728-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9098484-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "BeforeTarget",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:37:23.9098711-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9199285-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "SwitchFilter",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:37:23.9199302-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9271318-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:37:23.9271332-06:00",
+                            "EndTime": "2026-12-15T21:40:24.9349029-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:40:24.9349049-06:00",
+                            "EndTime": "2026-12-15T21:42:45.8401805-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:42:45.8401827-06:00",
+                            "EndTime": "2026-12-15T21:43:10.9951256-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:43:10.995131-06:00",
+                            "EndTime": "2026-12-15T21:45:30.7137497-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:45:30.7137514-06:00",
+                            "EndTime": "2026-12-15T21:47:50.6631199-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:47:50.6631221-06:00",
+                            "EndTime": "2026-12-15T21:48:10.7124743-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:48:10.7124759-06:00",
+                            "EndTime": "2026-12-15T21:50:32.7477442-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:50:32.7477453-06:00",
+                            "EndTime": "2026-12-15T21:52:54.4250583-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:52:54.4250605-06:00",
+                            "EndTime": "2026-12-15T21:53:10.4736061-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:53:10.4736079-06:00",
+                            "EndTime": "2026-12-15T21:55:31.9069946-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:55:31.9069959-06:00",
+                            "EndTime": "2026-12-15T21:57:51.7069518-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:57:51.7069536-06:00",
+                            "EndTime": "2026-12-15T21:58:09.2542326-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:58:09.2542343-06:00",
+                            "EndTime": "2026-12-15T22:00:50.4048802-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:00:50.4048822-06:00",
+                            "EndTime": "2026-12-15T22:03:11.7765966-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:03:11.7765984-06:00",
+                            "EndTime": "2026-12-15T22:03:28.3229165-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:03:28.3229188-06:00",
+                            "EndTime": "2026-12-15T22:05:49.8289958-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:05:49.8289972-06:00",
+                            "EndTime": "2026-12-15T22:08:09.5776445-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:08:09.5776473-06:00",
+                            "EndTime": "2026-12-15T22:08:28.6249275-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:08:28.6249298-06:00",
+                            "EndTime": "2026-12-15T22:10:49.2113765-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:10:49.2113784-06:00",
+                            "EndTime": "2026-12-15T22:13:10.6031671-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:13:10.6031694-06:00",
+                            "EndTime": "2026-12-15T22:13:26.3813772-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:13:26.3813793-06:00",
+                            "EndTime": "2026-12-15T22:15:47.340661-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:15:47.3406628-06:00",
+                            "EndTime": "2026-12-15T22:18:06.8965985-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:18:06.8966004-06:00",
+                            "EndTime": "2026-12-15T22:18:32.778221-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:18:32.7782233-06:00",
+                            "EndTime": "2026-12-15T22:20:54.2341534-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:20:54.2341553-06:00",
+                            "EndTime": "2026-12-15T22:23:14.3826274-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:23:14.3826287-06:00",
+                            "EndTime": "2026-12-15T22:23:36.7829521-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:23:36.7830096-06:00",
+                            "EndTime": "2026-12-15T22:25:58.1444497-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:25:58.1444513-06:00",
+                            "EndTime": "2026-12-15T22:28:19.0207919-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:28:19.0207935-06:00",
+                            "EndTime": "2026-12-15T22:28:41.943698-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:28:41.9436995-06:00",
+                            "EndTime": "0001-01-01T00:00:00",
+                            "IsComplete": false,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          }
+                        ],
+                        "ItemsView": [
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Slew",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:36:29.0265728-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9098484-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "BeforeTarget",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:37:23.9098711-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9199285-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "SwitchFilter",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:37:23.9199302-06:00",
+                            "EndTime": "2026-12-15T21:37:23.9271318-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:37:23.9271332-06:00",
+                            "EndTime": "2026-12-15T21:40:24.9349029-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:40:24.9349049-06:00",
+                            "EndTime": "2026-12-15T21:42:45.8401805-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:42:45.8401827-06:00",
+                            "EndTime": "2026-12-15T21:43:10.9951256-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:43:10.995131-06:00",
+                            "EndTime": "2026-12-15T21:45:30.7137497-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:45:30.7137514-06:00",
+                            "EndTime": "2026-12-15T21:47:50.6631199-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:47:50.6631221-06:00",
+                            "EndTime": "2026-12-15T21:48:10.7124743-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:48:10.7124759-06:00",
+                            "EndTime": "2026-12-15T21:50:32.7477442-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:50:32.7477453-06:00",
+                            "EndTime": "2026-12-15T21:52:54.4250583-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:52:54.4250605-06:00",
+                            "EndTime": "2026-12-15T21:53:10.4736061-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:53:10.4736079-06:00",
+                            "EndTime": "2026-12-15T21:55:31.9069946-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:55:31.9069959-06:00",
+                            "EndTime": "2026-12-15T21:57:51.7069518-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T21:57:51.7069536-06:00",
+                            "EndTime": "2026-12-15T21:58:09.2542326-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T21:58:09.2542343-06:00",
+                            "EndTime": "2026-12-15T22:00:50.4048802-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:00:50.4048822-06:00",
+                            "EndTime": "2026-12-15T22:03:11.7765966-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:03:11.7765984-06:00",
+                            "EndTime": "2026-12-15T22:03:28.3229165-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:03:28.3229188-06:00",
+                            "EndTime": "2026-12-15T22:05:49.8289958-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:05:49.8289972-06:00",
+                            "EndTime": "2026-12-15T22:08:09.5776445-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:08:09.5776473-06:00",
+                            "EndTime": "2026-12-15T22:08:28.6249275-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:08:28.6249298-06:00",
+                            "EndTime": "2026-12-15T22:10:49.2113765-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:10:49.2113784-06:00",
+                            "EndTime": "2026-12-15T22:13:10.6031671-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:13:10.6031694-06:00",
+                            "EndTime": "2026-12-15T22:13:26.3813772-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:13:26.3813793-06:00",
+                            "EndTime": "2026-12-15T22:15:47.340661-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:15:47.3406628-06:00",
+                            "EndTime": "2026-12-15T22:18:06.8965985-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:18:06.8966004-06:00",
+                            "EndTime": "2026-12-15T22:18:32.778221-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:18:32.7782233-06:00",
+                            "EndTime": "2026-12-15T22:20:54.2341534-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:20:54.2341553-06:00",
+                            "EndTime": "2026-12-15T22:23:14.3826274-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:23:14.3826287-06:00",
+                            "EndTime": "2026-12-15T22:23:36.7829521-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:23:36.7830096-06:00",
+                            "EndTime": "2026-12-15T22:25:58.1444497-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:25:58.1444513-06:00",
+                            "EndTime": "2026-12-15T22:28:19.0207919-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "Dither",
+                            "FilterName": "",
+                            "StartTime": "2026-12-15T22:28:19.0207935-06:00",
+                            "EndTime": "2026-12-15T22:28:41.943698-06:00",
+                            "IsComplete": true,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          },
+                          {
+                            "Group": "Pleiades / M 45 : 2026-12-15 21:36:29",
+                            "ItemName": "TakeExposure",
+                            "FilterName": "G",
+                            "StartTime": "2026-12-15T22:28:41.9436995-06:00",
+                            "EndTime": "0001-01-01T00:00:00",
+                            "IsComplete": false,
+                            "Complete": "System.Windows.Media.GeometryGroup"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "Triggers": [
+                    {
+                      "Name": "PSF Guard target sync_Trigger",
+                      "Status": "FINISHED",
+                      "Issues": [],
+                      "AfterExposures": 1
+                    },
+                    {
+                      "Name": "PSF Guard exposure sync_Trigger",
+                      "Status": "FINISHED",
+                      "UploadImage": false,
+                      "Issues": []
+                    }
+                  ],
+                  "Status": "RUNNING",
+                  "Conditions": [
+                    {
+                      "Name": "Loop while safe_Condition",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Target Scheduler Condition_Condition",
+                      "Status": "CREATED",
+                      "SelectedMode": "While Targets Remain Tonight",
+                      "CheckIsActive": false,
+                      "ConditionWasCompleted": false
+                    }
+                  ],
+                  "Iterations": 0
+                },
+                {
+                  "Name": "Unsafe Wait_Container",
+                  "Items": [
+                    {
+                      "Name": "If_Container",
+                      "Iterations": 0,
+                      "Items": [
+                        {
+                          "EmbedTitle": "",
+                          "EmbedText": "",
+                          "Message": "\ud83d\udce1 FRA500 -  Imaging interrupted due to unsafe conditions",
+                          "Status": "CREATED",
+                          "WindowService": {},
+                          "ShowEmbed": false,
+                          "Issues": [],
+                          "EmbedEdgeColor": "#FFFFA500",
+                          "Name": "Send to Discord"
+                        },
+                        {
+                          "Name": "Set Variable",
+                          "Variable": "DiscordUnsafeNotified",
+                          "Status": "CREATED",
+                          "CValueExpr": null,
+                          "Issues": [],
+                          "Expr": {
+                            "Expression": "1",
+                            "Type": "Any"
+                          }
+                        }
+                      ],
+                      "Status": "CREATED",
+                      "IfExpr": {
+                        "Expression": "DiscordUnsafeNotified == 0",
+                        "Type": "Any"
+                      },
+                      "Switches": [
+                        "TargetRA: 3.79",
+                        "TargetDec: 24.11",
+                        "TargetValid: 1",
+                        "TargetName: 'M 45'",
+                        "TargetRotation: 6",
+                        "TS_TargetName: 'M 45'",
+                        "TS_ProjectName: 'Pleiades'",
+                        "TS_Target_Rotation: 6",
+                        "TS_Target_RA: 3.79",
+                        "TS_Target_Dec: 24.11",
+                        "MoonAltitude: 13.11",
+                        "MoonIllumination: 0.4",
+                        "MoonSeparation: 79.03",
+                        "SunAltitude: -61.46",
+                        "SunAzimuth: 279.03",
+                        "LocalSiderealTime: 3.52",
+                        "TIME: 3763",
+                        "EXITCODE: 0",
+                        "Altitude: 81.61",
+                        "Azimuth: 150.19",
+                        "AtPark: 'False'",
+                        "RightAscension: 3.8",
+                        "Declination: 24.11",
+                        "SideOfPier: PierWest",
+                        "IsSafe: 'True'",
+                        "FocuserPosition: 6237",
+                        "FocuserTemperature: 1.7",
+                        "SensorTemp: -10",
+                        "CoverState: CoverOpen",
+                        "CurrentFilter: Filter_G",
+                        "G: AlwaysOnDC1DC1: 1",
+                        "G: PWMDC3DC3: 0",
+                        "S: Regulated013.2VadjustableDC2DC2: 1",
+                        "S: DC46DC4_6: 1",
+                        "S: USBUSB: 1",
+                        "W: DewPoint: -5",
+                        "W: Humidity: 57.7",
+                        "W: Pressure: 964.1",
+                        "W: RainRate: 0",
+                        "W: SkyBrightness: 0",
+                        "W: SkyTemperature: -31.9",
+                        "W: Temperature: 2.4",
+                        "W: WindDirection: 243",
+                        "W: WindGust: 1.1",
+                        "W: WindSpeed: 0",
+                        "Image_HFR: 1.48",
+                        "Image_StarCount: 4799",
+                        "Image_Id: 55",
+                        "Image_ExposureTime: 120",
+                        "Image_MeanADU: 820.07",
+                        "Image_RMS: 0.36",
+                        "Image_Type: LIGHT",
+                        "Image_Gain: 100",
+                        "Image_Offset: 50",
+                        "Image_Eccentricity: 0.42",
+                        "Image_FWHM: 5.92"
+                      ],
+                      "Issues": [],
+                      "Predicate": null
+                    },
+                    {
+                      "Name": "Stop Guiding",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Set Tracking",
+                      "Status": "CREATED",
+                      "TrackingMode": 5,
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Find home",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Warm Camera",
+                      "Status": "CREATED",
+                      "Issues": [],
+                      "Duration": 5.0
+                    },
+                    {
+                      "Name": "Wait for Time Span",
+                      "Status": "CREATED",
+                      "Time": 60.0
+                    },
+                    {
+                      "Name": "If_Container",
+                      "Iterations": 0,
+                      "Items": [
+                        {
+                          "EmbedTitle": "",
+                          "EmbedText": "",
+                          "Message": "\ud83d\udce1 FRA500 - Safe conditions returned. Resuming imaging...",
+                          "Status": "CREATED",
+                          "WindowService": {},
+                          "ShowEmbed": false,
+                          "Issues": [],
+                          "EmbedEdgeColor": "#FF008000",
+                          "Name": "Send to Discord"
+                        },
+                        {
+                          "Name": "Set Variable",
+                          "Variable": "DiscordUnsafeNotified",
+                          "Status": "CREATED",
+                          "CValueExpr": null,
+                          "Issues": [],
+                          "Expr": {
+                            "Expression": "0",
+                            "Type": "Any"
+                          }
+                        }
+                      ],
+                      "Status": "CREATED",
+                      "IfExpr": {
+                        "Expression": "IsSafe",
+                        "Type": "Any"
+                      },
+                      "Switches": [
+                        "TargetRA: 3.79",
+                        "TargetDec: 24.11",
+                        "TargetValid: 1",
+                        "TargetName: 'M 45'",
+                        "TargetRotation: 6",
+                        "TS_TargetName: 'M 45'",
+                        "TS_ProjectName: 'Pleiades'",
+                        "TS_Target_Rotation: 6",
+                        "TS_Target_RA: 3.79",
+                        "TS_Target_Dec: 24.11",
+                        "MoonAltitude: 13.11",
+                        "MoonIllumination: 0.4",
+                        "MoonSeparation: 79.03",
+                        "SunAltitude: -61.46",
+                        "SunAzimuth: 279.03",
+                        "LocalSiderealTime: 3.52",
+                        "TIME: 3763",
+                        "EXITCODE: 0",
+                        "Altitude: 81.61",
+                        "Azimuth: 150.19",
+                        "AtPark: 'False'",
+                        "RightAscension: 3.8",
+                        "Declination: 24.11",
+                        "SideOfPier: PierWest",
+                        "IsSafe: 'True'",
+                        "FocuserPosition: 6237",
+                        "FocuserTemperature: 1.7",
+                        "SensorTemp: -10",
+                        "CoverState: CoverOpen",
+                        "CurrentFilter: Filter_G",
+                        "G: AlwaysOnDC1DC1: 1",
+                        "G: PWMDC3DC3: 0",
+                        "S: Regulated013.2VadjustableDC2DC2: 1",
+                        "S: DC46DC4_6: 1",
+                        "S: USBUSB: 1",
+                        "W: DewPoint: -5",
+                        "W: Humidity: 57.7",
+                        "W: Pressure: 964.1",
+                        "W: RainRate: 0",
+                        "W: SkyBrightness: 0",
+                        "W: SkyTemperature: -31.9",
+                        "W: Temperature: 2.4",
+                        "W: WindDirection: 243",
+                        "W: WindGust: 1.1",
+                        "W: WindSpeed: 0",
+                        "Image_HFR: 1.48",
+                        "Image_StarCount: 4799",
+                        "Image_Id: 55",
+                        "Image_ExposureTime: 120",
+                        "Image_MeanADU: 820.07",
+                        "Image_RMS: 0.36",
+                        "Image_Type: LIGHT",
+                        "Image_Gain: 100",
+                        "Image_Offset: 50",
+                        "Image_Eccentricity: 0.42",
+                        "Image_FWHM: 5.92"
+                      ],
+                      "Issues": [],
+                      "Predicate": null
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "CREATED",
+                  "Conditions": [
+                    {
+                      "Name": "Target Scheduler Condition_Condition",
+                      "Status": "CREATED",
+                      "SelectedMode": "While Targets Remain Tonight",
+                      "CheckIsActive": true,
+                      "ConditionWasCompleted": false
+                    },
+                    {
+                      "Name": "Loop while unsafe_Condition",
+                      "Status": "CREATED",
+                      "Issues": []
+                    }
+                  ],
+                  "Iterations": 0
+                }
+              ],
+              "Triggers": [
+                {
+                  "Name": "Center After Drift_Trigger",
+                  "Status": "CREATED",
+                  "DistanceArcMinutes": 10.0,
+                  "Coordinates": {
+                    "RAHours": 3,
+                    "RAMinutes": 47,
+                    "RASeconds": 28.6,
+                    "NegativeDec": false,
+                    "DecDegrees": 24,
+                    "DecMinutes": 6,
+                    "DecSeconds": 19.0
+                  },
+                  "Inherited": true,
+                  "Issues": [],
+                  "AfterExposures": 1
+                },
+                {
+                  "Name": "Restore Guiding_Trigger",
+                  "Status": "FINISHED",
+                  "Issues": []
+                },
+                {
+                  "Name": "AF After HFR Increase_Trigger",
+                  "Status": "CREATED",
+                  "Amount": 5.0,
+                  "Issues": [],
+                  "SampleSize": 10
+                },
+                {
+                  "Name": "AF After Temperature Change_Trigger",
+                  "Status": "CREATED",
+                  "DeltaT": 1.5,
+                  "Amount": 2.0,
+                  "Issues": []
+                },
+                {
+                  "Name": "AF After Time_Trigger",
+                  "Status": "CREATED",
+                  "Amount": 60.0,
+                  "Issues": []
+                },
+                {
+                  "Name": "Meridian Flip_Trigger",
+                  "PauseTimeBeforeMeridian": 0.0,
+                  "MaxMinutesAfterMeridian": 10.0,
+                  "Status": "CREATED",
+                  "TimeToMeridianFlip": 0.47027777775,
+                  "MinutesAfterMeridian": 5.0,
+                  "Issues": [],
+                  "UseSideOfPier": true
+                },
+                {
+                  "RmsThreshold": 2.5,
+                  "RmsInstance": {
+                    "RA": 0.15732018815142576,
+                    "Dec": 0.13008904027626617,
+                    "Total": 0.2041391682161951,
+                    "RAText": "RA: 0.16 (0.37\")",
+                    "DecText": "Dec: 0.13 (0.31\")",
+                    "TotalText": "Tot: 0.20 (0.48\")",
+                    "PeakRAText": "Peak RA: 0.36 (0.86\")",
+                    "PeakDecText": "Peak Dec: 0.38 (0.89\")",
+                    "Scale": 2.35731,
+                    "PeakRA": 0.363,
+                    "PeakDec": 0.378,
+                    "DataPoints": 25
+                  },
+                  "Status": "CREATED",
+                  "Mode": 1,
+                  "MinimumPoints": 5,
+                  "Name": "Interrupt when RMS above_Trigger"
+                },
+                {
+                  "Name": "Restart When Saturated_Trigger",
+                  "Status": "FINISHED",
+                  "Saturated": false
+                },
+                {
+                  "Name": "Settle before Exposure_Trigger",
+                  "Status": "FINISHED",
+                  "Issues": []
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Reconnect Camera On Download Failure_Trigger"
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Dew Heater Control_Trigger"
+                }
+              ],
+              "Status": "RUNNING",
+              "Conditions": [
+                {
+                  "Name": "Target Scheduler Condition_Condition",
+                  "Status": "CREATED",
+                  "SelectedMode": "While Targets Remain Tonight",
+                  "CheckIsActive": false,
+                  "ConditionWasCompleted": false
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Target Scheduler Background Condition_Condition"
+                }
+              ],
+              "Iterations": 0
+            }
+          ],
+          "Status": "RUNNING",
+          "IfExpr": {
+            "Expression": "!AbortNight",
+            "Type": "Any"
+          },
+          "Switches": [
+            "TargetRA: 3.79",
+            "TargetDec: 24.11",
+            "TargetValid: 1",
+            "TargetName: 'M 45'",
+            "TargetRotation: 6",
+            "TS_TargetName: 'M 45'",
+            "TS_ProjectName: 'Pleiades'",
+            "TS_Target_Rotation: 6",
+            "TS_Target_RA: 3.79",
+            "TS_Target_Dec: 24.11",
+            "MoonAltitude: 13.11",
+            "MoonIllumination: 0.4",
+            "MoonSeparation: 79.03",
+            "SunAltitude: -61.46",
+            "SunAzimuth: 279.03",
+            "LocalSiderealTime: 3.52",
+            "TIME: 3763",
+            "EXITCODE: 0",
+            "Altitude: 81.61",
+            "Azimuth: 150.19",
+            "AtPark: 'False'",
+            "RightAscension: 3.8",
+            "Declination: 24.11",
+            "SideOfPier: PierWest",
+            "IsSafe: 'True'",
+            "FocuserPosition: 6237",
+            "FocuserTemperature: 1.7",
+            "SensorTemp: -10",
+            "CoverState: CoverOpen",
+            "CurrentFilter: Filter_G",
+            "G: AlwaysOnDC1DC1: 1",
+            "G: PWMDC3DC3: 0",
+            "S: Regulated013.2VadjustableDC2DC2: 1",
+            "S: DC46DC4_6: 1",
+            "S: USBUSB: 1",
+            "W: DewPoint: -5",
+            "W: Humidity: 57.7",
+            "W: Pressure: 964.1",
+            "W: RainRate: 0",
+            "W: SkyBrightness: 0",
+            "W: SkyTemperature: -31.9",
+            "W: Temperature: 2.4",
+            "W: WindDirection: 243",
+            "W: WindGust: 1.1",
+            "W: WindSpeed: 0",
+            "Image_HFR: 1.48",
+            "Image_StarCount: 4799",
+            "Image_Id: 55",
+            "Image_ExposureTime: 120",
+            "Image_MeanADU: 820.07",
+            "Image_RMS: 0.36",
+            "Image_Type: LIGHT",
+            "Image_Gain: 100",
+            "Image_Offset: 50",
+            "Image_Eccentricity: 0.42",
+            "Image_FWHM: 5.92"
+          ],
+          "Issues": [],
+          "Predicate": null
+        }
+      ],
+      "Triggers": [],
+      "Status": "RUNNING",
+      "Conditions": [],
+      "Iterations": 0
+    },
+    {
+      "Name": "End_Container",
+      "Items": [
+        {
+          "Name": "MY END_Container",
+          "Items": [
+            {
+              "Name": "If/Then/Else_Container",
+              "ElseInstructions": {
+                "Strategy": {},
+                "Name": "If/Then/Else",
+                "Conditions": [],
+                "IsExpanded": true,
+                "Items": [
+                  {
+                    "Message": "\ud83d\udce1 FRA500 - Night aborted. Sequence ending now.",
+                    "EmbedTitle": "",
+                    "EmbedText": "",
+                    "EmbedEdgeColor": "#FFDC143C",
+                    "ErrorBehavior": 0,
+                    "Attempts": 1
+                  }
+                ],
+                "Triggers": [],
+                "ErrorBehavior": 0,
+                "Attempts": 1
+              },
+              "Items": [
+                {
+                  "EmbedTitle": "",
+                  "EmbedText": "",
+                  "Message": "\ud83d\udce1 FRA500 - Planned imaging done for the evening",
+                  "Status": "CREATED",
+                  "WindowService": {},
+                  "ShowEmbed": false,
+                  "Issues": [],
+                  "EmbedEdgeColor": "#FF206694",
+                  "Name": "Send to Discord"
+                },
+                {
+                  "Name": "Initial Shutdown Steps_Container",
+                  "Items": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Stop live stacking"
+                    },
+                    {
+                      "Name": "Stop Guiding",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Set Tracking",
+                      "Status": "CREATED",
+                      "TrackingMode": 5,
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Find home",
+                      "Status": "CREATED",
+                      "Issues": []
+                    },
+                    {
+                      "Name": "Close Flat Panel Cover",
+                      "Status": "CREATED",
+                      "Issues": []
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Iterations": 0
+                },
+                {
+                  "Name": "Wait for Time",
+                  "Seconds": 52,
+                  "Hours": 6,
+                  "SelectedProvider": {},
+                  "Minutes": 32,
+                  "Status": "CREATED",
+                  "RolloverTime": "17:36:04.5710053",
+                  "Issues": [],
+                  "MinutesOffset": 0
+                },
+                {
+                  "Name": "Flats_Container",
+                  "Items": [
+                    {
+                      "EmbedTitle": "",
+                      "EmbedText": "",
+                      "Message": "\ud83d\udce1 FRA500 - Capturing flats",
+                      "Status": "CREATED",
+                      "WindowService": {},
+                      "ShowEmbed": false,
+                      "Issues": [],
+                      "EmbedEdgeColor": "#FF206694",
+                      "Name": "Send to Discord"
+                    },
+                    {
+                      "Name": "Target Scheduler Flats",
+                      "AlwaysRepeatFlatSet": false,
+                      "FlatCount": 15,
+                      "Issues": [],
+                      "CompletedFlatSets": 0,
+                      "Status": "CREATED",
+                      "TargetName": null,
+                      "Iterations": 0,
+                      "CompletedIterations": 0,
+                      "TotalFlatSets": 0,
+                      "DisplayText": ""
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Iterations": 0
+                },
+                {
+                  "Name": "Final Shutdown Steps_Container",
+                  "Items": [
+                    {
+                      "Name": "Warm Camera",
+                      "Status": "CREATED",
+                      "Issues": [],
+                      "Duration": 10.0
+                    },
+                    {
+                      "Name": "Dew Heater",
+                      "Status": "CREATED",
+                      "Issues": [],
+                      "OnOff": false
+                    },
+                    {
+                      "Name": "Robocopy Stop",
+                      "Status": "CREATED",
+                      "RobocopyStopDelay": 120,
+                      "Issues": []
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Night Summary End"
+                    }
+                  ],
+                  "Triggers": [],
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Iterations": 0
+                },
+                {
+                  "EmbedTitle": "",
+                  "EmbedText": "",
+                  "Message": "\ud83d\udce1 FRA500 - Sequence complete",
+                  "Status": "CREATED",
+                  "WindowService": {},
+                  "ShowEmbed": false,
+                  "Issues": [],
+                  "EmbedEdgeColor": "#FF206694",
+                  "Name": "Send to Discord"
+                }
+              ],
+              "Status": "CREATED",
+              "IfExpr": {
+                "Expression": "!AbortNight",
+                "Type": "Any"
+              },
+              "Switches": null,
+              "Issues": [],
+              "Predicate": null,
+              "Iterations": 0
+            }
+          ],
+          "Triggers": [],
+          "Status": "CREATED",
+          "Conditions": [],
+          "Iterations": 0
+        }
+      ],
+      "Triggers": [],
+      "Status": "CREATED",
+      "Conditions": [],
+      "Iterations": 0
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-16T04:28:46+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.4",
+    "endpoint": "/sequence/state",
+    "params": {}
+  }
+}

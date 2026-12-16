@@ -1,0 +1,39 @@
+{
+  "Response": [
+    {
+      "ExposureTime": 120,
+      "ImageType": "LIGHT",
+      "Filter": "G",
+      "RmsText": "Tot: 0.36 (0.84\")",
+      "Temperature": -10,
+      "CameraName": "Camera",
+      "TargetName": "M 45",
+      "Gain": 100,
+      "Offset": 50,
+      "Date": "2026-12-15T22:28:15.6200908-06:00",
+      "TelescopeName": "Telescope",
+      "FocalLength": 350,
+      "StDev": 944.7788520925002,
+      "Mean": 820.0663508874565,
+      "Median": 789,
+      "Min": 550,
+      "Max": 65535,
+      "Stars": 4799,
+      "HFR": 1.481540522962575,
+      "HFRStDev": 0.22674064281559383,
+      "IsBayered": false,
+      "Filename": "frame_b9250d5a.fits"
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-16T04:28:46+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.4",
+    "endpoint": "/image-history",
+    "params": {}
+  }
+}

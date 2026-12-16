@@ -6,6 +6,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ## [Unreleased]
 
+### Added
+
+- **The `imaging_session` fixtures capture the real rig mid-session on every
+  endpoint the integration polls** (#452): Target Scheduler imaging, guiding,
+  cooling, live stacking and an autofocus run, the guide graph and a profile
+  carrying the site included, on Advanced API 2.2.15.4.
+
+### Fixed
+
+- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
+  Camera target** (#452), which does not track the driver's setpoint; the
+  setpoint entity reads `TemperatureSetPoint`.
+
 ### Changed
 
 - **The README's dashboard and card screenshots come from a real Home

@@ -1,0 +1,116 @@
+{
+  "Response": {
+    "Version": 2,
+    "Filter": "L",
+    "AutoFocuserName": "Hocus Focus",
+    "StarDetectorName": "Hocus Focus",
+    "Timestamp": "2026-12-15T21:36:21.3921124-06:00",
+    "Temperature": 3.3,
+    "Method": "STARHFR",
+    "Fitting": "TRENDPARABOLIC",
+    "InitialFocusPoint": {
+      "Position": 6236,
+      "Value": 1.7050081539924584,
+      "Error": 0
+    },
+    "CalculatedFocusPoint": {
+      "Position": 6229,
+      "Value": 1.017993835056231,
+      "Error": 0
+    },
+    "PreviousFocusPoint": {
+      "Position": 6229,
+      "Value": 1.017993835056231,
+      "Error": 0
+    },
+    "MeasurePoints": [
+      {
+        "Position": 5996,
+        "Value": 9.154297185189511,
+        "Error": 0.4382810937837392
+      },
+      {
+        "Position": 6056,
+        "Value": 6.649387564232161,
+        "Error": 0.4654113885224968
+      },
+      {
+        "Position": 6116,
+        "Value": 4.13725204039865,
+        "Error": 0.4980541119429757
+      },
+      {
+        "Position": 6176,
+        "Value": 2.208384929187408,
+        "Error": 0.24186758713158707
+      },
+      {
+        "Position": 6236,
+        "Value": 1.706208218761982,
+        "Error": 0.13147421257083403
+      },
+      {
+        "Position": 6296,
+        "Value": 2.801797430347099,
+        "Error": 0.32228437070488486
+      },
+      {
+        "Position": 6356,
+        "Value": 4.813378436010776,
+        "Error": 0.4492616351845905
+      },
+      {
+        "Position": 6416,
+        "Value": 7.188227955147364,
+        "Error": 0.4685946770378629
+      },
+      {
+        "Position": 6476,
+        "Value": 9.55733028657176,
+        "Error": 0.5087914744431961
+      }
+    ],
+    "Intersections": {
+      "TrendLineIntersection": {
+        "Position": 6228,
+        "Value": 0.18401001733874978,
+        "Error": 0
+      },
+      "QuadraticMinimum": {
+        "Position": 6230,
+        "Value": 1.8519776527737122,
+        "Error": 0
+      }
+    },
+    "Fittings": {
+      "Quadratic": "y = 0.00013920248312549187 * x^2 + -1.7343273669556931 * x + 5403.859416485338",
+      "Hyperbolic": "",
+      "Gaussian": "",
+      "LeftTrend": "y = -0.03818044771318536 * x + 237.95505128452862",
+      "RightTrend": "y = 0.03734027948460459 * x + -232.3548329254645"
+    },
+    "RSquares": {
+      "Quadratic": 0.9817694052081484,
+      "Hyperbolic": "NaN",
+      "LeftTrend": 0.9975283803069772,
+      "RightTrend": 0.9985382085914485
+    },
+    "BacklashCompensation": {
+      "BacklashCompensationModel": "OVERSHOOT",
+      "BacklashIN": 0,
+      "BacklashOUT": 200
+    },
+    "Duration": "00:03:51.4212012"
+  },
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-16T04:28:46+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.4",
+    "endpoint": "/equipment/focuser/last-af",
+    "params": {}
+  }
+}

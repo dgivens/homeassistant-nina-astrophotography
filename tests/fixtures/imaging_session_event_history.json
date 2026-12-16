@@ -1,0 +1,950 @@
+{
+  "Response": [
+    {
+      "Time": "2026-12-15T21:27:07.4130433-06:00",
+      "Event": "CAMERA-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:08.0228529-06:00",
+      "Event": "CAMERA-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:08.026306-06:00",
+      "Event": "FILTERWHEEL-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:08.7803898-06:00",
+      "Event": "FILTERWHEEL-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:08.7876827-06:00",
+      "Event": "MOUNT-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.3626374-06:00",
+      "Event": "MOUNT-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.3666418-06:00",
+      "Event": "FOCUSER-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.8526096-06:00",
+      "Event": "FOCUSER-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.8579281-06:00",
+      "Event": "ROTATOR-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.9442939-06:00",
+      "Event": "GUIDER-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:09.9491116-06:00",
+      "Event": "FLAT-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:11.909607-06:00",
+      "Event": "FLAT-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:11.9149647-06:00",
+      "Event": "WEATHER-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:12.8186272-06:00",
+      "Event": "WEATHER-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:12.8300875-06:00",
+      "Event": "SWITCH-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:13.4400642-06:00",
+      "Event": "SWITCH-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:13.4449133-06:00",
+      "Event": "DOME-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:13.4476783-06:00",
+      "Event": "SAFETY-DISCONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:13.5300927-06:00",
+      "Event": "SAFETY-CONNECTED"
+    },
+    {
+      "Time": "2026-12-15T21:27:13.7234589-06:00",
+      "Event": "SEQUENCE-STARTING"
+    },
+    {
+      "Time": "2026-12-15T21:27:21.1432124-06:00",
+      "Event": "GUIDER-STOP"
+    },
+    {
+      "Time": "2026-12-15T21:27:23.5302999-06:00",
+      "Event": "MOUNT-HOMED"
+    },
+    {
+      "Status": "Running",
+      "Event": "STACK-STATUS",
+      "Time": "2026-12-15T21:27:23.5389456-06:00"
+    },
+    {
+      "Time": "2026-12-15T21:32:24.9093945-06:00",
+      "Event": "AUTOFOCUS-STARTING"
+    },
+    {
+      "Time": "2026-12-15T21:32:29.9293208-06:00",
+      "Event": "FILTERWHEEL-CHANGED",
+      "Previous": {
+        "Name": [],
+        "Id": []
+      },
+      "New": {
+        "Name": [],
+        "Id": []
+      }
+    },
+    {
+      "HFR": 9.55733028657176,
+      "Time": "2026-12-15T21:33:11.4874767-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6476
+    },
+    {
+      "HFR": 7.188227955147364,
+      "Time": "2026-12-15T21:33:31.3731211-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6416
+    },
+    {
+      "HFR": 4.813378436010776,
+      "Time": "2026-12-15T21:33:51.331957-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6356
+    },
+    {
+      "HFR": 2.801797430347099,
+      "Time": "2026-12-15T21:34:11.3512107-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6296
+    },
+    {
+      "HFR": 1.706208218761982,
+      "Time": "2026-12-15T21:34:33.3792684-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6236
+    },
+    {
+      "HFR": 2.208384929187408,
+      "Time": "2026-12-15T21:34:55.3460123-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6176
+    },
+    {
+      "HFR": 4.13725204039865,
+      "Time": "2026-12-15T21:35:17.3990204-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6116
+    },
+    {
+      "HFR": 6.649387564232161,
+      "Time": "2026-12-15T21:35:37.3872413-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 6056
+    },
+    {
+      "HFR": 9.154297185189511,
+      "Time": "2026-12-15T21:35:57.3187146-06:00",
+      "Event": "AUTOFOCUS-POINT-ADDED",
+      "Position": 5996
+    },
+    {
+      "Time": "2026-12-15T21:36:21.4137482-06:00",
+      "Event": "AUTOFOCUS-FINISHED"
+    },
+    {
+      "Time": "2026-12-15T21:36:27.8808607-06:00",
+      "Event": "FILTERWHEEL-CHANGED",
+      "Previous": {
+        "Name": [],
+        "Id": []
+      },
+      "New": {
+        "Name": [],
+        "Id": []
+      }
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-NEWTARGETSTART",
+      "Time": "2026-12-16T03:36:29.0156112",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:36:29.0236833",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:36:51.882257-06:00",
+      "Event": "FILTERWHEEL-CHANGED",
+      "Previous": {
+        "Name": [],
+        "Id": []
+      },
+      "New": {
+        "Name": [],
+        "Id": []
+      }
+    },
+    {
+      "Time": "2026-12-15T21:37:23.9070427-06:00",
+      "Event": "FILTERWHEEL-CHANGED",
+      "Previous": {
+        "Name": [],
+        "Id": []
+      },
+      "New": {
+        "Name": [],
+        "Id": []
+      }
+    },
+    {
+      "Time": "2026-12-15T21:37:43.385321-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Time": "2026-12-15T21:37:44.4352516-06:00",
+      "Event": "GUIDER-STOP"
+    },
+    {
+      "Time": "2026-12-15T21:38:03.8726107-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:40:22.2459465-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 1,
+      "Time": "2026-12-15T21:40:24.3739036-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:40:24.8922298",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:40:24.9475524-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:42:42.2311987-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 2,
+      "Time": "2026-12-15T21:42:43.8548685-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:42:45.8394226",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:43:10.9914878-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T21:43:11.0062609-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:45:28.0394758-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 3,
+      "Time": "2026-12-15T21:45:29.6909467-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:45:30.7107024",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:45:30.7271021-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:47:47.6041805-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 4,
+      "Time": "2026-12-15T21:47:49.0884922-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:47:50.6587177",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:48:10.7093106-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T21:48:10.7243665-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:50:28.3000936-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 5,
+      "Time": "2026-12-15T21:50:29.8118172-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:50:32.7443641",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:50:32.7607695-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:52:51.1882265-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 6,
+      "Time": "2026-12-15T21:52:52.7615153-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:52:54.4243956",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:53:10.470164-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T21:53:10.48433-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:55:28.3483202-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 7,
+      "Time": "2026-12-15T21:55:29.9056273-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:55:31.9039074",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:55:31.9158084-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T21:57:48.8198142-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 8,
+      "Time": "2026-12-15T21:57:50.2916246-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T03:57:51.7060778",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T21:58:09.2507333-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T21:58:09.2661333-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Time": "2026-12-15T21:58:10.3219007-06:00",
+      "Event": "GUIDER-STOP"
+    },
+    {
+      "Time": "2026-12-15T21:58:29.8423425-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:00:47.3008685-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 9,
+      "Time": "2026-12-15T22:00:48.7182453-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:00:50.3862082",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:00:50.4144781-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:03:08.2733773-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 10,
+      "Time": "2026-12-15T22:03:09.7661427-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:03:11.7760215",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:03:28.3196025-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:03:28.3341381-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:05:45.8187591-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 11,
+      "Time": "2026-12-15T22:05:47.3443237-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:05:49.8261888",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:05:49.8383703-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:08:06.3545671-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 12,
+      "Time": "2026-12-15T22:08:07.8427848-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:08:09.5669098",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:08:28.6218463-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:08:28.636151-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:10:46.5921385-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 13,
+      "Time": "2026-12-15T22:10:48.0532564-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:10:49.2049982",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:10:49.2330314-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:13:07.5556782-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 14,
+      "Time": "2026-12-15T22:13:09.2911787-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:13:10.6024186",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:13:26.3782842-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:13:26.394948-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:15:44.298114-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 15,
+      "Time": "2026-12-15T22:15:46.0463046-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:15:47.3372015",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:15:47.3514606-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:18:03.9152999-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 16,
+      "Time": "2026-12-15T22:18:05.8423507-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:18:06.8959352",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:18:32.7745289-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:18:32.7902284-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:20:51.1917515-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 17,
+      "Time": "2026-12-15T22:20:52.8269316-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:20:54.2306831",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:20:54.2453269-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:23:11.7068727-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 18,
+      "Time": "2026-12-15T22:23:13.4346394-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:23:14.3819125",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:23:36.778605-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:23:36.7955624-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:25:54.8918546-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 19,
+      "Time": "2026-12-15T22:25:56.5791325-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:25:58.141631",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:25:58.1551831-06:00",
+      "Event": "GUIDER-START"
+    },
+    {
+      "Event": "IMAGE-SAVE",
+      "Time": "2026-12-15T22:28:15.620098-06:00"
+    },
+    {
+      "IsMonochrome": true,
+      "StackCount": 20,
+      "Time": "2026-12-15T22:28:17.3341836-06:00",
+      "Target": "M 45",
+      "Filter": "G",
+      "Event": "STACK-UPDATED"
+    },
+    {
+      "TargetName": "M 45",
+      "ProjectName": "Pleiades",
+      "Rotation": 6,
+      "Coordinates": {
+        "RA": [],
+        "Dec": [],
+        "RAString": [],
+        "DecString": [],
+        "Epoch": [],
+        "RADegrees": []
+      },
+      "Event": "TS-TARGETSTART",
+      "Time": "2026-12-16T04:28:19.0199786",
+      "TargetEndTime": "2026-12-16T02:54:44.5710053"
+    },
+    {
+      "Time": "2026-12-15T22:28:41.939967-06:00",
+      "Event": "GUIDER-DITHER"
+    },
+    {
+      "Time": "2026-12-15T22:28:41.9546998-06:00",
+      "Event": "GUIDER-START"
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-16T04:28:46+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.4",
+    "endpoint": "/event-history",
+    "params": {}
+  }
+}

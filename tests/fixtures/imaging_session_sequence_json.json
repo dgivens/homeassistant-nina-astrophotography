@@ -1,0 +1,502 @@
+{
+  "Response": [
+    {
+      "GlobalTriggers": [
+        {
+          "Status": "CREATED",
+          "Name": "Failures to Discord_Trigger"
+        },
+        {
+          "Status": "CREATED",
+          "Name": "Dew Heater Control_Trigger"
+        }
+      ]
+    },
+    {
+      "Name": "Start_Container",
+      "Status": "FINISHED",
+      "Conditions": [],
+      "Items": [
+        {
+          "Name": "Constant/Variable Container_Container",
+          "Status": "FINISHED",
+          "Conditions": [],
+          "Items": [
+            {
+              "Status": "FINISHED",
+              "Name": "Global Variable"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Global Variable"
+            }
+          ],
+          "Triggers": []
+        },
+        {
+          "Name": "MY START_Container",
+          "Status": "FINISHED",
+          "Conditions": [],
+          "Items": [
+            {
+              "Status": "FINISHED",
+              "Name": "Connect All Equipment"
+            },
+            {
+              "Name": "Wait for Time",
+              "Status": "FINISHED",
+              "CalculatedWaitDuration": "00:00:00",
+              "TargetTime": "2026-12-15T22:29:22.635124-06:00"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Send to Discord"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Check PSF Guard connection"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Pull PSF Guard planning"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Pull PSF Guard grades"
+            },
+            {
+              "Name": "If_Container",
+              "Status": "FINISHED",
+              "Items": [
+                {
+                  "Status": "CREATED",
+                  "Name": "Send to Discord"
+                },
+                {
+                  "Name": "Wait for safety_Container",
+                  "Status": "CREATED",
+                  "Conditions": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Loop while unsafe_Condition"
+                    },
+                    {
+                      "Name": "Loop Until Time_Condition",
+                      "Status": "CREATED",
+                      "RemainingTime": "08:03:29.3648349",
+                      "TargetTime": "2026-12-16T06:32:51.9999987-06:00"
+                    }
+                  ],
+                  "Items": [
+                    {
+                      "Name": "Wait for Time Span",
+                      "Status": "CREATED",
+                      "Delay": 60
+                    }
+                  ],
+                  "Triggers": []
+                },
+                {
+                  "Name": "If/Then/Else_Container",
+                  "Status": "CREATED",
+                  "Items": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Send to Discord"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "Name": "If_Container",
+              "Status": "FINISHED",
+              "Items": [
+                {
+                  "Status": "FINISHED",
+                  "Name": "Connect All Equipment"
+                },
+                {
+                  "Name": "Wait for Time Span",
+                  "Status": "FINISHED",
+                  "Delay": 5
+                },
+                {
+                  "Name": "Initial Startup_Container",
+                  "Status": "FINISHED",
+                  "Conditions": [],
+                  "Items": [
+                    {
+                      "Status": "FINISHED",
+                      "Name": "Open Flat Panel Cover"
+                    },
+                    {
+                      "Status": "FINISHED",
+                      "Name": "Find home"
+                    }
+                  ],
+                  "Triggers": []
+                },
+                {
+                  "Name": "Wait for Time",
+                  "Status": "FINISHED",
+                  "CalculatedWaitDuration": "00:00:00",
+                  "TargetTime": "2026-12-15T22:29:22.6351766-06:00"
+                },
+                {
+                  "Status": "FINISHED",
+                  "Name": "Start live stacking"
+                }
+              ]
+            }
+          ],
+          "Triggers": []
+        }
+      ],
+      "Triggers": []
+    },
+    {
+      "Name": "Targets_Container",
+      "Status": "RUNNING",
+      "Conditions": [],
+      "Items": [
+        {
+          "Name": "If_Container",
+          "Status": "RUNNING",
+          "Items": [
+            {
+              "Status": "FINISHED",
+              "Name": "Night Summary Start"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Dynamic Cool Camera"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Run Autofocus"
+            },
+            {
+              "Status": "FINISHED",
+              "Name": "Robocopy Start"
+            },
+            {
+              "Name": "Target Scheduler Imaging_Container",
+              "Status": "RUNNING",
+              "Conditions": [
+                {
+                  "Status": "CREATED",
+                  "Name": "Target Scheduler Condition_Condition"
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Target Scheduler Background Condition_Condition"
+                }
+              ],
+              "Items": [
+                {
+                  "Name": "Target Acquisition_Container",
+                  "Status": "RUNNING",
+                  "Conditions": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Loop while safe_Condition"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Target Scheduler Condition_Condition"
+                    }
+                  ],
+                  "Items": [
+                    {
+                      "Name": "Target Scheduler Container_Container",
+                      "Status": "RUNNING",
+                      "Conditions": [],
+                      "Items": [],
+                      "Triggers": []
+                    }
+                  ],
+                  "Triggers": [
+                    {
+                      "Status": "FINISHED",
+                      "Name": "PSF Guard target sync_Trigger"
+                    },
+                    {
+                      "Status": "FINISHED",
+                      "Name": "PSF Guard exposure sync_Trigger"
+                    }
+                  ]
+                },
+                {
+                  "Name": "Unsafe Wait_Container",
+                  "Status": "CREATED",
+                  "Conditions": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Target Scheduler Condition_Condition"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Loop while unsafe_Condition"
+                    }
+                  ],
+                  "Items": [
+                    {
+                      "Name": "If_Container",
+                      "Status": "CREATED",
+                      "Items": [
+                        {
+                          "Status": "CREATED",
+                          "Name": "Send to Discord"
+                        },
+                        {
+                          "Status": "CREATED",
+                          "Name": "Set Variable"
+                        }
+                      ]
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Stop Guiding"
+                    },
+                    {
+                      "Name": "Set Tracking",
+                      "Status": "CREATED",
+                      "TrackingMode": "Stopped"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Find home"
+                    },
+                    {
+                      "Name": "Warm Camera",
+                      "Status": "CREATED",
+                      "MinWarmingTime": 5
+                    },
+                    {
+                      "Name": "Wait for Time Span",
+                      "Status": "CREATED",
+                      "Delay": 60
+                    },
+                    {
+                      "Name": "If_Container",
+                      "Status": "CREATED",
+                      "Items": [
+                        {
+                          "Status": "CREATED",
+                          "Name": "Send to Discord"
+                        },
+                        {
+                          "Status": "CREATED",
+                          "Name": "Set Variable"
+                        }
+                      ]
+                    }
+                  ],
+                  "Triggers": []
+                }
+              ],
+              "Triggers": [
+                {
+                  "Name": "Center After Drift_Trigger",
+                  "Status": "CREATED",
+                  "Drift": 1.2599057142873844,
+                  "TargetDrift": 10,
+                  "Coordinates": {
+                    "Coordinates": {
+                      "RA": 3.7912777777777777,
+                      "RAString": "03:47:29",
+                      "RADegrees": 56.869166666666665,
+                      "Dec": 24.105277777777783,
+                      "DecString": "24\u00b0 06' 19\"",
+                      "Epoch": "J2000",
+                      "DateTime": {
+                        "Now": "2026-12-15T22:29:22.6353275-06:00",
+                        "UtcNow": "2026-12-16T04:29:22.6353287Z"
+                      }
+                    },
+                    "RAHours": 3,
+                    "RAMinutes": 47,
+                    "RASeconds": 28.6,
+                    "NegativeDec": false,
+                    "DecDegrees": 24,
+                    "DecMinutes": 6,
+                    "DecSeconds": 19
+                  }
+                },
+                {
+                  "Status": "FINISHED",
+                  "Name": "Restore Guiding_Trigger"
+                },
+                {
+                  "Name": "AF After HFR Increase_Trigger",
+                  "SampleSize": 10,
+                  "Status": "CREATED",
+                  "OriginalHFR": 1.4305364258481927,
+                  "HFRTrendPercentage": 3.03,
+                  "DeltaHFR": 5
+                },
+                {
+                  "Name": "AF After Temperature Change_Trigger",
+                  "Status": "CREATED",
+                  "TargetTemperature": 2,
+                  "DeltaTemperature": 1.5
+                },
+                {
+                  "Name": "AF After Time_Trigger",
+                  "Status": "CREATED",
+                  "DeltaTime": 60,
+                  "ElapsedTime": 52.34
+                },
+                {
+                  "Name": "Meridian Flip_Trigger",
+                  "Status": "CREATED",
+                  "TimeToFlip": 0.47027777775
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Interrupt when RMS above_Trigger"
+                },
+                {
+                  "Status": "FINISHED",
+                  "Name": "Restart When Saturated_Trigger"
+                },
+                {
+                  "Status": "FINISHED",
+                  "Name": "Settle before Exposure_Trigger"
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Reconnect Camera On Download Failure_Trigger"
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Dew Heater Control_Trigger"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "Triggers": []
+    },
+    {
+      "Name": "End_Container",
+      "Status": "CREATED",
+      "Conditions": [],
+      "Items": [
+        {
+          "Name": "MY END_Container",
+          "Status": "CREATED",
+          "Conditions": [],
+          "Items": [
+            {
+              "Name": "If/Then/Else_Container",
+              "Status": "CREATED",
+              "Items": [
+                {
+                  "Status": "CREATED",
+                  "Name": "Send to Discord"
+                },
+                {
+                  "Name": "Initial Shutdown Steps_Container",
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Items": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Stop live stacking"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Stop Guiding"
+                    },
+                    {
+                      "Name": "Set Tracking",
+                      "Status": "CREATED",
+                      "TrackingMode": "Stopped"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Find home"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Close Flat Panel Cover"
+                    }
+                  ],
+                  "Triggers": []
+                },
+                {
+                  "Name": "Wait for Time",
+                  "Status": "CREATED",
+                  "CalculatedWaitDuration": "08:03:29.3647650",
+                  "TargetTime": "2026-12-16T06:32:51.9999982-06:00"
+                },
+                {
+                  "Name": "Flats_Container",
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Items": [
+                    {
+                      "Status": "CREATED",
+                      "Name": "Send to Discord"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Target Scheduler Flats"
+                    }
+                  ],
+                  "Triggers": []
+                },
+                {
+                  "Name": "Final Shutdown Steps_Container",
+                  "Status": "CREATED",
+                  "Conditions": [],
+                  "Items": [
+                    {
+                      "Name": "Warm Camera",
+                      "Status": "CREATED",
+                      "MinWarmingTime": 10
+                    },
+                    {
+                      "Name": "Dew Heater",
+                      "Status": "CREATED",
+                      "DewHeaterOn": false
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Robocopy Stop"
+                    },
+                    {
+                      "Status": "CREATED",
+                      "Name": "Night Summary End"
+                    }
+                  ],
+                  "Triggers": []
+                },
+                {
+                  "Status": "CREATED",
+                  "Name": "Send to Discord"
+                }
+              ]
+            }
+          ],
+          "Triggers": []
+        }
+      ],
+      "Triggers": []
+    }
+  ],
+  "Error": "",
+  "StatusCode": 200,
+  "Success": true,
+  "Type": "API",
+  "_meta": {
+    "captured_at": "2026-12-16T04:28:46+00:00",
+    "nina_version": "3.2.0.9001",
+    "api_version": "2.2.15.4",
+    "endpoint": "/sequence/json",
+    "params": {}
+  }
+}
