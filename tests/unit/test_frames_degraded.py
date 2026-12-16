@@ -204,21 +204,96 @@ def test_seeing_through_an_interleave_holds_hfr_between_hourly_autofocus_runs() 
     assert _reasons(night, [_autofocus_after(night[11])]) == ["hfr_high"]
 
 
-@pytest.mark.synthetic
-def test_cloud_persisting_into_a_filter_seeded_under_it_still_holds() -> None:
-    """The new filter's baseline is the cloud, so it cannot say the sky cleared."""
-    oxygen = {"filter_name": "O", "stars": 800}
-    night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *[oxygen] * 8)
-    degraded = _degraded(night)
-    assert [(d.reason, d.filter_name) for d in degraded] == [("stars_low", "S")]
+# Lights of another target after a cloud on the first, seeded under the cloud.
+TARGET_B: dict[str, object] = {"target_name": "IC 1396"}
+
+
+def _clouded_then(*readings: Mapping[str, object]) -> list[Frame]:
+    """A clear start and a cloud on NGC 281, then `readings` of target B."""
+    return _night(
+        CLEAR,
+        CLEAR,
+        CLEAR,
+        CLOUD,
+        CLOUD,
+        *[{**TARGET_B, **reading} for reading in readings],
+    )
 
 
 @pytest.mark.synthetic
-def test_a_filter_seeded_under_cloud_clears_it_by_doubling_its_stars() -> None:
-    oxygen = {"filter_name": "O", "stars": 800}
-    cleared = {"filter_name": "O", "stars": 1600}
-    night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *[oxygen] * 8, cleared)
+def test_patchy_cloud_through_a_change_of_target_still_holds() -> None:
+    """Target B's baseline is the cloud, so it cannot say the sky cleared."""
+    thin, thick = {"stars": 1200}, {"stars": 800}
+    degraded = _degraded(_clouded_then(*[thin, thick] * 6))
+    assert [(d.reason, d.target_name) for d in degraded] == [("stars_low", "NGC 281")]
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(("after_seed", "holds"), [(2, True), (3, False)])
+def test_a_steady_star_count_after_the_change_releases_the_cloud(
+    after_seed: int, holds: bool
+) -> None:
+    """The cloud cleared as the target changed: B's baseline is the clear sky,
+    which can never read twice as many stars as itself.
+    """
+    assert bool(_degraded(_clouded_then(*[CLEAR] * (3 + after_seed)))) is holds
+
+
+@pytest.mark.synthetic
+def test_uniform_overcast_after_the_change_releases_too() -> None:
+    """A steady overcast is indistinguishable from a steady clear sky; it
+    alerted when it arrived.
+    """
+    assert not _degraded(_clouded_then(*[{"stars": 1500}] * 6))
+
+
+@pytest.mark.synthetic
+def test_cloud_on_the_next_target_after_a_release_holds_from_its_own_start() -> None:
+    night = _clouded_then(*[CLEAR] * 20, CLOUD, CLOUD)
+    assert [(d.target_name, d.since) for d in _degraded(night)] == [
+        ("IC 1396", night[-2].date)
+    ]
+
+
+@pytest.mark.synthetic
+def test_a_target_seeded_under_cloud_clears_it_by_doubling_its_stars() -> None:
+    clouded, cleared = {"stars": 800}, {"stars": 1700}
+    assert not _degraded(_clouded_then(clouded, clouded, clouded, cleared))
+
+
+@pytest.mark.synthetic
+def test_a_filter_seeded_under_a_verdict_is_seeded_again_once_it_clears() -> None:
+    """Otherwise it would never count toward cloud across the interleave."""
+    hydrogen = {"filter_name": "H"}
+    night = _night(
+        CLEAR,
+        CLEAR,
+        CLEAR,
+        CLOUD,
+        CLOUD,
+        *[hydrogen] * 3,
+        CLEAR,
+        CLEAR,
+        *[hydrogen] * 3,
+        hydrogen | CLOUD,
+        CLOUD,
+    )
+    assert _reasons(night) == ["stars_low"]
+
+
+@pytest.mark.synthetic
+def test_a_sky_like_a_clear_one_on_the_last_target_releases_the_moon() -> None:
+    """The sky above the pedestal depends on filter, exposure, gain and
+    offset, not on the target.
+    """
+    night = _night(CLEAR, CLEAR, CLEAR, BRIGHT, BRIGHT, *[TARGET_B | CLEAR] * 3)
     assert not _degraded(night)
+
+
+@pytest.mark.synthetic
+def test_the_moon_still_up_on_the_next_target_holds() -> None:
+    night = _night(CLEAR, CLEAR, CLEAR, BRIGHT, BRIGHT, *[TARGET_B | BRIGHT] * 8)
+    assert _reasons(night) == ["background_high"]
 
 
 @pytest.mark.synthetic
@@ -234,13 +309,6 @@ def test_a_filter_seeded_in_clear_sky_clears_cloud_the_plan_moved_on_from(
         CLEAR, CLEAR, CLEAR, *[luminance] * 3, CLOUD, CLOUD, *[luminance] * lights_since
     )
     assert bool(_degraded(night)) is holds
-
-
-@pytest.mark.synthetic
-def test_cloud_persisting_onto_a_new_target_still_holds() -> None:
-    galaxy = {"target_name": "M 101", "stars": 800}
-    night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *[galaxy] * 5)
-    assert _reasons(night) == ["stars_low"]
 
 
 @pytest.mark.synthetic
@@ -267,6 +335,15 @@ def test_an_autofocus_landing_off_focus_holds_hfr_high(after: int, holds: bool) 
     assert [(d.reason, d.since) for d in degraded] == (
         [("hfr_high", night[3].date)] if holds else []
     )
+
+
+@pytest.mark.synthetic
+def test_an_autofocus_after_softening_lights_is_checked_against_the_baseline() -> None:
+    """An autofocus triggered by HFR rising follows the softest lights."""
+    softening = [{"hfr": hfr} for hfr in (1.8, 1.85, 1.9)]
+    landed = {"hfr": 2.1}
+    night = _night(CLEAR, CLEAR, CLEAR, *softening, landed, landed)
+    assert _reasons(night, [_autofocus_after(night[5])]) == ["hfr_high"]
 
 
 @pytest.mark.synthetic
@@ -312,6 +389,21 @@ def test_a_broadband_sky_doubling_with_no_dark_is_not_degraded() -> None:
     assert not _degraded([*luminance[:6], *doubled])
 
 
+def _crescent_oxygen() -> list[Frame]:
+    return [
+        f
+        for f in _captured("image_history_session.json")
+        if f.image_type == "LIGHT" and f.filter_name == "O"
+    ]
+
+
+def _captured_dark(saved: datetime, **changes: object) -> Frame:
+    """The captured dark: one second at gain 100, offset 50, uncooled."""
+    dark = map_image_save(load_fixture("live_image_save_push.json"), "g1")
+    assert dark is not None
+    return replace(dark, date=saved, **changes)
+
+
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
     ("dark", "reasons"), [(False, []), (True, ["background_high"])]
@@ -322,14 +414,27 @@ def test_the_crescent_moonrise_reads_bright_where_a_dark_gives_the_pedestal(
     """The captured OIII lights of a night the moon rose on, their sky five
     times the first lights' over the pedestal. With no dark, the darkest light
     pixel stands in for the pedestal 170 ADU low, and the rise reads 1.5 times.
-    The dark is the captured one, moved to that night.
     """
-    oxygen = [
-        f
-        for f in _captured("image_history_session.json")
-        if f.image_type == "LIGHT" and f.filter_name == "O"
-    ]
-    captured_dark = map_image_save(load_fixture("live_image_save_push.json"), "g1")
-    assert captured_dark is not None
-    frames = [replace(captured_dark, date=oxygen[0].date - timedelta(hours=1))] * dark
-    assert _reasons([*frames, *oxygen]) == reasons
+    oxygen = _crescent_oxygen()
+    darks = [_captured_dark(oxygen[0].date - timedelta(hours=1))] * dark
+    assert _reasons([*darks, *oxygen]) == reasons
+
+
+@pytest.mark.synthetic
+def test_a_dark_saved_after_the_lights_does_not_judge_them_again() -> None:
+    """Darks at the end of the night would otherwise alert at dawn on a moon
+    long set.
+    """
+    oxygen = _crescent_oxygen()
+    dark = _captured_dark(oxygen[-1].date + timedelta(minutes=30))
+    assert not _degraded([*oxygen, dark])
+
+
+@pytest.mark.synthetic
+def test_a_long_warm_dark_gives_the_pedestal_but_not_the_whole_test() -> None:
+    """Its dark current lifts its median above the pedestal, so the raw sky
+    must still rise by 2.5 times.
+    """
+    oxygen = _crescent_oxygen()
+    dark = _captured_dark(oxygen[0].date - timedelta(hours=1), exposure_time=300.0)
+    assert not _degraded([dark, *oxygen])

@@ -49,10 +49,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   over 1.3 times: focus or seeing), each with its reading in `degradations`.
   A reason holds after two lights of one filter in a row, three for HFR, or as
   many in a row across interleaved filters, and clears after two clean lights.
-  Cloud holds through a change of filter or target. HFR's baseline starts
-  again after each autofocus, and an autofocus that lands off focus holds
-  `hfr_high`. The blueprint's *Alert on* input picks the reasons, with alerts
-  a cooldown apart and none repeated by a restart or an outage.
+  Cloud and moonlight hold through a change of filter or target until the
+  sky shows clear: a steady star count, a sky like a clear one, or a setting
+  seeded clear reading clean. Each light is judged with only the frames saved
+  before it. HFR's baseline starts again after each autofocus, and an
+  autofocus that lands off focus holds `hfr_high`. The blueprint's *Alert on*
+  input picks the reasons; it alerts on each that began since its last alert,
+  a cooldown apart, and never repeats one for a restart or an outage.
 
 ### Changed
 

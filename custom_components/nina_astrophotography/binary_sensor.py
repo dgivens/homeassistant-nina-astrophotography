@@ -99,7 +99,7 @@ def _reading(degraded: FrameDegradation) -> dict[str, Any]:
         "since": degraded.since,
         "value": degraded.value,
         "baseline": degraded.baseline,
-        "ratio": degraded.ratio,
+        "ratio": None if degraded.ratio is None else round(degraded.ratio, 2),
     }
 
 

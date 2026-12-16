@@ -1,19 +1,18 @@
 """Whether the newest lights have degraded: cloud, a bright sky or soft stars.
 
-Pure; `session.fold` calls `degradations` over the session's lights in the
-order they were saved. Each light is judged against a baseline set by earlier
-lights of its setting — target, filter, exposure, gain and offset — so every
-test is a ratio within one camera setting, whatever the pixel scale, bit depth
-or star detector. A light is never compared with another setting's, since
-filters are interleaved by hand as well as by Target Scheduler, and a filter's
-name is a key, never read.
+Pure; `session.fold` calls `degradations` over the session's frames in the
+order they were saved, and each light is judged with only what was saved up
+to it. Each light is judged against a baseline set by earlier lights of its
+setting — target, filter, exposure, gain and offset — so every test is a ratio
+within one camera setting, whatever the pixel scale, bit depth or star
+detector. A filter's name is a key, never read.
 
 A spell is the lights since the target last changed. Baselines start again
 with each spell, as a target returned to is at another altitude under another
 sky, and the HFR baselines after each autofocus, which moves focus.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from math import sqrt
@@ -23,6 +22,7 @@ from .api.models import DegradationReason, Frame, FrameDegradation
 
 _LIGHT = "LIGHT"
 _DARK_TYPES = frozenset({"BIAS", "DARK", "DARKFLAT"})
+_BIAS_TYPES = frozenset({"BIAS", "DARKFLAT"})
 
 _BASELINE_LIGHTS = 3
 """A setting's first lights in a spell, whose median is its baseline: one soft
@@ -43,10 +43,16 @@ _BACKGROUND_MIN_RISE = 0.05
 """The median must also rise by this fraction of itself, so a sky a few ADU
 above the pedestal does not fire on the median's whole-ADU steps."""
 _BACKGROUND_RAW_HIGH = 2.5
-"""With no dark frame to give the pedestal, the raw median must also reach
+"""Unless a bias-like frame gives the pedestal, the raw median must also reach
 this multiple of the baseline's. The raw ratio is always below the true one,
-so it removes only false alarms: a light's darkest pixel overstates the
-pedestal on a broadband night, which makes a sky that doubled read as more."""
+so it removes only false alarms: a broadband light's darkest pixel, or a long
+warm dark's dark current, overstates the pedestal and inflates the ratio."""
+_BIAS_LIKE_DARK_SECONDS = 10.0
+"""A dark this short carries too little dark current to lift its median off
+the pedestal, cooled or not."""
+_COOLED_C = 0.0
+"""A dark taken at or below this sensor temperature carries negligible dark
+current at any exposure."""
 _PERSISTENCE: dict[DegradationReason, int] = {
     "stars_low": 2,
     "background_high": 2,
@@ -74,16 +80,30 @@ _HFR_SEED_LIGHTS = 1
 first light after a run sits within a tenth of those that follow."""
 _REFOCUS_CHECK_LIGHTS = 2
 """After an autofocus, lights this many in a row over the threshold against
-the lights before it hold `hfr_high`: the run landed off focus."""
+the focus before it hold `hfr_high`: the run landed off focus."""
 _PRE_FOCUS_LIGHTS = 3
 """The lights before an autofocus that the ones after it are checked against."""
 _CARRIED: frozenset[DegradationReason] = frozenset({"stars_low", "background_high"})
 """Reasons that outlast their setting dropping out or the target changing:
 cloud does not clear because the plan moved on. HFR starts again, since a new
 target or filter legitimately changes it."""
+_STABLE_LIGHTS = 3
+_STABLE_STARS = 0.2
+"""A star count seeded under a carried `stars_low` whose next three lights all
+stay within this fraction of it is a steady sky, which releases the verdict.
+On the captured clear nights a target sinking or rising moves the three
+lights after a seed by up to 17%; passing cloud moves a light by far more. A
+setting that fails it seeds again, so cloud thinning through its seed does
+not keep the verdict."""
+_SKY_LIKE_CLEAR = 1.5
+"""A sky seeded under a carried `background_high` within this multiple of the
+last clear-sky baseline of its filter, exposure, gain and offset, on any
+target, releases the verdict: the sky above the pedestal does not depend on
+the target."""
 
 
 type _Key = tuple[str | None, str | None, float | None, int | None, int | None]
+type _Camera = tuple[str | None, float | None, int | None, int | None]
 type _Test = Callable[[float, float], bool]
 
 
@@ -98,18 +118,31 @@ def _setting(frame: Frame) -> _Key:
     )
 
 
+def _camera(key: _Key) -> _Camera:
+    return key[1:]
+
+
 @dataclass(frozen=True, slots=True)
 class _Pedestal:
     adu: float
-    from_darks: bool
+    exact: bool
+    """From a bias-like frame, so the raw gate is not needed."""
 
 
-def _pedestals(
-    frames: Iterable[Frame],
-) -> dict[tuple[int | None, int | None], _Pedestal]:
-    """The bias pedestal at each gain and offset: the lowest median of the
-    session's bias, dark and dark flat frames, else the lowest of its lights'
-    darkest pixels.
+def _bias_like(frame: Frame) -> bool:
+    if frame.image_type in _BIAS_TYPES:
+        return True
+    return (
+        frame.exposure_time is not None
+        and frame.exposure_time <= _BIAS_LIKE_DARK_SECONDS
+    ) or (frame.temperature is not None and frame.temperature <= _COOLED_C)
+
+
+@dataclass(slots=True)
+class _Pedestals:
+    """The bias pedestal at each gain and offset, from the frames saved so far:
+    the lowest median of the bias, dark and dark flat frames, else the lowest
+    of the lights' darkest pixels.
 
     A narrowband light's darkest pixel sits below the pedestal and a broadband
     one's above it, so the fallback makes narrowband less sensitive and
@@ -117,17 +150,26 @@ def _pedestals(
     a hot-pixel map or a camera with no offset gives, makes it 0: the sky must
     then triple in raw ADU, which in practice disables the test.
     """
-    darks: dict[tuple[int | None, int | None], float] = {}
-    lights: dict[tuple[int | None, int | None], float] = {}
-    for frame in frames:
+
+    darks: dict[tuple[int | None, int | None], _Pedestal] = field(default_factory=dict)
+    lights: dict[tuple[int | None, int | None], float] = field(default_factory=dict)
+
+    def add(self, frame: Frame) -> None:
         key = (frame.gain, frame.offset)
         if frame.image_type in _DARK_TYPES and frame.median is not None:
-            darks[key] = min(darks.get(key, frame.median), frame.median)
+            lowest = self.darks.get(key)
+            if lowest is None or frame.median < lowest.adu:
+                self.darks[key] = _Pedestal(frame.median, exact=_bias_like(frame))
         elif frame.image_type == _LIGHT and frame.min is not None:
-            lights[key] = min(lights.get(key, frame.min), frame.min)
-    pedestals = {key: _Pedestal(adu, from_darks=False) for key, adu in lights.items()}
-    pedestals |= {key: _Pedestal(adu, from_darks=True) for key, adu in darks.items()}
-    return pedestals
+            self.lights[key] = min(self.lights.get(key, frame.min), frame.min)
+
+    def get(self, frame: Frame) -> _Pedestal | None:
+        key = (frame.gain, frame.offset)
+        if key in self.darks:
+            return self.darks[key]
+        if key in self.lights:
+            return _Pedestal(self.lights[key], exact=False)
+        return None
 
 
 def _stars_low(value: float, baseline: float) -> bool:
@@ -144,22 +186,42 @@ def _hfr_high(value: float, baseline: float) -> bool:
     return value > _HFR_HIGH * baseline
 
 
-def _background_tests(pedestal: _Pedestal) -> tuple[_Test, _Test]:
-    """Whether a sky reads too bright, and whether one reads clear again."""
+def _never(value: float, baseline: float) -> bool:
+    return False
 
-    def high(value: float, baseline: float) -> bool:
-        raw, raw_baseline = value + pedestal.adu, baseline + pedestal.adu
+
+@dataclass(frozen=True, slots=True)
+class _Sky:
+    """The background tests at one pedestal, over raw medians."""
+
+    pedestal: _Pedestal
+
+    def above(self, raw: float) -> float:
+        return raw - self.pedestal.adu
+
+    def high(self, raw: float, raw_baseline: float) -> bool:
+        value, baseline = self.above(raw), self.above(raw_baseline)
         return (
             baseline > 0
             and value > _BACKGROUND_HIGH * baseline
             and raw - raw_baseline > _BACKGROUND_MIN_RISE * raw_baseline
-            and (pedestal.from_darks or raw >= _BACKGROUND_RAW_HIGH * raw_baseline)
+            and (self.pedestal.exact or raw >= _BACKGROUND_RAW_HIGH * raw_baseline)
         )
 
-    def recovered(value: float, baseline: float) -> bool:
-        return value * _BACKGROUND_HIGH <= baseline
+    def recovered(self, raw: float, raw_baseline: float) -> bool:
+        return self.above(raw) * _BACKGROUND_HIGH <= self.above(raw_baseline)
 
-    return high, recovered
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """One light's reading for one reason, and its tests."""
+
+    value: float
+    """Raw: a star count, HFR, or median ADU including the pedestal."""
+    worse: _Test
+    recovered: _Test
+    shown: Callable[[float], float]
+    """As published: the sky above the pedestal at the time of judging."""
 
 
 @dataclass(slots=True)
@@ -199,6 +261,13 @@ class _Run:
             self.verdict.light, self.verdict.value = light, value
             self.verdict.baseline = baseline
 
+    def hold_from(
+        self, first: Frame, worse: int, light: Frame, value: float, baseline: float
+    ) -> None:
+        """Hold now, as `worse` lights in a row from `first` have read worse."""
+        self.worse_from, self.worse, self.clean = first, worse, 0
+        self.verdict = _Verdict(first.date, light, value, baseline)
+
     def drop(self) -> _Verdict | None:
         verdict, self.verdict = self.verdict, None
         self.worse = self.clean = 0
@@ -215,16 +284,19 @@ class _Track:
     baseline: float | None = None
     trusted: bool = True
     """Seeded while the reason did not hold, or judging HFR. A baseline seeded
-    under cloud is the cloud, and cannot say it has cleared."""
+    under cloud is the cloud, and cannot say on its own that it has cleared."""
+    since_seed: list[float] = field(default_factory=list)
+    """An untrusted star count's ratios to its baseline, for the steady-sky
+    release."""
     readings: list[float] = field(default_factory=list)
     before_focus: float | None = None
-    """The median of the lights before the newest autofocus, while the ones
-    after it are checked against it."""
+    """The focus before the newest autofocus, while the lights after it are
+    checked against it."""
     after_focus: list[tuple[Frame, float]] = field(default_factory=list)
 
     def reseed(self, seed_lights: int) -> None:
         self.seed_lights = seed_lights
-        self.seed, self.baseline = [], None
+        self.seed, self.baseline, self.since_seed = [], None, []
         self.run.drop()
 
 
@@ -243,13 +315,19 @@ class _Judge:
     """One reason, judged light by light through the session."""
 
     reason: DegradationReason
-    pedestals: dict[tuple[int | None, int | None], _Pedestal]
+    pedestals: _Pedestals
     tracks: dict[_Key, _Track] = field(default_factory=dict)
     across: _Run = field(init=False)
     carried: _Verdict | None = None
     spell: list[Frame] = field(default_factory=list)
     refocused: bool = False
     """Whether an autofocus has finished since the spell began."""
+    clear_skies: dict[_Camera, float] = field(default_factory=dict)
+    """The newest raw sky baseline seeded clear, per filter, exposure, gain and
+    offset, kept across spells."""
+    episode_since: datetime | None = None
+    """When the reason last began to hold, unbroken since: stable while one
+    verdict hands over to another, so an alert keyed on it does not repeat."""
 
     def __post_init__(self) -> None:
         self.across = _Run(_ACROSS_SETTINGS.get(self.reason, 0))
@@ -278,40 +356,53 @@ class _Judge:
             return
         self.across.drop()
         for track in self.tracks.values():
-            before = track.readings[-_PRE_FOCUS_LIGHTS:]
-            track.before_focus = median(before) if before else None
+            # Autofocus is often triggered by HFR rising, so the lights just
+            # before it can be the softest of the run.
+            focus = [*track.readings[-_PRE_FOCUS_LIGHTS:]]
+            before = median(focus) if focus else None
+            if track.baseline is not None:
+                before = (
+                    track.baseline if before is None else min(before, track.baseline)
+                )
+            track.before_focus = before
             track.after_focus = []
             track.reseed(_HFR_SEED_LIGHTS)
 
-    def tests(self, frame: Frame) -> tuple[float, _Test, _Test] | None:
-        """The light's reading, and whether it reads worse or recovered."""
+    def reading(self, frame: Frame) -> _Reading | None:
         if self.reason == "stars_low":
             if frame.stars is None:
                 return None
-            return float(frame.stars), _stars_low, _stars_recovered
+            return _Reading(float(frame.stars), _stars_low, _stars_recovered, float)
         if self.reason == "hfr_high":
             if frame.hfr is None:
                 return None
-            return frame.hfr, _hfr_high, lambda value, baseline: False
-        pedestal = self.pedestals.get((frame.gain, frame.offset))
+            return _Reading(frame.hfr, _hfr_high, _never, float)
+        pedestal = self.pedestals.get(frame)
         if pedestal is None or frame.median is None:
             return None
-        return frame.median - pedestal.adu, *_background_tests(pedestal)
+        sky = _Sky(pedestal)
+        return _Reading(frame.median, sky.high, sky.recovered, sky.above)
 
     def add(self, frame: Frame) -> None:
+        held = self.holds()
         self.spell.append(frame)
-        key = _setting(frame)
-        tests = self.tests(frame)
-        if tests is not None:
-            self._judge(key, frame, *tests)
+        reading = self.reading(frame)
+        if reading is not None:
+            self._judge(_setting(frame), frame, reading)
         active = {_setting(f) for f in self.spell[-_ACTIVE_LIGHTS:]}
         for setting, track in self.tracks.items():
             if setting not in active:
                 self.carry(track.run.drop())
+        if not self.holds():
+            if held:
+                self._retrust()
+            self.episode_since = None
+        elif self.episode_since is None:
+            verdict = self.verdict()
+            assert verdict is not None
+            self.episode_since = verdict.since
 
-    def _judge(
-        self, key: _Key, frame: Frame, value: float, worse: _Test, recovered: _Test
-    ) -> None:
+    def _judge(self, key: _Key, frame: Frame, reading: _Reading) -> None:
         track = self.tracks.get(key)
         if track is None:
             seed = (
@@ -320,48 +411,92 @@ class _Judge:
                 else _BASELINE_LIGHTS
             )
             track = self.tracks[key] = _Track(_Run(_PERSISTENCE[self.reason]), seed)
+        value = reading.value
         track.readings.append(value)
         if track.before_focus is not None and self._landed_off_focus(
             track, frame, value
         ):
             return
         if track.baseline is None:
-            self._seed(track, value)
+            self._seed(key, track, value, reading)
             return
 
-        is_worse = worse(value, track.baseline)
-        track.run.judge(frame, value, track.baseline, is_worse)
+        is_worse = reading.worse(value, track.baseline)
+        shown, shown_baseline = reading.shown(value), reading.shown(track.baseline)
+        track.run.judge(frame, shown, shown_baseline, is_worse)
         if track.trusted:
             if self.reason in _ACROSS_SETTINGS:
-                self.across.judge(frame, value, track.baseline, is_worse)
+                self.across.judge(frame, shown, shown_baseline, is_worse)
             if self.carried is not None and track.run.clean >= _CLEAR_LIGHTS:
-                self._clear_carried()
-        elif self.carried is not None and recovered(value, track.baseline):
-            self._clear_carried()
-            track.reseed(track.seed_lights)
-            self._seed(track, value)
+                self._release(trust=False)
+        elif self.holds():
+            if reading.recovered(value, track.baseline):
+                self._release(trust=False)
+                track.reseed(track.seed_lights)
+                self._seed(key, track, value, reading)
+            elif self.reason == "background_high":
+                if self._sky_like_clear(key, value, reading):
+                    self._release(trust=True)
+            elif self.reason == "stars_low":
+                self._steady(track, value)
 
-    def _seed(self, track: _Track, value: float) -> None:
+    def _seed(self, key: _Key, track: _Track, value: float, reading: _Reading) -> None:
         track.seed.append(value)
-        if len(track.seed) == track.seed_lights:
-            track.baseline = median(track.seed)
-            # HFR is a setting's own focus, so it is never carried to one
-            # seeded under another's soft stars.
-            track.trusted = self.reason not in _CARRIED or not self.holds()
+        if len(track.seed) < track.seed_lights:
+            return
+        track.baseline = median(track.seed)
+        track.trusted = self.reason not in _CARRIED or not self.holds()
+        if self.reason != "background_high":
+            return
+        if track.trusted:
+            self.clear_skies[_camera(key)] = track.baseline
+        elif self._sky_like_clear(key, track.baseline, reading):
+            self._release(trust=True)
 
-    def _clear_carried(self) -> None:
-        """The sky has cleared, so a baseline seeded under the verdict is
-        seeded again from the next light.
+    def _sky_like_clear(self, key: _Key, raw: float, reading: _Reading) -> bool:
+        clear = self.clear_skies.get(_camera(key))
+        if clear is None:
+            return False
+        return reading.shown(raw) <= _SKY_LIKE_CLEAR * reading.shown(clear)
+
+    def _steady(self, track: _Track, value: float) -> None:
+        """A star count steady since its seed releases the verdict; one that
+        is not seeds again, as cloud may have been thinning through it.
+        """
+        assert track.baseline is not None
+        track.since_seed.append(value / track.baseline)
+        if len(track.since_seed) < _STABLE_LIGHTS:
+            return
+        if all(abs(ratio - 1) <= _STABLE_STARS for ratio in track.since_seed):
+            self._release(trust=True)
+        else:
+            track.reseed(track.seed_lights)
+
+    def _release(self, *, trust: bool) -> None:
+        """The sky has shown clear, so every verdict ends; a setting still
+        clouded holds again on its next lights. With `trust`, the evidence is
+        that the baselines seeded under the verdicts are a clear sky.
         """
         self.carried = None
         self.across.drop()
+        for track in self.tracks.values():
+            track.run.drop()
+        if trust:
+            for track in self.tracks.values():
+                track.trusted = True
+                track.since_seed = []
+
+    def _retrust(self) -> None:
+        """The reason no longer holds, so a baseline seeded under it is seeded
+        again: as the cloud, it would hide the next.
+        """
         for track in self.tracks.values():
             if not track.trusted:
                 track.reseed(track.seed_lights)
 
     def _landed_off_focus(self, track: _Track, frame: Frame, value: float) -> bool:
-        """Checks the first lights after an autofocus against those before it;
-        True once they hold `hfr_high` from the first of them.
+        """Checks the first lights after an autofocus against the focus before
+        it; True once they hold `hfr_high` from the first of them.
         """
         assert track.before_focus is not None
         track.after_focus.append((frame, value))
@@ -372,9 +507,7 @@ class _Judge:
         if not all(_hfr_high(v, before) for _, v in after):
             return False
         track.seed, track.baseline = [], before
-        track.run.worse, track.run.clean = len(after), 0
-        track.run.worse_from = after[0][0]
-        track.run.verdict = _Verdict(after[0][0].date, frame, value, before)
+        track.run.hold_from(after[0][0], len(after), frame, value, before)
         return True
 
     def verdict(self) -> _Verdict | None:
@@ -387,8 +520,7 @@ class _Judge:
 
 
 def degradations(
-    lights: Sequence[Frame],
-    frames: Iterable[Frame],
+    frames: Sequence[Frame],
     refocused: Sequence[datetime],
     *,
     judge_hfr: bool = True,
@@ -396,18 +528,19 @@ def degradations(
     """Each reason the session's lights hold, in order of precedence, judged
     on the newest setting that holds it.
 
-    `lights` are in the order they were saved, `frames` every frame of the
-    session, for the pedestal, and `refocused` when each autofocus finished,
-    sorted. Without every autofocus to place HFR's baselines, `judge_hfr`
-    false withholds `hfr_high`.
+    `frames` are the session's, in the order they were saved, and `refocused`
+    when each autofocus finished, sorted. Each light is judged with the
+    pedestal known from the frames before it. Without every autofocus to place
+    HFR's baselines, `judge_hfr` false withholds `hfr_high`.
 
     A reason holds once a setting reads worse for its persistence, and clears
     once it reads clean twice in a row. `stars_low` and `background_high`
-    outlast their setting dropping out and the target changing; a setting
-    seeded while one held cannot clear it, except by reading the inverse of
-    its threshold better than its own baseline.
+    outlast their setting dropping out and the target changing, until the
+    sky shows clear: a setting seeded before them reads clean, or one seeded
+    under them reads the inverse of its threshold better, a steady star count
+    or a sky like a clear one.
     """
-    pedestals = _pedestals(frames)
+    pedestals = _Pedestals()
     judges = [
         _Judge(reason, pedestals)
         for reason in _PERSISTENCE
@@ -415,27 +548,31 @@ def degradations(
     ]
     autofocus = iter(refocused)
     pending = next(autofocus, None)
-    for light in lights:
+    for frame in frames:
+        pedestals.add(frame)
+        if frame.image_type != _LIGHT:
+            continue
         for judge in judges:
-            if judge.spell and judge.spell[-1].target_name != light.target_name:
+            if judge.spell and judge.spell[-1].target_name != frame.target_name:
                 judge.new_spell()
-        while pending is not None and pending <= light.date:
+        while pending is not None and pending <= frame.date:
             for judge in judges:
                 judge.refocus()
             pending = next(autofocus, None)
         for judge in judges:
-            judge.add(light)
+            judge.add(frame)
 
     found = []
     for judge in judges:
         verdict = judge.verdict()
         if verdict is not None:
+            assert judge.episode_since is not None
             found.append(
                 FrameDegradation(
                     reason=judge.reason,
                     target_name=verdict.light.target_name,
                     filter_name=verdict.light.filter_name,
-                    since=verdict.since,
+                    since=judge.episode_since,
                     value=verdict.value,
                     baseline=verdict.baseline,
                 )

@@ -11,11 +11,14 @@ blueprint:
     for HFR, or as many in a row across interleaved filters, and clears after
     two read clean. Each light is judged against its own filter's lights.
 
-    It alerts when a reason chosen below starts to hold, at most once per
-    cooldown, naming the target, filter and reading. Under the moon a
-    narrowband imager may leave the sky background out; cloud or soft stars
-    still alert. Home Assistant restarting, or N.I.N.A. coming back after an
-    outage, does not repeat an alert.
+    It alerts on each reason chosen below that began after the last alert,
+    at most once per cooldown, naming the target, filter and reading. A
+    reason that begins inside the cooldown alerts once it ends, if it still
+    holds; one that holds on is never repeated. Under the moon a narrowband
+    imager may leave the sky background out; cloud or soft stars still alert.
+    Home Assistant restarting does not repeat an alert, and a reason that
+    began while N.I.N.A. was unreachable alerts within a minute of it being
+    back.
   domain: automation
   author: dgivens
   homeassistant:
@@ -80,33 +83,38 @@ variables:
   frames_degraded: !input frames_degraded
   alert_reasons: !input alert_reasons
   cooldown_minutes: !input cooldown_minutes
-  # The first chosen reason that holds now and did not before this trigger.
-  reason: >-
-    {% set before = (trigger.from_state.attributes.reasons
-                     if trigger.from_state is not none else none) or [] %}
-    {{ (state_attr(frames_degraded, 'reasons') or [])
-       | select('in', alert_reasons) | reject('in', before) | first
-       | default(none) }}
+  # The chosen reasons that began after the last alert, in precedence order.
+  started: >-
+    {%- set last = as_timestamp(this.attributes.last_triggered, 0) -%}
+    {%- set ns = namespace(reasons=[]) -%}
+    {%- for d in state_attr(frames_degraded, 'degradations') or [] -%}
+      {%- if d.reason in alert_reasons and as_timestamp(d.since, 0) > last -%}
+        {%- set ns.reasons = ns.reasons + [d.reason] -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {{ ns.reasons }}
 
+# A reason held while the cooldown runs out alerts at the next minute, whether
+# or not lights still arrive.
 triggers:
   - trigger: state
     entity_id: !input frames_degraded
-    to: "on"
-  - trigger: state
-    entity_id: !input frames_degraded
-    attribute: reasons
+    attribute: degradations
+  - trigger: time_pattern
+    minutes: "/1"
 
 conditions:
   # Not a state restored after a restart, nor one back after an outage.
   - condition: template
     value_template: >
-      {{ trigger.from_state is not none
-         and trigger.from_state.state not in ['unavailable', 'unknown'] }}
+      {{ trigger.platform == 'time_pattern'
+         or (trigger.from_state is not none
+             and trigger.from_state.state not in ['unavailable', 'unknown']) }}
   - condition: state
     entity_id: !input frames_degraded
     state: "on"
   - condition: template
-    value_template: "{{ reason is not none }}"
+    value_template: "{{ started | count > 0 }}"
   - alias: "No alert inside the cooldown"
     condition: template
     value_template: >
@@ -115,34 +123,33 @@ conditions:
          or as_timestamp(now()) - as_timestamp(last) >= cooldown_minutes * 60 }}
 
 actions:
-  - variables:
-      reading: >-
-        {% set d = state_attr(frames_degraded, 'degradations')
-                   | selectattr('reason', 'eq', reason) | first %}
-        {{ {'target': d.target, 'filter': d.filter, 'value': d.value,
-            'baseline': d.baseline, 'ratio': d.ratio,
-            'since': as_timestamp(d.since, 0) | timestamp_custom('%H:%M')} }}
-      lights: >-
-        {{ (reading.filter ~ ' ' if reading.filter else '') ~ 'lights'
-           ~ (' of ' ~ reading.target if reading.target else '') }}
   - action: notify.send_message
     target:
       entity_id: !input notify_target
     data:
       title: >-
-        {{ {'stars_low': '☁️ Star count down',
-            'background_high': '🌕 Sky background up',
-            'hfr_high': '🔭 Stars soft'}[reason] }}
+        {%- set titles = {'stars_low': '☁️ Star count down',
+                          'background_high': '🌕 Sky background up',
+                          'hfr_high': '🔭 Stars soft'} -%}
+        {%- set ns = namespace(titles=[]) -%}
+        {%- for reason in started -%}
+          {%- set ns.titles = ns.titles + [titles[reason]] -%}
+        {%- endfor -%}
+        {{ ns.titles | join(' · ') }}
       message: >-
-        {% if reason == 'stars_low' %}
-        The {{ lights }} have {{ reading.value | int }} stars against
-        {{ reading.baseline | int }} at the start, since {{ reading.since }}.
-        Cloud or dew?
-        {% elif reason == 'background_high' %}
-        The {{ lights }} have a sky {{ reading.ratio | round(1) }}× as bright as
-        at the start, since {{ reading.since }}. The moon, dawn or lit cloud?
+        {% for d in state_attr(frames_degraded, 'degradations')
+                    | selectattr('reason', 'in', started) %}
+        {% set lights = (d.filter ~ ' ' if d.filter else '') ~ 'lights'
+                        ~ (' of ' ~ d.target if d.target else '') %}
+        {% set since = as_timestamp(d.since, 0) | timestamp_custom('%H:%M') %}
+        {% if d.reason == 'stars_low' %}
+        The {{ lights }} have {{ d.value | int }} stars against
+        {{ d.baseline | int }} at the start, since {{ since }}. Cloud or dew?
+        {% elif d.reason == 'background_high' %}
+        The {{ lights }} have a sky {{ d.ratio | round(1) }}× as bright as at
+        the start, since {{ since }}. The moon, dawn or lit cloud?
         {% else %}
-        The {{ lights }} have an HFR of {{ reading.value | round(2) }} px
-        against {{ reading.baseline | round(2) }}, since {{ reading.since }}.
-        Focus or seeing?
+        The {{ lights }} have an HFR of {{ d.value | round(2) }} px against
+        {{ d.baseline | round(2) }}, since {{ since }}. Focus or seeing?
         {% endif %}
+        {% endfor %}

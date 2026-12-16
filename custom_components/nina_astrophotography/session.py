@@ -389,7 +389,6 @@ def fold(
         by_filter=_breakdown(lights, lambda f: f.filter_name),
         autofocus=autofocus,
         degraded=degradations(
-            lights,
             session_frames,
             sorted(e.time for e in session_events if e.name == _AUTOFOCUS_FINISHED),
             judge_hfr=events_missing_since is None,
