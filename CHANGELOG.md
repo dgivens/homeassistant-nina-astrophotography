@@ -20,12 +20,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   once the sequence has stopped, while N.I.N.A. is unreachable, when the
   device comes back within a minute, and for the flat panel unless you add
   it.
+
+### Changed
+
 - **A device dropping makes the integration read the sequence again** (#445),
   so `binary_sensor.<instance>_sequencer_running`'s `area` shows an End area
   that disconnects within about half a minute, rather than five minutes on
   an idle rig.
-
-### Changed
 
 - **The README's dashboard and card screenshots come from a real Home
   Assistant dashboard watching a live rig** (#453). They show M 45

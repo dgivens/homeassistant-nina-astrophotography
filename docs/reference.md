@@ -527,7 +527,8 @@ disagree for hours:
   attribute says which of the sequence's areas is running: `start`, `targets`
   or `end`, or none. `area_since` is when a read first showed that area. Both
   come from the sequence, which is read every 30 seconds while imaging, every
-  5 minutes otherwise, and when the mount parks and a minute after, so
+  5 minutes otherwise, when the mount parks and a minute after, and when a
+  device disconnects, so
   `area_since` can be up to one read late. A Home Assistant restart resets
   `area_since` to the first read after it.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`

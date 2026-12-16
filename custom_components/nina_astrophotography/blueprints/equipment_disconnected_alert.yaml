@@ -126,6 +126,11 @@ variables:
   equipment: !input equipment
   watched: !input watched
   rig: "{{ config_entry_id(sequencer_running) }}"
+  labels: >-
+    {{ {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
+        'filter_wheel': 'Filter Wheel', 'guider': 'Guider', 'rotator': 'Rotator',
+        'dome': 'Dome', 'flat_device': 'Flat Panel', 'weather': 'Weather',
+        'safety_monitor': 'Safety Monitor', 'switch_device': 'Switch'} }}
   # The device kind an event names, as the integration names its devices.
   event_kind: >-
     {%- if trigger.id == 'event' -%}
@@ -149,13 +154,9 @@ variables:
       {%- endfor -%}
       {{- ns.kind -}}
     {%- endmacro -%}
-    {%- set labels = {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
-        'filter_wheel': 'Filter Wheel', 'guider': 'Guider', 'rotator': 'Rotator',
-        'dome': 'Dome', 'flat_device': 'Flat Panel', 'weather': 'Weather',
-        'safety_monitor': 'Safety Monitor', 'switch_device': 'Switch'} -%}
     {%- if trigger.id == 'event' -%}
       {{ [{'kind': event_kind,
-           'name': trigger.event.data.instance ~ ' ' ~ labels.get(event_kind, event_kind),
+           'name': trigger.event.data.instance ~ ' ' ~ labels.get(event_kind, 'Equipment'),
            'at': as_timestamp(trigger.event.data.time, 0)}] }}
     {%- else -%}
       {%- if trigger.id == 'unavailable' -%}
@@ -190,11 +191,6 @@ variables:
       {{ ns.out }}
     {%- endif -%}
   in_end_area: "{{ state_attr(sequencer_running, 'area') == 'end' }}"
-  # What the device sends on coming back, from this rig.
-  reconnected_event: >-
-    {{ trigger.event.event_type | replace('_disconnected', '_connected')
-       if trigger.id == 'event' else 'nina_event' }}
-  event_entry: "{{ trigger.event.data.entry_id if trigger.id == 'event' else '' }}"
 
 triggers:
   # Every rig fires these; the conditions keep this rig's, and the equipment
@@ -277,18 +273,23 @@ actions:
   # sequence reads running, and an End area just begun reads Targets.
   # N.I.N.A. closing also disconnects everything before it stops answering.
   # The entity triggers have already held for their minute, so they do not
-  # wait. These steps sit at the top level: a condition that fails inside a
-  # branch ends only the branch.
-  - wait_for_trigger:
-      - trigger: event
-        event_type: "{{ reconnected_event }}"
-        event_data:
-          entry_id: "{{ event_entry }}"
-    timeout: "{{ 60 if trigger.id == 'event' else 0 }}"
-
-  - alias: "The device has not come back"
-    condition: template
-    value_template: "{{ not wait.trigger }}"
+  # wait. The gates after it sit at the top level: a condition that fails
+  # inside a branch ends only the branch.
+  - if:
+      - condition: trigger
+        id: event
+    then:
+      - wait_for_trigger:
+          - trigger: event
+            event_type: >-
+              {{ trigger.event.event_type | replace('_disconnected', '_connected') }}
+            event_data:
+              entry_id: "{{ trigger.event.data.entry_id }}"
+        timeout: "00:01:00"
+      # `stop` ends the whole run, unlike a condition inside a branch.
+      - if: "{{ wait.trigger is not none }}"
+        then:
+          - stop: "The device came back"
 
   - condition: state
     entity_id: !input rig_reachable
@@ -307,11 +308,7 @@ actions:
       sequence:
         - variables:
             label: >-
-              {{ {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
-                  'filter_wheel': 'Filter Wheel', 'guider': 'Guider',
-                  'rotator': 'Rotator', 'dome': 'Dome', 'flat_device': 'Flat Panel',
-                  'weather': 'Weather', 'safety_monitor': 'Safety Monitor',
-                  'switch_device': 'Switch'}.get(repeat.item.kind, 'Equipment') }}
+              {{ labels.get(repeat.item.kind, 'Equipment') }}
             consequence: >-
               {{ {'camera': 'No frames are being taken.',
                   'mount': 'It tracks on past the meridian with no flip, toward the pier or its limit, and N.I.N.A. can no longer slew or park it.',
