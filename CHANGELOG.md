@@ -4,6 +4,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **The `imaging_session` fixtures capture the real rig mid-session on every
+  endpoint the integration polls** (#PR): Target Scheduler imaging, guiding,
+  cooling, live stacking and an autofocus run, the guide graph and a profile
+  carrying the site included, on Advanced API 2.2.15.4.
+
 ## [2.15.0] - 2026-12-15
 
 ### Added

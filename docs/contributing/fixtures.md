@@ -87,11 +87,12 @@ RangeStartMechanicalPosition}` (field by field: the section also names the
 rotator driver). `PROFILE_ALLOWLIST` in `tests/redaction.py` is the
 list itself. Never denylist it: its secret surface is too large to redact
 confidently, and it held a live `WeatherUndergroundAPIKey` on a trial capture.
-The real rig's profile fixtures predate the astrometry and dome fields, so none
-of them carries a site. Every `simulator_*_profile.json` fixture carries the
-simulator profile's `AstrometrySettings`. `DomeSettings` and `RotatorSettings`
-appear only in simulator captures taken since each joined the allowlist, so
-the older ones lack one or both.
+Of the real rig's profile fixtures, only `imaging_session_profile.json` carries
+the site, the dome interlocks and the rotator range; the others predate those
+fields. Every `simulator_*_profile.json` fixture carries the simulator
+profile's `AstrometrySettings`. `DomeSettings` and `RotatorSettings` appear in
+the simulator captures taken since each joined the allowlist, so the older ones
+lack one or both.
 
 The corpus needs **states**, not one snapshot — imaging, dawn flats (calibration
 sentinels), before the first sub, equipment disconnected, sequence complete,
