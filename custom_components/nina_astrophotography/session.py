@@ -12,17 +12,19 @@ tag, never by clearing.
 from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from itertools import pairwise
-from math import fsum
+from itertools import pairwise, takewhile
+from math import fsum, sqrt
 from operator import attrgetter
-from statistics import fmean
+from statistics import fmean, median
 
 from .api.models import (
     AutoFocusFailure,
     AutoFocusReport,
     AutoFocusState,
+    DegradationReason,
     FlipReading,
     Frame,
+    FrameDegradation,
     MeridianFlip,
     NinaEvent,
     SessionStats,
@@ -105,6 +107,7 @@ _NOTHING = SessionStats(
     by_target=(),
     by_filter=(),
     autofocus=AutoFocusState(last_finished_at=None, running_since=None, failure=None),
+    degraded=None,
 )
 
 
@@ -312,6 +315,178 @@ def _autofocus(
     )
 
 
+# A light is judged against the median of the first lights of its setting —
+# target, filter, exposure, gain and offset — so every test is a ratio within
+# one camera setting, whatever the pixel scale, bit depth or star detector.
+_BASELINE_LIGHTS = 3
+"""One soft or clouded light cannot set the baseline."""
+_STARS_LOW = 0.5
+"""Cloud or dew. Seeing, focus and a sinking target move a count by a fifth or
+so."""
+_STARS_SIGMA = 3.0
+"""The drop must also clear three Poisson sigmas, so a field of a few dozen
+stars, common through a narrowband filter, does not fire on its own noise."""
+_HFR_HIGH = 1.3
+"""Focus or seeing. A steady run scatters by a few percent, its worst single
+light by about a tenth."""
+_BACKGROUND_HIGH = 3.0
+"""The moon, dawn or lit cloud, in ADU above the pedestal. A target sinking
+toward the horizon can double it."""
+_BACKGROUND_MIN_RISE = 0.05
+"""The median must also rise by this fraction of itself, so a sky a few ADU
+above the pedestal does not fire on the median's whole-ADU steps."""
+_PERSISTENCE: dict[DegradationReason, int] = {
+    "stars_low": 2,
+    "background_high": 2,
+    "hfr_high": 3,
+}
+"""Consecutive lights of one setting judged worse before a reason counts, in
+the order reasons take precedence. One passing cloud costs a light, not an
+alert; HFR waits out a gust or a burst of bad seeing."""
+_ACTIVE_LIGHTS = 8
+"""A setting's verdict counts while one of its lights is among the target's
+newest this many: every filter of a frame-by-frame interleave stays in, and a
+filter the plan has finished with drops out."""
+_DARK_TYPES = frozenset({"BIAS", "DARK", "DARKFLAT"})
+
+type _Setting = tuple[str | None, float | None, int | None, int | None]
+type _Series = list[tuple[Frame, float]]
+type _Worse = Callable[[float, float], bool]
+"""Whether a reading is worse than its baseline."""
+
+
+def _setting(frame: Frame) -> _Setting:
+    return (frame.filter_name, frame.exposure_time, frame.gain, frame.offset)
+
+
+def _pedestal(
+    frames: Iterable[Frame], gain: int | None, offset: int | None
+) -> float | None:
+    """The bias pedestal at this gain and offset, estimated as the lowest of
+    the session's darkest light pixels and dark frame medians.
+
+    A narrowband light's darkest pixel sits below the pedestal, which only
+    makes the background test less sensitive. A night of broadband lights
+    alone has its darkest pixels above it, which overstates a rise.
+    """
+    readings = (
+        frame.min if frame.image_type == _LIGHT else frame.median
+        for frame in frames
+        if frame.gain == gain
+        and frame.offset == offset
+        and (frame.image_type == _LIGHT or frame.image_type in _DARK_TYPES)
+    )
+    return min((r for r in readings if r is not None), default=None)
+
+
+def _stars_low(value: float, baseline: float) -> bool:
+    return value < _STARS_LOW * baseline and baseline - value > _STARS_SIGMA * sqrt(
+        baseline
+    )
+
+
+def _hfr_high(value: float, baseline: float) -> bool:
+    return value > _HFR_HIGH * baseline
+
+
+def _readings(
+    reason: DegradationReason,
+    lights: Sequence[Frame],
+    frames: Sequence[Frame],
+    refocused: datetime | None,
+) -> tuple[_Series, _Worse] | None:
+    """One setting's readings for `reason`, oldest first, and the test that
+    finds one worse than its baseline; None where the setting has none.
+
+    HFR counts only lights since the newest autofocus, which moves focus.
+    Stars and background keep their baseline through one, so a run accepted in
+    thin cloud does not adopt the cloud.
+    """
+    if reason == "stars_low":
+        return [(f, float(f.stars)) for f in lights if f.stars is not None], _stars_low
+    if reason == "hfr_high":
+        return [
+            (f, f.hfr)
+            for f in lights
+            if f.hfr is not None and (refocused is None or f.date > refocused)
+        ], _hfr_high
+    pedestal = _pedestal(frames, lights[-1].gain, lights[-1].offset)
+    if pedestal is None:
+        return None
+
+    def background_high(value: float, baseline: float) -> bool:
+        return (
+            baseline > 0
+            and value > _BACKGROUND_HIGH * baseline
+            and value - baseline > _BACKGROUND_MIN_RISE * (baseline + pedestal)
+        )
+
+    return [
+        (f, f.median - pedestal) for f in lights if f.median is not None
+    ], background_high
+
+
+def _worse_run(
+    series: _Series, worse: _Worse, persistence: int
+) -> tuple[Frame, float] | None:
+    """The first light of the newest run judged worse, and the baseline; None
+    until that run is `persistence` lights long.
+    """
+    if len(series) < _BASELINE_LIGHTS + persistence:
+        return None
+    baseline = median(value for _, value in series[:_BASELINE_LIGHTS])
+    run = list(
+        takewhile(
+            lambda reading: worse(reading[1], baseline),
+            reversed(series[_BASELINE_LIGHTS:]),
+        )
+    )
+    return (run[-1][0], baseline) if len(run) >= persistence else None
+
+
+def _degradation(
+    lights: Sequence[Frame], frames: Sequence[Frame], refocused: datetime | None
+) -> FrameDegradation | None:
+    """How the newest target's lights have degraded, or None.
+
+    Lights are compared within a setting, never along a run of consecutive
+    frames, since filters are interleaved by hand as well as by Target
+    Scheduler. The target's baselines start again when it changes, as a target
+    returned to is at another altitude under another sky. Where reasons
+    compete, cloud outranks a bright sky, which outranks soft stars; then the
+    setting shot most recently.
+    """
+    if not lights:
+        return None
+    target = lights[-1].target_name
+    newest_first = list(takewhile(lambda f: f.target_name == target, reversed(lights)))
+    active = {_setting(f) for f in newest_first[:_ACTIVE_LIGHTS]}
+    settings: dict[_Setting, list[Frame]] = {}
+    for frame in reversed(newest_first):
+        if _setting(frame) in active:
+            settings.setdefault(_setting(frame), []).append(frame)
+    current = sorted(settings.values(), key=lambda s: s[-1].identity, reverse=True)
+
+    for reason, persistence in _PERSISTENCE.items():
+        for members in current:
+            readings = _readings(reason, members, frames, refocused)
+            if readings is None:
+                continue
+            series, worse = readings
+            found = _worse_run(series, worse, persistence)
+            if found is not None:
+                first, baseline = found
+                return FrameDegradation(
+                    reason=reason,
+                    target_name=target,
+                    filter_name=members[-1].filter_name,
+                    since=first.date,
+                    value=series[-1][1],
+                    baseline=baseline,
+                )
+    return None
+
+
 def _of_session(
     report: AutoFocusReport | None, start: datetime
 ) -> AutoFocusReport | None:
@@ -361,6 +536,13 @@ def fold(
     session_frames = sorted((f for f in kept_frames if f.date >= start), key=_IDENTITY)
     lights = [f for f in session_frames if f.image_type == _LIGHT]
     hfrs = [f.hfr for f in lights if f.hfr is not None]
+    autofocus = _autofocus(
+        (e for e in kept_events if e.time >= start),
+        _of_session(autofocus_report, start),
+        moment,
+        threshold=r_squared_threshold,
+        missing_since=events_missing_since,
+    )
 
     return SessionStats(
         session_start=start,
@@ -376,13 +558,8 @@ def fold(
         recent_lights=tuple(lights[-_RECENT_LIGHTS_LIMIT:]),
         by_target=_breakdown(lights, lambda f: f.target_name),
         by_filter=_breakdown(lights, lambda f: f.filter_name),
-        autofocus=_autofocus(
-            (e for e in kept_events if e.time >= start),
-            _of_session(autofocus_report, start),
-            moment,
-            threshold=r_squared_threshold,
-            missing_since=events_missing_since,
-        ),
+        autofocus=autofocus,
+        degraded=_degradation(lights, session_frames, autofocus.last_finished_at),
     )
 
 

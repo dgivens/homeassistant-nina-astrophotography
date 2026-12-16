@@ -85,6 +85,29 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
     }
 
 
+def _degradation(data: NinaData) -> Mapping[str, Any]:
+    """What degraded, and in which target and filter, since when.
+
+    `reason`: `stars_low` (cloud or dew), `background_high` (the moon, dawn or
+    lit cloud) or `hfr_high` (focus or seeing). `value` is the newest light's
+    star count, HFR in pixels, or median ADU above the estimated pedestal, and
+    `baseline` the same reading for the setting's first lights.
+    """
+    degraded = data.session.degraded
+    if degraded is None:
+        return dict.fromkeys(
+            ("reason", "target", "filter", "since", "value", "baseline")
+        )
+    return {
+        "reason": degraded.reason,
+        "target": degraded.target_name,
+        "filter": degraded.filter_name,
+        "since": degraded.since,
+        "value": degraded.value,
+        "baseline": degraded.baseline,
+    }
+
+
 def _flip_slew(data: NinaData) -> Mapping[str, Any]:
     """`slews_at`: when the flip's wait ends, estimated from the last tracked
     countdown; `None` outside a flip, or where nothing places it.
@@ -237,6 +260,17 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         # and a camera warming up are the plan rather than a stall, for as
         # long as `area_since` says is reasonable.
         attributes=lambda data: {"area": data.area, "area_since": data.area_since},
+    ),
+    NinaBinarySensorDescription(
+        key="frames_degraded",
+        translation_key="frames_degraded",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        kind=None,
+        # The newest lights against earlier ones of their own target, filter,
+        # exposure, gain and offset. It holds until a light of that filter
+        # clears it, the filter drops out of use, or the target changes.
+        value=lambda data: data.session.degraded is not None,
+        attributes=_degradation,
     ),
     NinaBinarySensorDescription(
         key="scheduler_waiting",

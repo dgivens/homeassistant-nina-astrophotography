@@ -1,0 +1,141 @@
+blueprint:
+  name: "N.I.N.A. – Frames Degraded"
+  description: >
+    Notifies when the newest lights have fallen well short of the first lights
+    of their own target, filter, exposure, gain and offset: under half the star
+    count (cloud or dew), the sky background three times as bright (the moon,
+    dawn or lit cloud), or HFR up by 30% (focus or seeing). Frames keep
+    arriving through all three, so the stall alert stays quiet while the
+    night's subs are lost.
+
+    A reason must hold for two lights of one filter in a row, three for HFR,
+    before the sensor turns on. The baselines start again when the target
+    changes, and HFR's after each autofocus too. Each filter is judged
+    against its own lights, so interleaved filters stay apart. Under the moon a
+    narrowband imager may leave the sky background out of the reasons below.
+
+    It alerts once each time the sensor turns on, and again when the reason
+    changes, at most once per cooldown.
+  domain: automation
+  author: dgivens
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    rig:
+      name: Rig
+      icon: mdi:telescope
+      input:
+        frames_degraded:
+          name: Frames degraded
+          description: The rig's "Frames degraded" sensor.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: problem
+
+    settings:
+      name: Settings
+      icon: mdi:cog
+      input:
+        reasons:
+          name: Alert on
+          default:
+            - stars_low
+            - background_high
+            - hfr_high
+          selector:
+            select:
+              multiple: true
+              options:
+                - label: Star count down (cloud or dew)
+                  value: stars_low
+                - label: Sky background up (the moon, dawn or lit cloud)
+                  value: background_high
+                - label: HFR up (focus or seeing)
+                  value: hfr_high
+        cooldown_minutes:
+          name: Cooldown between alerts
+          description: >
+            The least time between two alerts while the frames stay degraded
+            and the reason changes. Frames that recover and degrade again
+            alert at once.
+          default: 30
+          selector:
+            number:
+              min: 5
+              max: 240
+              mode: box
+              unit_of_measurement: min
+        notify_target:
+          name: Notify
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+
+mode: single
+max_exceeded: silent
+
+variables:
+  frames_degraded: !input frames_degraded
+  reasons: !input reasons
+  cooldown_minutes: !input cooldown_minutes
+  reason: "{{ state_attr(frames_degraded, 'reason') }}"
+  target: "{{ state_attr(frames_degraded, 'target') }}"
+  filter: "{{ state_attr(frames_degraded, 'filter') }}"
+  value: "{{ state_attr(frames_degraded, 'value') }}"
+  baseline: "{{ state_attr(frames_degraded, 'baseline') }}"
+  lights: >-
+    {{ (filter ~ ' ' if filter else '') ~ 'lights'
+       ~ (' of ' ~ target if target else '') }}
+  since: >-
+    {{ as_timestamp(state_attr(frames_degraded, 'since'), 0)
+       | timestamp_custom('%H:%M') }}
+
+triggers:
+  - trigger: state
+    entity_id: !input frames_degraded
+    to: "on"
+  # Cloud arriving under a moon already reported, or muted, changes only the
+  # reason.
+  - trigger: state
+    entity_id: !input frames_degraded
+    attribute: reason
+
+conditions:
+  - condition: state
+    entity_id: !input frames_degraded
+    state: "on"
+  - condition: template
+    value_template: "{{ reason in reasons }}"
+  - alias: "A new spell of degraded frames, or the cooldown has passed"
+    condition: template
+    value_template: >
+      {% set last = this.attributes.last_triggered %}
+      {{ last is none
+         or as_timestamp(last) < as_timestamp(states[frames_degraded].last_changed)
+         or as_timestamp(now()) - as_timestamp(last) >= cooldown_minutes * 60 }}
+
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: >-
+        {{ {'stars_low': '☁️ Star count down',
+            'background_high': '🌕 Sky background up',
+            'hfr_high': '🔭 Stars soft'}[reason] }}
+      message: >-
+        {% if reason == 'stars_low' %}
+        The {{ lights }} have {{ value | int }} stars against
+        {{ baseline | int }} at the start, since {{ since }}. Cloud or dew?
+        {% elif reason == 'background_high' %}
+        The {{ lights }} have a sky {{ value | round }} ADU above the
+        pedestal against {{ baseline | round }} at the start, since
+        {{ since }}. The moon, dawn or lit cloud?
+        {% else %}
+        The {{ lights }} have an HFR of {{ value | round(2) }} px against
+        {{ baseline | round(2) }} after the last autofocus or the start, since
+        {{ since }}. Focus or seeing?
+        {% endif %}

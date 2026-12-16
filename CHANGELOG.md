@@ -40,6 +40,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   reads `unknown` both for a rate outside the mount's options and for
   tracking off on a mount that lists no `Stopped`; the attribute tells them
   apart.
+- **`binary_sensor.<instance>_frames_degraded` turns on when the newest lights
+  fall well short of earlier ones of the same target, filter, exposure, gain
+  and offset, and the Frames Degraded blueprint notifies on it** (#448). Its
+  `reason` is `stars_low` (under half the stars: cloud or dew),
+  `background_high` (the sky over three times as bright above the bias
+  pedestal: the moon, dawn or lit cloud) or `hfr_high` (HFR over 1.3 times:
+  focus or seeing), held for two lights of one filter, three for HFR. The
+  baselines start again on a new target, and HFR's after each autofocus. The
+  blueprint's *Alert on* input picks the reasons, so a narrowband imager can
+  leave the moonlit background out.
 
 ### Changed
 

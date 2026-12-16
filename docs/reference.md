@@ -40,6 +40,8 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
 - [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
+- [Degraded frames](#degraded-frames)
+  - [The frames degraded blueprint](#the-frames-degraded-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
   - [Flat panel cover and light](#flat-panel-cover-and-light)
@@ -137,7 +139,7 @@ the readings your source actually provides.
 | Safety Monitor | unsafe, connected (`binary_sensor`) |
 | Dome | shutter status; azimuth (`number`); following (`switch`); at park, at home, slewing, synchronized (`binary_sensor`); open, close, park, home (`button`) |
 | Switch | one entity per channel the driver reports: a read-only channel is a `sensor`, an on/off channel a `switch`, a range a `number` |
-| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
+| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
 
 The switch device's channels are named by its driver, so their entity ids are
 `<domain>.<instance>_switch_<channel name>`: a channel called `OTA` is
@@ -1136,6 +1138,61 @@ controllers report `error` once their radio sleeps after a close.
 - A lit flat panel is left to [Flat Panel Left
   Lit](#the-flat-panel-left-lit-blueprint), which tells a flat run, from the
   sequence or by hand, from a panel left on.
+
+## Degraded frames
+
+Cloud, dew, focus drift or a rising moon can spoil hours of subs while frames
+keep arriving, so the stall alert stays quiet.
+`binary_sensor.<instance>_frames_degraded` turns on when the newest lights fall
+well short of earlier lights taken with the same target, filter, exposure, gain
+and offset. Its `reason` attribute says how:
+
+| `reason` | Turns on when | Usually |
+|---|---|---|
+| `stars_low` | the star count is under half the baseline, for two lights in a row | cloud or dew |
+| `background_high` | the sky background is over three times the baseline, for two lights in a row | the moon, dawn or lit cloud |
+| `hfr_high` | HFR is over 1.3 times the baseline, for three lights in a row | focus or seeing |
+
+The baseline is the median of the first three lights of that setting since the
+target last changed. The HFR baseline starts again after each autofocus run,
+since autofocus moves focus; the star and background baselines don't, so an
+autofocus run that succeeds in thin cloud doesn't make the cloud the baseline.
+Each filter is judged against its own lights, and a reason must hold over
+lights of one filter, so filters interleaved by hand or by Target Scheduler
+stay apart. A filter's verdict counts while it has a light among the target's
+newest eight. When several reasons hold, `stars_low` wins, then
+`background_high`.
+
+Other attributes: `target` and `filter`; `since`, when the first light judged
+worse was saved; and `value` and `baseline`, the newest light's reading and
+the baseline: a star count, HFR in pixels, or sky in ADU above the camera's
+bias pedestal.
+
+The pedestal is estimated as the lowest of the night's darkest light pixels
+and dark-frame medians at the same gain and offset. On a night of broadband
+lights alone, with no narrowband light or dark at that gain and offset, the
+estimate sits above the true pedestal, and a smaller rise in the sky can turn
+the sensor on.
+
+A drop in star count needs to be more than random noise as well as below half,
+so a sparse field of a dozen stars doesn't fire. At a dark site, cloud can make
+the sky darker rather than brighter. The star count still catches it. The
+sensor doesn't see binning: a change of binning within one filter reads as a
+change in focus or sky. A target sinking toward the horizon raises HFR and the
+sky as well; that counts as degradation once it reaches a threshold.
+
+The sensor stays on until a light of that filter is back within its
+threshold, the filter drops out of the newest eight, the target changes, or,
+for `hfr_high`, an autofocus run finishes.
+
+### The frames degraded blueprint
+
+`frames_degraded_alert.yaml` notifies when the sensor turns on, naming the
+target, filter and reading against its baseline, and again when the reason
+changes, at most once per cooldown (30 minutes by default). Frames that
+recover and degrade again alert at once. *Alert on* picks the reasons. Under
+the moon, a narrowband imager may leave `background_high` out. Cloud arriving
+while a muted reason holds still alerts, since `stars_low` takes over.
 
 ## Weather
 

@@ -113,6 +113,24 @@ def image_saved(image_type: str, **statistics: object) -> dict:
     return payload
 
 
+def clouded_light(saved: str) -> dict:
+    """An IMAGE-SAVE continuing the dawn capture's last run, NGC 281 through S,
+    saved at `saved` on the rig with a quarter of the run's stars.
+    """
+    return image_saved(
+        "LIGHT",
+        TargetName="NGC 281",
+        Filter="S",
+        ExposureTime=600.0,
+        Stars=1000,
+        HFR=1.45,
+        Median=542.0,
+        Min=360.0,
+        Date=f"2026-09-04T{saved}-05:00",
+        Filename=f"clouded_{saved.replace(':', '')}.fits",
+    )
+
+
 def panel_reports(rig: FakeRig, level: float, *, lit: bool) -> None:
     """Once a brightness is sent, the flat panel reads `level`, lit or not.
 
