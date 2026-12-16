@@ -321,14 +321,14 @@ def _autofocus(
 _BASELINE_LIGHTS = 3
 """One soft or clouded light cannot set the baseline."""
 _STARS_LOW = 0.5
-"""Cloud or dew. Seeing, focus and a sinking target move a count by a fifth or
-so."""
+"""Cloud or dew. Seeing, focus and a sinking target move a clear night's count
+by up to a third."""
 _STARS_SIGMA = 3.0
 """The drop must also clear three Poisson sigmas, so a field of a few dozen
 stars, common through a narrowband filter, does not fire on its own noise."""
 _HFR_HIGH = 1.3
-"""Focus or seeing. A steady run scatters by a few percent, its worst single
-light by about a tenth."""
+"""Focus or seeing. A clear night's run scatters by a few percent and drifts
+by up to an eighth."""
 _BACKGROUND_HIGH = 3.0
 """The moon, dawn or lit cloud, in ADU above the pedestal. A target sinking
 toward the horizon can double it."""
