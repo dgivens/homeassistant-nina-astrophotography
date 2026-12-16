@@ -8,12 +8,18 @@ blueprint:
     warnings. Each check has its own switch, and one with no entity picked is
     skipped.
 
-    The dawn check runs only while the sequencer is stopped: a sequence still
-    running at dawn is checked once it stops. A device N.I.N.A. has
-    disconnected reads unavailable and is not checked, though a mount
-    disconnected while tracking keeps tracking. A Home Assistant restart while
-    the time after the stop counts down loses that check, and the dawn check
-    still runs.
+    Every stop is checked, a sequence stopped by hand mid-night included: a
+    mount left tracking raises the alarm once the time after the stop has
+    passed, unless the sequence starts again first. The dawn check runs only
+    while the sequencer is stopped, and not while the time after a stop counts
+    down: a sequence still running at dawn is checked once it stops.
+
+    A device N.I.N.A. has disconnected reads unavailable and is not checked,
+    though a mount disconnected while tracking keeps tracking. A Home Assistant
+    restart while the time after the stop counts down loses that check. The
+    dawn check fires only as the sun crosses the altitude, so it is lost for
+    the day when Home Assistant starts after the crossing, or when N.I.N.A. is
+    unreachable at it.
 
     A flat panel left lit is the Flat Panel Left Lit blueprint's job: it knows
     a flat run, from the sequence or by hand, from a panel left on.
@@ -39,8 +45,8 @@ blueprint:
         mount_tracking:
           name: Mount tracking rate
           description: >
-            The mount's "Tracking rate" select, which reads Stopped with
-            tracking off.
+            The mount's "Tracking rate" select. Its `tracking` attribute says
+            whether the mount tracks.
           selector:
             entity:
               integration: nina_astrophotography
@@ -105,7 +111,8 @@ blueprint:
         check_parked:
           name: Mount not parked
           description: >
-            Turn it off for a rig whose sequence ends at home rather than park.
+            Also reports a mount that reads parked but still tracking. Turn it
+            off for a rig whose sequence ends at home rather than park.
           default: true
           selector:
             boolean:
@@ -119,7 +126,9 @@ blueprint:
             boolean:
         check_dome:
           name: Dome shutter not closed
-          description: Open, opening, closing or in error.
+          description: >
+            Open, opening, closing or in error. Some battery-powered shutter
+            controllers report an error once their radio sleeps after a close.
           default: true
           selector:
             boolean:
@@ -154,7 +163,10 @@ blueprint:
           description: >
             Twilight ends at -6° (civil), -12° (nautical) and -18°
             (astronomical). Set it later if you take sky flats by hand after
-            the sequence.
+            the sequence. Where the sun never sinks below it, as at -6° above
+            about 60.5° latitude or -18° above about 48.5° in midsummer, the
+            check runs at solar midnight instead; where the sun never rises
+            above it, never.
           default: -6
           selector:
             number:
@@ -201,12 +213,11 @@ triggers:
     entity_id: !input sequencer_running
     from: "on"
     to: "off"
-    for:
-      minutes: !input stopped_minutes
-  # True from the morning crossing until noon, so it fires once a day as the
-  # sun rises past the altitude. The sun is the low-precision solar position,
-  # placed at the rig when its site sensors read numbers, else at Home
-  # Assistant; with neither it never fires.
+  # Fires as this turns from false to true. True from the morning crossing to
+  # local noon, so that is once a day as the rising sun passes the altitude;
+  # where the sun never sinks below it, at solar midnight. The sun is the
+  # low-precision solar position, placed at the rig when its site sensors read
+  # numbers, else at Home Assistant; with neither it never fires.
   - trigger: template
     id: dawn
     enabled: !input check_at_dawn
@@ -246,20 +257,41 @@ conditions:
     state: "off"
 
 actions:
+  # Outside the `stopped` run, the timeout is zero and the wait is a no-op. It
+  # waits for `on` alone, so an outage while it counts down delays nothing.
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: !input sequencer_running
+        to: "on"
+    timeout: "{{ stopped_minutes | float(10) * 60 if trigger.id == 'stopped' else 0 }}"
+    continue_on_timeout: true
+  - condition: template
+    value_template: "{{ trigger.id != 'stopped' or wait.trigger is none }}"
   - variables:
       parked: >
         {{ expand(mount_at_park) | selectattr('state', 'eq', 'on')
            | list | count > 0 }}
+      # The select's `tracking` attribute, else its state: `unknown` there is
+      # also a rate outside the mount's options.
       tracking: >
-        {{ check_tracking and not parked
-           and states(mount_tracking)
-               not in ['Stopped', 'unknown', 'unavailable'] }}
+        {% set flag = state_attr(mount_tracking, 'tracking') %}
+        {{ flag if flag is sameas true or flag is sameas false
+           else states(mount_tracking)
+                not in ['Stopped', 'unknown', 'unavailable'] }}
+      rate: >
+        {% set rate = states(mount_tracking) %}
+        {{ '' if rate in ['Stopped', 'unknown', 'unavailable']
+           else ' (' ~ rate ~ ')' }}
+      alarm: "{{ check_tracking and tracking and not parked }}"
       findings: >
         {% set found = [] %}
-        {% if tracking %}
-          {% set found = found + ['The mount is still tracking ('
-             ~ states(mount_tracking) ~ '). Stop tracking or park it before it'
-             ~ ' reaches the pier.'] %}
+        {% if alarm %}
+          {% set found = found + ['The mount is still tracking' ~ rate
+             ~ '. Stop tracking or park it before it reaches the pier.'] %}
+        {% endif %}
+        {% if check_parked and tracking and parked %}
+          {% set found = found + ['The mount reports parked but still tracking'
+             ~ rate ~ '.'] %}
         {% endif %}
         {% if check_parked
               and expand(mount_at_park) | selectattr('state', 'eq', 'off')
@@ -285,7 +317,7 @@ actions:
       entity_id: !input notify_target
     data:
       title: >
-        {{ '🚨 Mount still tracking' if tracking else '🛏️ Rig not put to bed' }}
+        {{ '🚨 Mount still tracking' if alarm else '🛏️ Rig not put to bed' }}
       message: >
         {{ 'The sequence stopped ' ~ stopped_minutes | int ~ ' minutes ago.'
            if trigger.id == 'stopped'

@@ -46,6 +46,16 @@ PUT_TO_BED = {
 }
 
 
+async def settle() -> None:
+    """Let a run take its next steps.
+
+    Not `async_block_till_done`: a run waiting out the time after a stop is a
+    task it would wait on.
+    """
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
 @pytest.fixture
 def notified(hass: HomeAssistant):
     return async_mock_service(hass, "notify", "send_message")
@@ -58,8 +68,7 @@ def later(hass: HomeAssistant, freezer):
     async def _later(minutes: float) -> None:
         freezer.tick(timedelta(minutes=minutes))
         async_fire_time_changed(hass)
-        for _ in range(20):
-            await asyncio.sleep(0)
+        await settle()
 
     return _later
 
@@ -67,13 +76,15 @@ def later(hass: HomeAssistant, freezer):
 @pytest.fixture
 def watching(hass: HomeAssistant, installed, freezer):
     """Set the blueprint up over a rig whose states are `PUT_TO_BED` with
-    `changes` applied, and whose inputs are `INPUTS` with `overrides`.
+    `changes` applied, and whose inputs are `INPUTS` with `overrides`. A
+    change is a state, or a state and its attributes.
     """
 
     async def _set_up(changes: dict | None = None, **overrides) -> None:
         freezer.move_to(T0)
         for entity, state in (PUT_TO_BED | (changes or {})).items():
-            hass.states.async_set(entity, state)
+            state, attributes = state if isinstance(state, tuple) else (state, {})
+            hass.states.async_set(entity, state, attributes)
         await installed(BLUEPRINT, INPUTS | overrides)
 
     return _set_up
@@ -81,7 +92,7 @@ def watching(hass: HomeAssistant, installed, freezer):
 
 async def stop(hass: HomeAssistant) -> None:
     hass.states.async_set(SEQUENCER, "off")
-    await hass.async_block_till_done()
+    await settle()
 
 
 @pytest.mark.parametrize(
@@ -90,8 +101,11 @@ async def stop(hass: HomeAssistant) -> None:
         ({}, {}, False),
         ({TRACKING: "Sidereal", PARKED: "off"}, {}, True),
         ({TRACKING: "Sidereal", PARKED: "off"}, {"check_tracking": False}, True),
-        ({TRACKING: "Sidereal"}, {}, False),
+        ({TRACKING: "Sidereal"}, {}, True),
+        ({TRACKING: "Sidereal"}, {"check_parked": False}, False),
         ({TRACKING: "unavailable"}, {}, False),
+        ({TRACKING: ("unknown", {"tracking": True})}, {"mount_at_park": []}, True),
+        ({TRACKING: ("Sidereal", {"tracking": False})}, {"mount_at_park": []}, False),
         ({PARKED: "off"}, {}, True),
         ({PARKED: "off"}, {"check_parked": False}, False),
         ({COOLER: "on"}, {}, True),
@@ -106,7 +120,10 @@ async def stop(hass: HomeAssistant) -> None:
         "tracking",
         "tracking check off, still not parked",
         "tracking at park",
+        "tracking at park, park check off",
         "mount disconnected",
+        "tracking at a rate outside the options",
+        "rate reported while not tracking",
         "not parked",
         "not parked, check off",
         "cooler on",
@@ -139,8 +156,9 @@ async def test_each_check_reports_what_was_left_running(
     [
         ({TRACKING: "Sidereal", PARKED: "off"}, "🚨 Mount still tracking"),
         ({PARKED: "off"}, "🛏️ Rig not put to bed"),
+        ({TRACKING: "Sidereal"}, "🛏️ Rig not put to bed"),
     ],
-    ids=["tracking", "not parked"],
+    ids=["tracking", "not parked", "tracking at park"],
 )
 async def test_only_a_mount_still_tracking_raises_the_alarm(
     hass: HomeAssistant, watching, notified, later, changes: dict, title: str
@@ -178,13 +196,28 @@ async def test_a_sequence_restarted_within_the_time_is_not_checked(
     assert not notified
 
 
+async def test_an_outage_during_the_wait_does_not_lose_the_check(
+    hass: HomeAssistant, watching, notified, later
+) -> None:
+    await watching({COOLER: "on"})
+    await stop(hass)
+    await later(5)
+    hass.states.async_set(SEQUENCER, "unavailable")
+    await later(1)
+    hass.states.async_set(SEQUENCER, "off")
+
+    await later(5)
+
+    assert len(notified) == 1
+
+
 async def at_dawn(hass: HomeAssistant, freezer, site, minutes: float) -> None:
     """Move the clock to `minutes` past civil dawn at `site`, the default."""
     observer = LocationInfo(latitude=site[0], longitude=site[1]).observer
     dawn = time_at_elevation(observer, -6, T0.date(), SunDirection.RISING)
     freezer.move_to(dawn + timedelta(minutes=minutes))
     async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await settle()
 
 
 @pytest.fixture
@@ -242,3 +275,34 @@ async def test_dawn_is_at_the_rig_when_its_site_is_wired(
     await at_dawn(hass, freezer, HOSTED, 3)
 
     assert bool(notified) is alerts
+
+
+@pytest.mark.usefixtures("at_home")
+async def test_a_stop_just_before_dawn_is_reported_once(
+    hass: HomeAssistant, watching, notified, freezer, later
+) -> None:
+    await watching({COOLER: "on"})
+    await at_dawn(hass, freezer, SAN_DIEGO, -5)
+    await stop(hass)
+
+    await at_dawn(hass, freezer, SAN_DIEGO, 3)
+    await later(5)
+
+    assert len(notified) == 1
+
+
+@pytest.mark.usefixtures("at_home")
+async def test_a_site_that_reads_no_number_falls_back_to_home(
+    hass: HomeAssistant, watching, notified, freezer
+) -> None:
+    hass.states.async_set(LATITUDE, "unknown")
+    hass.states.async_set(LONGITUDE, "unknown")
+    await watching(
+        {SEQUENCER: "off", COOLER: "on"},
+        site_latitude=LATITUDE,
+        site_longitude=LONGITUDE,
+    )
+
+    await at_dawn(hass, freezer, SAN_DIEGO, 3)
+
+    assert notified
