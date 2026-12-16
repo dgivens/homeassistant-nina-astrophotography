@@ -1953,7 +1953,7 @@ wheels = [
 
 [[package]]
 name = "nina-astrophotography"
-version = "2.14.0"
+version = "2.15.0"
 source = { virtual = "." }
 default-groups = ["test"]
 
