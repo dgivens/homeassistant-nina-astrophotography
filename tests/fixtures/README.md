@@ -116,6 +116,7 @@ optics differ from `imaging_guiding`: `FocalLength 350`, guider
 | File | Contents |
 |---|---|
 | `imaging_session_equipment_info.json` | 11 devices, 9 connected; Dome and Rotator down. Camera `Exposing` at −10 °C on a −10 °C `TemperatureSetPoint`, cooler 10 %, `AtTargetTemp true`, and **`TargetTemp -10`**, not 0. Guider `Guiding`, total RMS 0.33 px (0.77″); Mount tracking `pierWest`, `TimeToMeridianFlip 0.47` h; FlatDevice connected, cover `Open`, `MaxBrightness 4096`; weather station live with `CloudCover`, `SkyQuality` and `StarFWHM` `"NaN"` |
+| `imaging_session_off_setpoint_equipment_info.json` | The same rig at 22:35, mid-exposure: `Temperature -9.9` on the −10 °C setpoint, cooler 9 %, and **`AtTargetTemp false`**. In ten reads two minutes apart from 22:29 to 22:47, `AtTargetTemp` was true on the four at exactly −10 and false on all six off it, at −9.9, −9.6, −9.8 and −10.2 (twice), with the cooler at 9–12 %. It is an exact-equality flag, too strict to alert on. Read outside the capture script; its `_meta` is written to match the script's |
 | `imaging_session_image_history_all.json` | 20 LIGHT frames 21:40 → 22:28: one target (`M 45`), one filter (`G`), 120 s at gain 100 / offset 50. HFR climbs from 1.43 to 1.48 after the 21:36 autofocus; stars 4,216–4,799; `Mean` 827 → 820; `Max 65535` on every frame |
 | `imaging_session_image_history_count.json` | `?count=true` → `20` |
 | `imaging_session_image_history_latest.json` | Bare `/image-history`: a single-element list |
