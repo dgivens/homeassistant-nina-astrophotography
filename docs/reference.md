@@ -1202,9 +1202,11 @@ baseline was set under them. They clear when a setting whose baseline was set
 in a clear sky reads clean twice, or when a setting seeded under the cloud
 reads clean by the inverse of the threshold: twice its baseline's stars, or a
 third of its sky. Cloud that clears in the minutes around a change of filter
-or target can leave the sensor on, since the new setting's baseline is
-already the clear sky and it can never read that much better; the next
-change of target, or the noon rollover, ends it. `hfr_high` starts again with
+or target can leave the sensor on: the new setting's baseline is already the
+clear sky, so it can never read that much better, and every setting seeded
+after it is seeded under the verdict too. Then only a setting seeded before
+the cloud, back among the newest eight lights, or the noon rollover ends it,
+and a later cloud of the same reason doesn't alert again. `hfr_high` starts again with
 each filter and target, since each has its own focus.
 
 ### Sky background and the pedestal
