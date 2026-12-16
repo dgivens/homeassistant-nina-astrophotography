@@ -16,7 +16,7 @@ It provides:
 - eight dashboard cards
 - nine automation blueprints
 
-![The dashboard cards on a live rig imaging Sh2 132: the observatory card above a pier camera, the weather, autofocus and sky map cards, and the live stack, latest image and frame statistics cards](https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/dashboard.png)
+![The dashboard cards on a live rig imaging M 45: the observatory card warning of a meridian flip above a pier camera, the weather, autofocus and sky map cards, and the live stack, latest image and frame statistics cards](https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/dashboard.png)
 
 This is a maintained fork of
 [C3X0Astro/homeassistant-nina-astrophotography](https://github.com/C3X0Astro/homeassistant-nina-astrophotography),
@@ -172,7 +172,7 @@ graded against your imaging scale;
 [the reference](docs/reference.md#observatory-card) explains the limits.
 
 <p>
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card mid-sequence: imaging NGC 281 at 122 frames, the camera cooling, the mount tracking, guiding active at 0.41 arcseconds RMS, and the last image's HFR, stars and mean ADU" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory.png" alt="Observatory card mid-sequence: imaging M 45 at 26 frames with a meridian flip 2 to 7 minutes away, the camera holding −10 °C, the mount tracking, guiding active at 0.43 arcseconds RMS, and the last image's HFR, stars and mean ADU" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/observatory-warning.png" alt="Observatory card with the Flat Panel chip red for a cover stuck part-way, and Open and Close Flat Cover both offered" width="380">
 </p>
 
@@ -181,7 +181,7 @@ graded against your imaging scale;
 `custom:nina-image-panel-card`. The latest frame with its statistics, a strip
 of recent frames, and a countdown for the exposure in progress.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/image-panel.png" alt="Image panel card" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/image-panel.png" alt="Image panel card: M 45's latest R frame at HFR 1.51 px and 5085 stars, 0:48 left on the exposure in progress, the ADU range, and a strip of recent frames" width="400">
 
 ### Live Stack
 
@@ -190,7 +190,7 @@ Pick a target and filter from chips showing each stack's frame count, start or
 stop stacking, and open a stack full screen to zoom and pan. Needs the
 Livestack plugin.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/livestack.png" alt="Live stack card: Sh2 132's R stack at 15 frames, with chips for Latest, G 4 and R 15" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/livestack.png" alt="Live stack card: M 45's R stack at 1 frame, just after the switch from G, with chips for Latest, G 25 and R 1" width="400">
 
 ### Site Camera
 
@@ -208,7 +208,7 @@ warnings for dew, temperature, wind, humidity, cloud cover and seeing. Which
 readings appear depends on what N.I.N.A.'s weather source reports.
 
 <p>
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card with conditions safe: temperature, humidity, dew point and pressure, the wind rose, and the sky conditions" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather.png" alt="Weather card with conditions safe on a 2.5 °C night: temperature, humidity, dew point and pressure, the wind rose, and the sky conditions" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/weather-unsafe.png" alt="Weather card reporting unsafe conditions, with humidity and dew point outlined as warnings" width="380">
 </p>
 
@@ -238,7 +238,7 @@ within noise. Best measured is not the HFR at the new focus either: N.I.N.A.
 never measures there.
 
 <p>
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run that worked: focus position 2340, 12 steps from where it started, and the focuser 13 steps past it since" width="380">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus.png" alt="Autofocus card after a run that worked: focus position 6181, 48 steps from where it started, and the focuser 54 steps past it since" width="380">
 <img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/autofocus-rejected.png" alt="Autofocus card warning that the last run was rejected for a fit below the profile's R² threshold" width="380">
 </p>
 
@@ -250,7 +250,7 @@ best HFR. Each chart marks the high and low of the current filter's run, its
 average, and the latest frame's value. The average and best HFR box is the
 newest light's filter's. Press a filter's row to see its statistics.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card over a night of five filters: S average and best HFR beside the HFR trend; HFR, star count and median ADU charts, each with its high and low, the S run's average, and the latest value; and a table of each filter's lights, hours, and average and best HFR" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/frame-stats.png" alt="Frame statistics card over 24 G lights of M 45: G average and best HFR beside a stable HFR trend; HFR, star count and median ADU charts, each with its high and low, the G run's average, and the latest value; and the filter table's lights, hours, and average and best HFR" width="400">
 
 ### Sky Map
 
@@ -258,7 +258,7 @@ newest light's filter's. Press a filter's row to see its statistics.
 pointing, its recent positions, the meridian, and a countdown to the meridian
 flip.
 
-<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/sky-map.png" alt="Sky map card warning that the meridian flip is 10 to 20 minutes away, with the telescope's position east of the meridian" width="400">
+<img src="https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/cards/sky-map.png" alt="Sky map card warning that the meridian flip is 13 to 18 minutes away, with the telescope on M 45 at 82° altitude, just east of the meridian" width="400">
 
 ### Collapsing cards and sections
 
