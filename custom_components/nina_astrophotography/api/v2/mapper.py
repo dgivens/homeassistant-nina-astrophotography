@@ -288,8 +288,8 @@ def map_camera(wire: dict) -> CameraModel:
         connected=_connected(wire),
         meta=_meta(wire),
         temperature=_number(readings, "Temperature"),
-        # The driver's setpoint. TargetTemp is not: it reads 0 whatever the
-        # camera is cooling to.
+        # The driver's setpoint. TargetTemp is N.I.N.A.'s own Cool Camera
+        # target, which need not match it.
         target_temperature=_number(readings, "TemperatureSetPoint"),
         cooler_on=_flag(readings, "CoolerOn"),
         cooler_power=_number(readings, "CoolerPower"),

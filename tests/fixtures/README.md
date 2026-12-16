@@ -1,7 +1,8 @@
 # Captured fixtures
 
 Recorded from a live rig running **Advanced API 2.2.15.2 / N.I.N.A. 3.2.0.9001**
-on 2026-09-03/04, then redacted. These are the *authoritative* record of what
+on 2026-09-03/04, then redacted; later sets name their own versions where they
+differ (`imaging_session` is on Advanced API 2.2.15.4). These are the *authoritative* record of what
 the wire actually sends — the published OpenAPI spec is reliable about field
 names and unreliable about types, enum values and request parameter names, so
 where they disagree, these win.
