@@ -973,13 +973,12 @@ while `binary_sensor.<instance>_sequencer_running` is on. N.I.N.A. carries on
 without it: a lost focuser lets focus drift, a lost filter wheel leaves every
 frame on one filter, and the [stall alert](#the-imaging-stall-alert-blueprint)
 notices only if frames stop. The message names the device and what its loss
-stops N.I.N.A. doing.
+means. A lost safety monitor reads as unsafe to N.I.N.A.'s safety checks: a
+*Loop While Safe* ends, and *Wait Until Safe* waits for it to return.
 
 It hears a drop two ways:
 
-- **N.I.N.A.'s disconnect events**, such as `nina_focuser_disconnected`, for
-  the equipment ticked under *Equipment to watch*. Every device is ticked but
-  the flat panel, which sequences connect and disconnect around flats.
+- **N.I.N.A.'s disconnect events**, such as `nina_focuser_disconnected`.
 - **An entity going `unavailable`** and staying so for a minute, for the
   entities picked under *Entities that go unavailable*. Events N.I.N.A. sent
   while Home Assistant's connection to it was down are never fired, so this
@@ -989,18 +988,34 @@ It hears a drop two ways:
   `binary_sensor.<instance>_safety_monitor_connected` and the flat panel's
   light-frames-behind-closed-cover sensor stay available when their device
   drops, so they never fire. A drop that both fires an event and makes an
-  entity unavailable is reported once.
+  entity unavailable is reported once; entities that drop together are
+  reported one by one.
+
+Both report only the equipment ticked under *Equipment to watch*: every
+device but the flat panel, which sequences connect and disconnect around
+flats.
 
 It needs `binary_sensor.<instance>_reachable` on, so a lost link, which makes
 every entity unavailable at once, is not reported as every device dropping.
-It stays quiet while the sequence is in its End area (the sequencer sensor's
-`area` attribute reads `end`), which parks, warms and disconnects on purpose.
+An entity that went unavailable while N.I.N.A. was unreachable, and is still
+unavailable a minute after it is reachable again, is reported then. A drop
+while Home Assistant itself was down is not reported.
 
-After an event it waits a minute and checks both again: the End area is read
-with the sequence, up to half a minute after it starts, and N.I.N.A. closing
-disconnects every device before it stops answering. A drop that ends the
-sequence within that minute is still reported. A device already down when the
-sequence starts is not.
+It stays quiet unless the sequencer sensor is on, and while the sequence is in
+its End area (the sensor's `area` attribute reads `end`), which parks, warms
+and disconnects on purpose. When the integration sees a device drop, it reads
+the sequence again, within the half-minute it allows between reads and one
+poll. Until then a sequence that has stopped still reads running, and an End
+area just begun reads `targets`. So after an event it waits a minute, then
+stays quiet if the device has come back (its `nina_<device>_connected` event),
+if N.I.N.A. has become unreachable, as it does after closing, which first
+disconnects every device, if the sequence has stopped, or if it is in its End
+area.
+
+That costs two cases: a drop that ends the sequence within the minute, as an
+error behaviour that aborts does, and one that sends it to its End area, as
+one that skips to the end does, are not reported. Neither is a
+device already down when the sequence starts.
 
 ## Weather
 

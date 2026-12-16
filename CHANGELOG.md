@@ -17,7 +17,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   device drops out of N.I.N.A. while the sequence runs, from N.I.N.A.'s own
   disconnect events and, for a drop those missed, from entities you pick
   going unavailable for a minute. It stays quiet in the sequence's End area,
-  while N.I.N.A. is unreachable, and for the flat panel unless you add it.
+  once the sequence has stopped, while N.I.N.A. is unreachable, when the
+  device comes back within a minute, and for the flat panel unless you add
+  it.
+- **A device dropping makes the integration read the sequence again** (#445),
+  so `binary_sensor.<instance>_sequencer_running`'s `area` shows an End area
+  that disconnects within about half a minute, rather than five minutes on
+  an idle rig.
 
 ### Changed
 

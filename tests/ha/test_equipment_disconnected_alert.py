@@ -19,11 +19,12 @@ BLUEPRINT = "equipment_disconnected_alert.yaml"
 SEQUENCER = "binary_sensor.rig_sequencer_running"
 REACHABLE = "binary_sensor.rig_reachable"
 FOCUSER = "sensor.rig_focuser_position"
+FILTER = "select.rig_filter_wheel_filter"
 
 INPUTS = {
     "sequencer_running": SEQUENCER,
     "rig_reachable": REACHABLE,
-    "watched": [FOCUSER],
+    "watched": [FOCUSER, FILTER],
     "notify_target": ["notify.phone"],
 }
 
@@ -71,15 +72,20 @@ async def running(hass: HomeAssistant, installed, freezer):
     hass.states.async_set(SEQUENCER, "on", {"area": "targets"})
     hass.states.async_set(REACHABLE, "on")
     hass.states.async_set(FOCUSER, "12000")
+    hass.states.async_set(FILTER, "Ha")
     await installed(BLUEPRINT, INPUTS)
 
 
-async def _disconnected(hass: HomeAssistant, device: str) -> None:
-    """The bus event the integration fires for a `<DEVICE>-DISCONNECTED` push."""
+async def _disconnected(
+    hass: HomeAssistant, device: str, change: str = "disconnected"
+) -> None:
+    """The bus event the integration fires for a `<DEVICE>-DISCONNECTED` push,
+    or the `-CONNECTED` one that `change` names.
+    """
     hass.bus.async_fire(
-        f"nina_{device}_disconnected",
+        f"nina_{device}_{change}",
         {
-            "event": f"{device.upper()}-DISCONNECTED",
+            "event": f"{device.upper()}-{change.upper()}",
             "time": dt_util.utcnow().isoformat(),
             "instance": "Rig",
             "entry_id": "01JTESTENTRY0000000000000",
@@ -90,8 +96,9 @@ async def _disconnected(hass: HomeAssistant, device: str) -> None:
     await _settle()
 
 
-async def _unavailable(hass: HomeAssistant) -> None:
-    hass.states.async_set(FOCUSER, "unavailable")
+async def _unavailable(hass: HomeAssistant, *entity_ids: str) -> None:
+    for entity_id in entity_ids or (FOCUSER,):
+        hass.states.async_set(entity_id, "unavailable")
     await _settle()
 
 
@@ -192,7 +199,10 @@ async def test_a_disconnect_event_is_muted(
 
 
 @pytest.mark.usefixtures("running")
-@pytest.mark.parametrize(("entity_id", "state", "attributes"), MUTES)
+@pytest.mark.parametrize(
+    ("entity_id", "state", "attributes"),
+    [*MUTES, pytest.param(SEQUENCER, "off", {"area": None}, id="sequence stopped")],
+)
 async def test_a_disconnect_event_is_muted_by_what_follows_it(
     hass: HomeAssistant,
     notified,
@@ -201,8 +211,9 @@ async def test_a_disconnect_event_is_muted_by_what_follows_it(
     state: str,
     attributes: dict,
 ) -> None:
-    """The End area is read up to half a minute late, and N.I.N.A. closing
-    disconnects everything before it stops answering.
+    """The sequence is read up to half a minute after a drop, so a stop or
+    the End area shows late, and N.I.N.A. closing disconnects everything
+    before it stops answering.
     """
     await _disconnected(hass, "focuser")
     await later(0.5)
@@ -214,16 +225,33 @@ async def test_a_disconnect_event_is_muted_by_what_follows_it(
 
 
 @pytest.mark.usefixtures("running")
-async def test_a_drop_that_ends_the_sequence_still_alerts(
+async def test_an_end_area_that_opens_by_disconnecting_stays_quiet(
     hass: HomeAssistant, notified, later
 ) -> None:
-    await _disconnected(hass, "camera")
+    """Disconnect All as the End area's first step, and the sequence finished
+    before the tree was read in it.
+    """
+    for device in ("camera", "mount", "focuser", "filterwheel", "guider"):
+        await _disconnected(hass, device)
     await later(0.5)
-    hass.states.async_set(SEQUENCER, "off")
+    hass.states.async_set(SEQUENCER, "off", {"area": None})
 
     await later(1)
 
-    assert len(notified) == 1
+    assert len(notified) == 0
+
+
+@pytest.mark.usefixtures("running")
+async def test_a_device_back_within_the_minute_stays_quiet(
+    hass: HomeAssistant, notified, later
+) -> None:
+    await _disconnected(hass, "focuser")
+    await later(0.5)
+    await _disconnected(hass, "focuser", "connected")
+
+    await later(1)
+
+    assert len(notified) == 0
 
 
 @pytest.mark.usefixtures("running")
@@ -236,6 +264,55 @@ async def test_a_watched_entity_unavailable_for_a_minute_alerts(
     await later(minutes)
 
     assert len(notified) == alerts
+
+
+@pytest.mark.usefixtures("running")
+async def test_the_message_reads_without_a_consequence(
+    hass: HomeAssistant, notified, later
+) -> None:
+    """An entity with no device behind it names no consequence."""
+    await _unavailable(hass)
+
+    await later(1.1)
+
+    assert "  " not in notified[0].data["message"]
+
+
+@pytest.mark.usefixtures("running")
+async def test_entities_dropping_together_alert_for_each(
+    hass: HomeAssistant, notified, later
+) -> None:
+    """A USB hub lost with the socket down: no event, and both timers end at
+    once.
+    """
+    await _unavailable(hass, FOCUSER, FILTER)
+
+    await later(2)
+
+    assert len(notified) == 2
+
+
+@pytest.mark.usefixtures("running")
+@pytest.mark.parametrize(
+    "dropped_after", [0.5, 2.5], ids=["during the outage", "as it ends"]
+)
+async def test_a_drop_across_an_outage_alerts_once(
+    hass: HomeAssistant, notified, later, dropped_after: float
+) -> None:
+    """An entity unavailable for its minute while N.I.N.A. is unreachable is
+    reported once N.I.N.A. is back; one that drops as it comes back, through
+    its own trigger.
+    """
+    hass.states.async_set(REACHABLE, "off")
+    await later(dropped_after)
+    await _unavailable(hass)
+    await later(2.5 - dropped_after)
+    hass.states.async_set(REACHABLE, "on")
+    await _settle()
+
+    await later(3)
+
+    assert len(notified) == 1
 
 
 @pytest.mark.usefixtures("running")
@@ -298,6 +375,26 @@ async def test_a_drop_the_socket_missed_alerts_through_the_entity(
     await later(2)
 
     assert [call.data["title"] for call in notified] == ["🔌 Camera disconnected"]
+
+
+async def test_an_entity_of_equipment_not_ticked_stays_quiet(
+    hass: HomeAssistant,
+    inside_the_guiding_session,
+    config_entry,
+    rig,
+    set_up_at,
+    installed,
+    notified,
+    later,
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    await installed(BLUEPRINT, RIG_INPUTS | {"equipment": ["focuser"]})
+    rig.goto("imaging_guiding_camera_down")
+    await config_entry.runtime_data.coordinator.async_refresh()
+
+    await later(2)
+
+    assert len(notified) == 0
 
 
 async def test_losing_the_rig_does_not_alert(

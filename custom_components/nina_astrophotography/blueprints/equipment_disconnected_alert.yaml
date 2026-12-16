@@ -6,16 +6,20 @@ blueprint:
     night, a lost filter wheel leaves every frame shot through one filter, and
     the stall alert notices only if frames stop.
 
-    N.I.N.A.'s own disconnect events report a drop as it happens, for the
-    equipment chosen below. Events sent while Home Assistant's connection to
-    N.I.N.A. was down are not fired again, so the entities chosen below catch
-    what those miss, once one has been unavailable for a minute.
+    N.I.N.A.'s own disconnect events report a drop as it happens. Events sent
+    while Home Assistant's connection to N.I.N.A. was down are not fired
+    again, so the entities chosen below catch what those miss, once one has
+    been unavailable for a minute, or a minute after N.I.N.A. is reachable
+    again.
 
-    It waits a minute after an event, then stays quiet if N.I.N.A. has become
-    unreachable, as when the link drops or N.I.N.A. closes, or if the
-    sequence is in its End area, which disconnects equipment on purpose. The
-    flat panel is left out by default, since sequences connect and disconnect
-    it around flats.
+    It waits a minute after an event, then stays quiet if the device has come
+    back, if N.I.N.A. has become unreachable, as when the link drops or
+    N.I.N.A. closes, if the sequence has stopped, or if it is in its End area,
+    which disconnects equipment on purpose. So a drop is not reported if it
+    ends the sequence within that minute, as an error behaviour that aborts
+    does, or sends it to its End area, as one that skips to the end does. Nor is a drop while
+    Home Assistant itself was down. The flat panel is left out by default,
+    since sequences connect and disconnect it around flats.
   domain: automation
   author: dgivens
   homeassistant:
@@ -45,7 +49,8 @@ blueprint:
         equipment:
           name: Equipment to watch
           description: >-
-            The equipment whose disconnect events alert.
+            The equipment that alerts, through its disconnect events and
+            through the entities below.
           default:
             - camera
             - mount
@@ -92,7 +97,7 @@ blueprint:
             unavailable for a minute. Do not pick a "Connected" sensor, a hub
             sensor such as "Sequencer running", or the flat panel's "Light
             frames behind closed cover": those stay available when the device
-            drops.
+            drops. An entity of equipment not ticked above never alerts.
           default: []
           selector:
             entity:
@@ -111,26 +116,31 @@ blueprint:
               multiple: true
 
 # Each drop is its own run, so equipment that drops together, as on a lost
-# USB hub, is reported device by device.
+# USB hub, is reported device by device, with room for a device that flaps.
 mode: parallel
-max: 11
+max: 25
 max_exceeded: silent
 
 variables:
   sequencer_running: !input sequencer_running
   equipment: !input equipment
+  watched: !input watched
   rig: "{{ config_entry_id(sequencer_running) }}"
-  # A device's kind, named as the integration names its devices. An entity's
-  # device identifier is `<entry id>_<kind>`.
-  kind: >-
+  # The device kind an event names, as the integration names its devices.
+  event_kind: >-
     {%- if trigger.id == 'event' -%}
       {%- set name = trigger.event.event_type[5:-13] -%}
       {{- {'filterwheel': 'filter_wheel', 'flat': 'flat_device',
            'safety': 'safety_monitor', 'switch': 'switch_device'}.get(name, name) -}}
-    {%- else -%}
-      {%- set entry = config_entry_id(trigger.entity_id) -%}
-      {%- set device = device_id(trigger.entity_id) -%}
-      {%- set ns = namespace(kind=none) -%}
+    {%- endif -%}
+  # What this run reports: one entry per device, with its kind, its name and
+  # when it dropped. For the entities, only this rig's, of equipment ticked.
+  drops: >-
+    {%- macro kind_of(entity) -%}
+      {#- A device's identifier is `<entry id>_<kind>`. -#}
+      {%- set entry = config_entry_id(entity) -%}
+      {%- set device = device_id(entity) -%}
+      {%- set ns = namespace(kind='') -%}
       {%- for domain, identifier in
             ((device_attr(device, 'identifiers') if device else none) or []) | list
           if entry and domain == 'nina_astrophotography'
@@ -138,8 +148,53 @@ variables:
         {%- set ns.kind = identifier[entry | length + 1:] -%}
       {%- endfor -%}
       {{- ns.kind -}}
+    {%- endmacro -%}
+    {%- set labels = {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
+        'filter_wheel': 'Filter Wheel', 'guider': 'Guider', 'rotator': 'Rotator',
+        'dome': 'Dome', 'flat_device': 'Flat Panel', 'weather': 'Weather',
+        'safety_monitor': 'Safety Monitor', 'switch_device': 'Switch'} -%}
+    {%- if trigger.id == 'event' -%}
+      {{ [{'kind': event_kind,
+           'name': trigger.event.data.instance ~ ' ' ~ labels.get(event_kind, event_kind),
+           'at': as_timestamp(trigger.event.data.time, 0)}] }}
+    {%- else -%}
+      {%- if trigger.id == 'unavailable' -%}
+        {%- set candidates = [trigger.entity_id] -%}
+      {%- else -%}
+        {#- Back from an outage: an entity that went unavailable during it and
+            stayed so for its minute while N.I.N.A. was still unreachable. One
+            that went later is the `unavailable` trigger's. -#}
+        {%- set began = as_timestamp(trigger.from_state.last_changed) -%}
+        {%- set back = as_timestamp(trigger.to_state.last_changed) -%}
+        {%- set during = namespace(list=[]) -%}
+        {%- for entity in watched if is_state(entity, 'unavailable')
+            and began <= as_timestamp(states[entity].last_changed) < back - 60 -%}
+          {%- set during.list = during.list + [entity] -%}
+        {%- endfor -%}
+        {%- set candidates = during.list -%}
+      {%- endif -%}
+      {%- set ns = namespace(out=[]) -%}
+      {%- for entity in candidates -%}
+        {%- set kind = kind_of(entity) -%}
+        {%- set entry = config_entry_id(entity) -%}
+        {%- if (kind == '' or kind in equipment)
+              and (rig is none or entry is none or entry == rig) -%}
+          {%- set device = device_id(entity) -%}
+          {%- set name = device and (device_attr(device, 'name_by_user')
+                                     or device_attr(device, 'name'))
+                         or state_attr(entity, 'friendly_name') or entity -%}
+          {%- set ns.out = ns.out + [{'kind': kind, 'name': name,
+              'at': as_timestamp(states[entity].last_changed)}] -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
     {%- endif -%}
   in_end_area: "{{ state_attr(sequencer_running, 'area') == 'end' }}"
+  # What the device sends on coming back, from this rig.
+  reconnected_event: >-
+    {{ trigger.event.event_type | replace('_disconnected', '_connected')
+       if trigger.id == 'event' else 'nina_event' }}
+  event_entry: "{{ trigger.event.data.entry_id if trigger.id == 'event' else '' }}"
 
 triggers:
   # Every rig fires these; the conditions keep this rig's, and the equipment
@@ -167,22 +222,27 @@ triggers:
     for: "00:01:00"
     id: unavailable
 
-conditions:
-  - alias: "The event is for equipment being watched"
-    condition: template
-    value_template: "{{ trigger.id != 'event' or kind in equipment }}"
+  # An outage makes every entity unavailable once its grace runs out, and
+  # the `unavailable` trigger then fires while N.I.N.A. is unreachable. From
+  # `off` only: a reload is not an outage.
+  - trigger: state
+    entity_id: !input rig_reachable
+    from: "off"
+    to: "on"
+    for: "00:01:00"
+    id: recovered
 
-  # Selectors cannot cross-filter, so the entities can name another rig. Only
-  # blocks when they positively disagree.
-  - alias: "The trigger and the sequencer name the same rig"
+conditions:
+  - alias: "The event is this rig's, for equipment being watched"
     condition: template
     value_template: >
-      {% if trigger.id == 'event' %}
-        {{ rig is none or trigger.event.data.entry_id == rig }}
-      {% else %}
-        {% set entry = config_entry_id(trigger.entity_id) %}
-        {{ rig is none or entry is none or entry == rig }}
-      {% endif %}
+      {{ trigger.id != 'event'
+         or (event_kind in equipment
+             and (rig is none or trigger.event.data.entry_id == rig)) }}
+
+  - alias: "There is a drop to report"
+    condition: template
+    value_template: "{{ drops | count > 0 }}"
 
   - condition: state
     entity_id: !input rig_reachable
@@ -196,73 +256,83 @@ conditions:
     condition: template
     value_template: "{{ not in_end_area }}"
 
-  # With the connection up, the event and the entity report the same drop. A
-  # run since the entity went unavailable, or within a minute before, has
-  # reported it.
+  # With the connection up, the event and the entity report the same drop: a
+  # run from a minute before the entity went unavailable to just after has
+  # reported it. A run a minute after, as for another entity dropping with
+  # it, has not.
   - alias: "No run has reported this drop already"
     condition: template
     value_template: >
-      {{ trigger.id != 'unavailable' or this is none
-         or as_timestamp(this.attributes.last_triggered, 0)
-            < as_timestamp(trigger.to_state.last_changed) - 60 }}
+      {% if trigger.id != 'unavailable' or this is none %} true
+      {% else %}
+        {% set gap = as_timestamp(this.attributes.last_triggered, 0)
+                     - as_timestamp(trigger.to_state.last_changed) %}
+        {{ not (-60 <= gap <= 15) }}
+      {% endif %}
 
 actions:
-  # The End area is read with the sequence, up to half a minute after it
-  # starts, and N.I.N.A. disconnects everything as it closes. The entity
-  # trigger has already held for its minute. The gates below sit at the top
-  # level: a condition that fails inside a branch ends only the branch.
-  - if:
-      - condition: trigger
-        id: event
-    then:
-      - delay: "00:01:00"
+  # A minute for the device to come back, and for the sequence to be read
+  # again, which the integration does when it sees a device drop, within the
+  # half-minute it allows between reads and one poll: until then a stopped
+  # sequence reads running, and an End area just begun reads Targets.
+  # N.I.N.A. closing also disconnects everything before it stops answering.
+  # The entity triggers have already held for their minute, so they do not
+  # wait. These steps sit at the top level: a condition that fails inside a
+  # branch ends only the branch.
+  - wait_for_trigger:
+      - trigger: event
+        event_type: "{{ reconnected_event }}"
+        event_data:
+          entry_id: "{{ event_entry }}"
+    timeout: "{{ 60 if trigger.id == 'event' else 0 }}"
+
+  - alias: "The device has not come back"
+    condition: template
+    value_template: "{{ not wait.trigger }}"
 
   - condition: state
     entity_id: !input rig_reachable
+    state: "on"
+
+  - condition: state
+    entity_id: !input sequencer_running
     state: "on"
 
   # Read again: `in_end_area` holds the trigger's moment.
   - condition: template
     value_template: "{{ state_attr(sequencer_running, 'area') != 'end' }}"
 
-  - variables:
-      label: >-
-        {{ {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
-            'filter_wheel': 'Filter Wheel', 'guider': 'Guider',
-            'rotator': 'Rotator', 'dome': 'Dome', 'flat_device': 'Flat Panel',
-            'weather': 'Weather', 'safety_monitor': 'Safety Monitor',
-            'switch_device': 'Switch'}.get(kind, 'Equipment') }}
-      device_name: >-
-        {%- if trigger.id == 'event' -%}
-          {{- trigger.event.data.instance }} {{ label -}}
-        {%- else -%}
-          {%- set device = device_id(trigger.entity_id) -%}
-          {{- device and (device_attr(device, 'name_by_user')
-                          or device_attr(device, 'name'))
-              or trigger.to_state.name -}}
-        {%- endif -%}
-      dropped_at: >-
-        {{ as_timestamp(trigger.event.data.time if trigger.id == 'event'
-                        else trigger.to_state.last_changed)
-           | timestamp_custom('%H:%M') }}
-      consequence: >-
-        {{ {'camera': 'No frames are being taken.',
-            'mount': 'N.I.N.A. can no longer slew, flip or park it.',
-            'focuser': 'N.I.N.A. can no longer refocus, so focus drifts.',
-            'filter_wheel': 'Every frame is shot through the filter it stopped on.',
-            'guider': 'N.I.N.A. can no longer dither or restart guiding.',
-            'rotator': "N.I.N.A. can no longer turn to a target's angle.",
-            'dome': 'N.I.N.A. can no longer move or close it.',
-            'weather': 'N.I.N.A. no longer reads the weather.',
-            'safety_monitor': 'N.I.N.A. no longer reads whether it is safe.',
-            'switch_device': 'N.I.N.A. can no longer switch its outputs.'}.get(kind, '') }}
-
-  - action: notify.send_message
-    target:
-      entity_id: !input notify_target
-    data:
-      title: "🔌 {{ label }} disconnected"
-      message: >
-        {{ device_name }} disconnected at {{ dropped_at }}, mid-sequence.
-        {{ consequence }} The sequence carries on without it: reconnect it in
-        N.I.N.A.
+  - repeat:
+      for_each: "{{ drops }}"
+      sequence:
+        - variables:
+            label: >-
+              {{ {'camera': 'Camera', 'mount': 'Mount', 'focuser': 'Focuser',
+                  'filter_wheel': 'Filter Wheel', 'guider': 'Guider',
+                  'rotator': 'Rotator', 'dome': 'Dome', 'flat_device': 'Flat Panel',
+                  'weather': 'Weather', 'safety_monitor': 'Safety Monitor',
+                  'switch_device': 'Switch'}.get(repeat.item.kind, 'Equipment') }}
+            consequence: >-
+              {{ {'camera': 'No frames are being taken.',
+                  'mount': 'It tracks on past the meridian with no flip, toward the pier or its limit, and N.I.N.A. can no longer slew or park it.',
+                  'focuser': 'N.I.N.A. can no longer refocus, so focus drifts.',
+                  'filter_wheel': 'Every frame is shot through the filter it stopped on.',
+                  'guider': 'Guiding may have stopped, and N.I.N.A. can no longer dither or restart it.',
+                  'rotator': "N.I.N.A. can no longer turn to a target's angle.",
+                  'dome': 'The slit stops following the mount, and N.I.N.A. can no longer close it.',
+                  'weather': 'N.I.N.A. no longer reads the weather.',
+                  'safety_monitor': "N.I.N.A.'s safety checks read it as unsafe: a Loop While Safe ends, and Wait Until Safe waits for it to return.",
+                  'switch_device': 'N.I.N.A. can no longer switch its outputs.'
+                 }.get(repeat.item.kind, '') }}
+        - action: notify.send_message
+          target:
+            entity_id: !input notify_target
+          data:
+            title: "🔌 {{ label }} disconnected"
+            message: >-
+              {{ [repeat.item.name ~ ' disconnected at '
+                  ~ (repeat.item.at | timestamp_custom('%H:%M'))
+                  ~ ', mid-sequence.',
+                  consequence,
+                  'The sequence carries on without it: reconnect it in N.I.N.A.']
+                 | select | join(' ') }}

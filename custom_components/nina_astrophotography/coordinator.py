@@ -392,7 +392,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             polled_at,
             autofocusing=autofocus_running(self.events, self.generation, now=polled_at),
         )
-        self._log_connection_changes(snapshot)
+        self._note_connection_changes(snapshot)
         self._hold_flip_reading(snapshot, read_at)
         self._reread_sequence_on_park(snapshot)
         self._weather_freeze.observe(
@@ -796,8 +796,12 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             _LOGGER.info("N.I.N.A. at %s is back online", self._host)
             self._unavailable_logged = False
 
-    def _log_connection_changes(self, snapshot: EquipmentSnapshot) -> None:
-        """Log a device dropping and returning, but not its first sighting."""
+    def _note_connection_changes(self, snapshot: EquipmentSnapshot) -> None:
+        """Log a device dropping and returning, but not its first sighting.
+
+        A drop also queues a `/sequence/json` read: one in the End area is the
+        shutdown's, which an idle rig would read only every five minutes.
+        """
         previous = self._last_snapshot
         if previous is None:
             return
@@ -810,6 +814,7 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
                 _LOGGER.info("%s reconnected on %s", label, self._host)
             else:
                 _LOGGER.info("%s disconnected on %s", label, self._host)
+                self._schedule.add_pending("/sequence/json")
 
     def _set_generation(self, generation: str | None) -> None:
         """Set the process tag the fold filters on.

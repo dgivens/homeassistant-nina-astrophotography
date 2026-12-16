@@ -619,6 +619,9 @@ STATES: dict[str, State] = {
     # camera warm-up. Synthetic in the End container's `Status` and the mount's
     # `AtPark`: the dawn capture was taken after the sequence had finished.
     "parked_in_end_area": _with_readings(_in_end_area(_IMAGING), "Mount", AtPark=True),
+    # The same End area disconnecting the focuser before anything parks.
+    # Synthetic in the End container's `Status`.
+    "disconnecting_in_end_area": disconnect(_in_end_area(_IMAGING), "Focuser"),
     # 20:46 rig-local, before the night's first sub: Targets_Container RUNNING
     # while Target Scheduler waits out a target's start window, with no frame
     # in the history. The activity heuristic alone reads this as a stopped
