@@ -248,6 +248,20 @@ def test_uniform_overcast_after_the_change_releases_too() -> None:
 
 
 @pytest.mark.synthetic
+def test_a_filter_steady_under_a_cloud_another_still_reads_does_not_release_it() -> (
+    None
+):
+    """A steady count is a steady sky only while no setting seeded clear says
+    otherwise: uniform overcast holds a new filter just as steady.
+    """
+    green = {"filter_name": "G", "stars": 1500}
+    night = _night(CLEAR, CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *[CLOUD, green] * 12)
+    assert {
+        tuple(d.since for d in _degraded(night[:n])) for n in range(6, len(night) + 1)
+    } == {(night[4].date,)}
+
+
+@pytest.mark.synthetic
 def test_cloud_on_the_next_target_after_a_release_holds_from_its_own_start() -> None:
     night = _clouded_then(*[CLEAR] * 20, CLOUD, CLOUD)
     assert [(d.target_name, d.since) for d in _degraded(night)] == [

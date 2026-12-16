@@ -178,3 +178,17 @@ async def test_cloud_on_the_next_target_alerts_once_the_first_cloud_has_cleared(
     await lights(2, TargetName="IC 1396", Stars=1000)
 
     assert [call.data["title"] for call in sent] == ["☁️ Star count down"] * 2
+
+
+async def test_set_up_while_a_reason_holds_it_alerts_on_it_once(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, installed, lights
+) -> None:
+    await lights(2, Stars=1000)
+    sent = async_mock_service(hass, "notify", "send_message")
+    await installed(
+        "frames_degraded_alert.yaml",
+        {"frames_degraded": FRAMES_DEGRADED, "notify_target": ["notify.phone"]},
+    )
+    await lights(2, Stars=1000)
+
+    assert len(sent) == 1

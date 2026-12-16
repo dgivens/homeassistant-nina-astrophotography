@@ -1278,12 +1278,17 @@ that began after its last alert, naming the target, filter and reading against
 its baseline, with the sky as a ratio ("3.4× as bright as at the start").
 Alerts are at least the cooldown apart (30 minutes by default), so cloud that
 comes and goes alerts once. A reason that begins inside the cooldown alerts
-within a minute of it ending, if it still holds, whether or not lights still
-arrive; one that holds on never alerts twice. A reason left out of *Alert on*
-doesn't hide a chosen one: cloud arriving while a muted `background_high`
-holds still alerts. Home Assistant restarting doesn't repeat an alert, and a
-reason that began while N.I.N.A. was unreachable alerts within a minute of it
-being back.
+within five minutes of it ending, if it still holds, whether or not lights
+still arrive; one that holds on never alerts twice. A reason left out of
+*Alert on* doesn't hide a chosen one: cloud arriving while a muted
+`background_high` holds still alerts. Home Assistant restarting doesn't repeat
+an alert, and a reason that began while N.I.N.A. was unreachable alerts within
+five minutes of it being back. An automation newly set up while a reason
+already holds alerts on it within five minutes, with its original `since`.
+
+The five-minute check records a trace each time it runs, so the blueprint
+keeps 30 traces rather than five: an alert's trace stays for about two and a
+half hours.
 
 ## Weather
 

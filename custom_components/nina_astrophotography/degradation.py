@@ -428,15 +428,15 @@ class _Judge:
             if self.reason in _ACROSS_SETTINGS:
                 self.across.judge(frame, shown, shown_baseline, is_worse)
             if self.carried is not None and track.run.clean >= _CLEAR_LIGHTS:
-                self._release(trust=False)
+                self._release()
         elif self.holds():
             if reading.recovered(value, track.baseline):
-                self._release(trust=False)
+                self._release()
                 track.reseed(track.seed_lights)
                 self._seed(key, track, value, reading)
             elif self.reason == "background_high":
                 if self._sky_like_clear(key, value, reading):
-                    self._release(trust=True)
+                    self._release_trusting()
             elif self.reason == "stars_low":
                 self._steady(track, value)
 
@@ -451,7 +451,7 @@ class _Judge:
         if track.trusted:
             self.clear_skies[_camera(key)] = track.baseline
         elif self._sky_like_clear(key, track.baseline, reading):
-            self._release(trust=True)
+            self._release_trusting()
 
     def _sky_like_clear(self, key: _Key, raw: float, reading: _Reading) -> bool:
         clear = self.clear_skies.get(_camera(key))
@@ -467,24 +467,37 @@ class _Judge:
         track.since_seed.append(value / track.baseline)
         if len(track.since_seed) < _STABLE_LIGHTS:
             return
-        if all(abs(ratio - 1) <= _STABLE_STARS for ratio in track.since_seed):
-            self._release(trust=True)
-        else:
+        if not all(abs(ratio - 1) <= _STABLE_STARS for ratio in track.since_seed):
             track.reseed(track.seed_lights)
+        elif not self._release_trusting():
+            track.since_seed = []
 
-    def _release(self, *, trust: bool) -> None:
-        """The sky has shown clear, so every verdict ends; a setting still
-        clouded holds again on its next lights. With `trust`, the evidence is
-        that the baselines seeded under the verdicts are a clear sky.
+    def _release(self) -> None:
+        """The sky has shown clear: the carried verdict ends, and so does any
+        held on a baseline seeded under it. A setting seeded clear keeps its
+        own, to clear on its own lights.
         """
         self.carried = None
-        self.across.drop()
         for track in self.tracks.values():
-            track.run.drop()
-        if trust:
-            for track in self.tracks.values():
-                track.trusted = True
-                track.since_seed = []
+            if not track.trusted:
+                track.run.drop()
+
+    def _release_trusting(self) -> bool:
+        """Releases on a baseline seeded under the verdict reading like a
+        clear sky, and trusts every such baseline; False, releasing nothing,
+        while a setting seeded clear still reads worse, since a steady sky
+        can as well be a steady overcast.
+        """
+        if self.across.verdict is not None or any(
+            track.trusted and track.run.verdict is not None
+            for track in self.tracks.values()
+        ):
+            return False
+        self._release()
+        for track in self.tracks.values():
+            track.trusted = True
+            track.since_seed = []
+        return True
 
     def _retrust(self) -> None:
         """The reason no longer holds, so a baseline seeded under it is seeded

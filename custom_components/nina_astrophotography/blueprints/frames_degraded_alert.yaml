@@ -13,12 +13,13 @@ blueprint:
 
     It alerts on each reason chosen below that began after the last alert,
     at most once per cooldown, naming the target, filter and reading. A
-    reason that begins inside the cooldown alerts once it ends, if it still
-    holds; one that holds on is never repeated. Under the moon a narrowband
+    reason that begins inside the cooldown alerts within five minutes of it
+    ending, if it still holds; one that holds on is never repeated. Set up
+    while a reason already holds, it alerts on it within five minutes. Under the moon a narrowband
     imager may leave the sky background out; cloud or soft stars still alert.
     Home Assistant restarting does not repeat an alert, and a reason that
-    began while N.I.N.A. was unreachable alerts within a minute of it being
-    back.
+    began while N.I.N.A. was unreachable alerts within five minutes of it
+    being back.
   domain: automation
   author: dgivens
   homeassistant:
@@ -78,6 +79,10 @@ blueprint:
 
 mode: single
 max_exceeded: silent
+# The five-minute check records a trace each time; keep a real alert's for a
+# couple of hours.
+trace:
+  stored_traces: 30
 
 variables:
   frames_degraded: !input frames_degraded
@@ -94,14 +99,14 @@ variables:
     {%- endfor -%}
     {{ ns.reasons }}
 
-# A reason held while the cooldown runs out alerts at the next minute, whether
+# A reason held while the cooldown runs out alerts within five minutes, whether
 # or not lights still arrive.
 triggers:
   - trigger: state
     entity_id: !input frames_degraded
     attribute: degradations
   - trigger: time_pattern
-    minutes: "/1"
+    minutes: "/5"
 
 conditions:
   # Not a state restored after a restart, nor one back after an outage.
