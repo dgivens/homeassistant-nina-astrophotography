@@ -6,9 +6,10 @@ blueprint:
     taken at the setpoint then no longer calibrate the night's lights.
 
     It says what it can see of the cause. Above the setpoint with the cooler
-    at full power, the cooler cannot cool that far tonight. Below it, the air
-    is colder than the setpoint, and a cooler only cools. A cooler at full
-    power that still holds its setpoint never alerts: those lights are fine.
+    at full power, the cooler cannot cool that far tonight. Below it with the
+    cooler idle, the air is colder than the setpoint, and a cooler only
+    cools. A cooler at full power that still holds its setpoint never alerts:
+    those lights are fine.
 
     It counts only while the sequencer runs outside the sequence's Start and
     End areas, where a sequence cools and warms the camera, and while the rig
@@ -19,8 +20,12 @@ blueprint:
     one with no cooler.
 
     It alerts once the drift has lasted the time below, and at most once per
-    cooldown between alerts. A Home Assistant restart, or reloading this
-    automation, starts the count again.
+    cooldown between alerts; a drift that begins inside the cooldown is not
+    alerted while it lasts. A reading hovering at the limit starts the count
+    again each time it comes back inside. A drift under way when Home
+    Assistant restarts is counted again from the restart. One under way when
+    this automation is reloaded or edited is dropped until the reading comes
+    back within the limit and leaves it again.
   domain: automation
   author: dgivens
   homeassistant:
@@ -105,7 +110,8 @@ blueprint:
             How long after the setpoint changes or the cooler turns on the
             camera may still be off its setpoint. A CMOS camera cools 30 °C
             in about 5 minutes; a CCD, or a driver that limits how fast it
-            cools, takes up to 15.
+            cools, takes up to 15. It counts as at least a minute longer than
+            the drift time.
           default: 15
           selector:
             number:
@@ -176,7 +182,10 @@ max_exceeded: silent
 # One template, so the count runs only while every gate is open and the
 # camera is off its setpoint, and starts again when any closes. The setpoint
 # or cooler changing lets the drift start counting `drift_minutes` before
-# `cooling_minutes` is up, so it alerts at whichever ends later.
+# `cooling_minutes` is up, so it alerts at whichever ends later. That gap is
+# at least a minute: a template trigger arms only on a false first render,
+# and a restart resets `last_changed`, so a drift under way then is counted
+# again rather than lost.
 triggers:
   - trigger: template
     value_template: >-
@@ -200,7 +209,7 @@ triggers:
          and state_attr(sequencer_running, 'area') not in ['start', 'end']
          and is_state(imaging, 'on')
          and changed is number and as_timestamp(now()) - changed
-             >= (cooling_minutes - drift_minutes) * 60 }}
+             >= [cooling_minutes - drift_minutes, 1] | max * 60 }}
     for:
       minutes: !input drift_minutes
 
@@ -249,13 +258,13 @@ actions:
         %}The camera reads {{ reads }}, {{ by }} above its {{ setpoint }}
         setpoint, with the cooler at {{ power | round | int }}%: it cannot cool
         that far tonight.
-        {%- elif drift > 0 %}The camera reads {{ reads }}, {{ by }} above its
-        {{ setpoint }} setpoint
+        {%- elif drift < 0 and (power is none or power < 5) %}The camera reads
+        {{ reads }}, {{ by }} below its {{ setpoint }} setpoint: the air is
+        colder than the setpoint, and a cooler only cools.
+        {%- else %}The camera reads {{ reads }}, {{ by }} {{ 'above' if drift >
+        0 else 'below' }} its {{ setpoint }} setpoint
         {%- if power is number %}, with the cooler at {{ power | round
-        | int }}%{% endif %}.
-        {%- else %}The camera reads {{ reads }}, {{ by }} below its {{
-        setpoint }} setpoint: the air is colder than the setpoint, and a
-        cooler only cools.{% endif %} Darks taken at the setpoint won't match
-        these lights.
+        | int }}%{% endif %}.{% endif %} Darks taken at the setpoint won't
+        match these lights.
         {%- else %}The camera reads {{ reads }} against its {{ setpoint }}
         setpoint.{% endif %}

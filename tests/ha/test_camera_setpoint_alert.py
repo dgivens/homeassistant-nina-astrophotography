@@ -56,23 +56,36 @@ async def _set(
     await hass.async_block_till_done()
 
 
-async def _imaging_at_setpoint(hass: HomeAssistant, installed, freezer, unit: str):
-    """Lights being taken at a -10 °C setpoint the cooler reached long ago."""
+async def _imaging(
+    hass: HomeAssistant,
+    installed,
+    freezer,
+    *,
+    setpoint: str = "-10.0",
+    reading: str | None = None,
+    unit: str = "°C",
+    restarted: bool = False,
+    **inputs: object,
+) -> None:
+    """Lights being taken with the camera at `reading`, at its setpoint by
+    default, every row set an hour ago, or just now as after a restart.
+    """
     freezer.move_to("2026-12-15T04:00:00+00:00")
-    at = {"°C": "-10.0", "°F": "14.0"}[unit]
-    hass.states.async_set(TEMPERATURE, at, {"unit_of_measurement": unit})
-    hass.states.async_set(SETPOINT, at, {"unit_of_measurement": unit})
+    degrees = {"unit_of_measurement": unit}
+    hass.states.async_set(TEMPERATURE, reading or setpoint, degrees)
+    hass.states.async_set(SETPOINT, setpoint, degrees)
     hass.states.async_set(COOLER, "on")
     hass.states.async_set(POWER, "62", {"unit_of_measurement": "%"})
     hass.states.async_set(SEQUENCER, "on", {"area": "targets"})
     hass.states.async_set(IMAGING, "on")
-    freezer.tick(timedelta(hours=1))
-    await installed(BLUEPRINT, INPUTS)
+    if not restarted:
+        freezer.tick(timedelta(hours=1))
+    await installed(BLUEPRINT, INPUTS | inputs)
 
 
 @pytest.fixture
 async def imaging(hass: HomeAssistant, installed, freezer):
-    await _imaging_at_setpoint(hass, installed, freezer, "°C")
+    await _imaging(hass, installed, freezer)
 
 
 def _messages(notified) -> list[str]:
@@ -82,14 +95,7 @@ def _messages(notified) -> list[str]:
 @pytest.mark.usefixtures("imaging")
 @pytest.mark.parametrize(
     ("temperature", "minutes", "alerts"),
-    [
-        ("-8", 9.5, 0),
-        ("-8", 10.5, 1),
-        ("-12", 10.5, 1),
-        # A whole-degree driver one step off, and the limit itself.
-        ("-9", 30, 0),
-        ("-8.5", 30, 0),
-    ],
+    [("-8", 9.5, 0), ("-8", 10.5, 1), ("-12", 10.5, 1)],
 )
 async def test_a_camera_off_its_setpoint_alerts_once_the_drift_has_lasted(
     hass: HomeAssistant, notified, later, temperature: str, minutes: float, alerts: int
@@ -99,6 +105,22 @@ async def test_a_camera_off_its_setpoint_alerts_once_the_drift_has_lasted(
     await later(minutes)
 
     assert len(notified) == alerts
+
+
+@pytest.mark.usefixtures("imaging")
+@pytest.mark.parametrize(
+    "temperature",
+    ["-9", "-8.5", "-11.5"],
+    ids=["a whole-degree step", "the limit", "the limit below"],
+)
+async def test_a_camera_at_or_inside_the_limit_never_alerts(
+    hass: HomeAssistant, notified, later, temperature: str
+) -> None:
+    await _set(hass, TEMPERATURE, temperature, CELSIUS)
+
+    await later(30)
+
+    assert notified == []
 
 
 @pytest.mark.usefixtures("imaging")
@@ -164,10 +186,24 @@ async def test_a_drift_while_a_gate_is_shut_does_not_alert(
 
 @pytest.mark.usefixtures("imaging")
 @pytest.mark.parametrize(("minutes", "alerts"), [(14, 0), (16, 1)])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        [(SETPOINT, "-20.0", CELSIUS)],
+        [(COOLER, "off", None), (TEMPERATURE, "-4", CELSIUS), (COOLER, "on", None)],
+    ],
+    ids=["setpoint moved", "cooler turned on"],
+)
 async def test_a_new_setpoint_is_given_the_cooling_time(
-    hass: HomeAssistant, notified, later, minutes: float, alerts: int
+    hass: HomeAssistant,
+    notified,
+    later,
+    changes: list[tuple[str, str, dict | None]],
+    minutes: float,
+    alerts: int,
 ) -> None:
-    await _set(hass, SETPOINT, "-20.0", CELSIUS)
+    for entity_id, state, attributes in changes:
+        await _set(hass, entity_id, state, attributes)
 
     await later(minutes)
 
@@ -204,7 +240,14 @@ async def test_a_drift_found_again_inside_the_cooldown_does_not_alert_again(
 
 
 @pytest.mark.parametrize(
-    ("temperature", "alerts"), [("17.6", 1), ("16.5", 0)], ids=["2 °C", "1.4 °C"]
+    ("unit", "setpoint", "temperature", "alerts"),
+    [
+        ("°F", "14.0", "17.6", 1),
+        ("°F", "14.0", "16.5", 0),
+        ("K", "263.15", "265.15", 1),
+        ("K", "263.15", "264.55", 0),
+    ],
+    ids=["2 °C in °F", "1.4 °C in °F", "2 °C in K", "1.4 °C in K"],
 )
 async def test_the_limit_is_in_celsius_whatever_the_unit(
     hass: HomeAssistant,
@@ -212,11 +255,13 @@ async def test_the_limit_is_in_celsius_whatever_the_unit(
     freezer,
     notified,
     later,
+    unit: str,
+    setpoint: str,
     temperature: str,
     alerts: int,
 ) -> None:
-    await _imaging_at_setpoint(hass, installed, freezer, "°F")
-    await _set(hass, TEMPERATURE, temperature, {"unit_of_measurement": "°F"})
+    await _imaging(hass, installed, freezer, setpoint=setpoint, unit=unit)
+    await _set(hass, TEMPERATURE, temperature, {"unit_of_measurement": unit})
 
     await later(11)
 
@@ -254,8 +299,17 @@ async def test_the_limit_is_in_celsius_whatever_the_unit(
                 " taken at the setpoint won't match these lights."
             ),
         ),
+        (
+            "-13.0",
+            "40",
+            (
+                "The camera reads -13.0 °C, 3.0 °C below its -10.0 °C setpoint, with"
+                " the cooler at 40%. Darks taken at the setpoint won't match these"
+                " lights."
+            ),
+        ),
     ],
-    ids=["saturated", "above", "below"],
+    ids=["saturated", "above", "below, cooler idle", "below, cooler working"],
 )
 async def test_the_alert_says_how_far_off_and_why(
     hass: HomeAssistant, notified, later, temperature: str, power: str, message: str
@@ -266,6 +320,21 @@ async def test_the_alert_says_how_far_off_and_why(
     await later(11)
 
     assert _messages(notified) == [message]
+
+
+async def test_a_drift_under_way_at_a_restart_is_counted_again(
+    hass: HomeAssistant, installed, freezer, notified, later
+) -> None:
+    """A template trigger arms only on a false first render, which the cooling
+    time gives even when it is shorter than the drift time.
+    """
+    await _imaging(
+        hass, installed, freezer, reading="-4", restarted=True, cooling_minutes=5
+    )
+
+    await later(12)
+
+    assert len(notified) == 1
 
 
 @pytest.mark.usefixtures("imaging")

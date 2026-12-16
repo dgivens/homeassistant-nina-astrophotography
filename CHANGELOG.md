@@ -16,10 +16,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The Camera Off Its Setpoint blueprint** (#444). It notifies when the
   camera stays more than 1.5 °C from its setpoint for 10 minutes while lights
   are taken with the cooler on, outside the sequence's Start and End areas
-  and 15 minutes or more after the setpoint last changed, so cooling and
-  warming ramps don't fire it. The message names the cooler power, and says
-  when the cooler is saturated or the air is colder than the setpoint. A
-  cooler at full power that holds its setpoint doesn't fire it.
+  and 15 minutes or more after the setpoint last changed or the cooler turned
+  on, so cooling and warming ramps don't fire it. The message names the
+  cooler power, and says when the cooler is saturated or the air is colder
+  than the setpoint. A cooler at full power that holds its setpoint doesn't
+  fire it.
 
 ### Changed
 

@@ -967,7 +967,9 @@ The message says what it can see of the cause:
   power from a PWM duty cycle and never read exactly 100%, hence 98;
 - above it with power to spare, it names the power, which points at the
   driver or a passing upset rather than the night;
-- below it, the air is colder than the setpoint, and a cooler only cools.
+- below it with the cooler under 5% or unread, the air is colder than the
+  setpoint, and a cooler only cools; below it with the cooler working, it
+  names the power.
 
 A cooler at full power that still holds its setpoint never alerts: those
 lights are fine, and changing the setpoint mid-session would spoil the darks
@@ -990,17 +992,27 @@ It counts only while all of these hold, and starts again whenever one stops:
   alone while the camera gets there. A CMOS camera cools 30 °C in about five
   minutes; a CCD, or a driver that limits how fast it cools, takes up to 15.
   The drift may start counting before then, so it alerts 15 minutes after the
-  change at the earliest.
+  change at the earliest. The cooling time counts as at least a minute longer
+  than the drift time.
 
 The limit is in °C whatever unit Home Assistant shows. Some drivers report
 whole degrees, so a 1 °C limit alerts only at 2 °C there, while a driver
 reporting tenths alerts at 1.1 °C. The 1.5 °C default alerts from about
 1.5 °C on either kind. Ten minutes spans several
 subs, and is longer than the camera takes to recover from a passing upset.
+There is no hysteresis: each reading back inside the limit starts the count
+again, so a camera hovering at the limit may never alert.
 
-It alerts at most once per cooldown, 60 minutes by default, so a reading
-hovering at the limit does not alert all night. A Home Assistant restart, or
-reloading the automation, starts the count again.
+It alerts at most once per cooldown, 60 minutes by default. A drift that
+begins inside the cooldown is not alerted while it lasts, even once the
+cooldown is over; it alerts only if the reading comes back within the limit
+and leaves it again. Running the automation by hand starts the cooldown too.
+
+A drift under way when Home Assistant restarts is counted again from the
+restart. One under way when the automation is reloaded, as saving an edit to
+it does, is dropped until the reading comes back within the limit and leaves
+it again: a reload leaves `last_changed` as it was, and Home Assistant arms a
+template trigger only when its first reading is false.
 
 The Observatory card warns of the same on the dashboard, sooner: from 1 °C,
 after two minutes.
