@@ -37,6 +37,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The guiding alert blueprint](#the-guiding-alert-blueprint)
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
+- [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
   - [Flat panel cover and light](#flat-panel-cover-and-light)
@@ -964,6 +965,43 @@ settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
 warns whenever the mount tracks toward the meridian. A cancelled flip also sends
 `MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+
+## The rig not put to bed blueprint
+
+**Rig Not Put to Bed** (`rig_not_put_to_bed_alert.yaml`) checks the rig's end
+state *After the sequencer stops by* (`stopped_minutes`, default 10, 1 to 120)
+after `binary_sensor.<instance>_sequencer_running` goes from `on` to `off`,
+and again at dawn, and notifies when something was left running. A sequence's
+End area runs before the sequencer stops, so its shutdown is done by then.
+
+| Check | Switch | Entity | Reports |
+|---|---|---|---|
+| Mount still tracking | `check_tracking` | `select.<instance>_mount_tracking_rate` (required) | any rate but `Stopped`, unless `mount_at_park` reads `on` |
+| Mount not parked | `check_parked` | `binary_sensor.<instance>_mount_at_park` | `off` |
+| Camera cooler on | `check_cooler` | `switch.<instance>_camera_cooler` | `on` |
+| Dome shutter not closed | `check_dome` | `sensor.<instance>_dome_shutter_status` | `open`, `opening`, `closing` or `error` |
+
+Every switch defaults to on, and a check with no entity picked is skipped. A
+mount still tracking is the alarm, titled *Mount still tracking*: left alone it
+tracks into the pier. The rest are warnings under *Rig not put to bed*. Turn
+`check_parked` off for a rig whose sequence ends at home rather than park, and
+`check_cooler` off at a site that keeps the camera cooled all day. The dome
+check has been tested against a simulated dome only.
+
+- The dawn check (`check_at_dawn`, default on) runs as the sun rises past
+  *Dawn is the sun at* (`dawn_altitude`, default −6°, civil dawn, −18 to 10),
+  and only while the sequencer is stopped: a sequence still running then is
+  checked once it stops. Wire `site_latitude` and `site_longitude` to the
+  rig's *Site latitude* and *Site longitude* sensors to place the sun at the
+  rig; otherwise, and until N.I.N.A. reports a site, it uses Home Assistant's
+  location.
+- A device N.I.N.A. has disconnected reads `unavailable` and isn't checked,
+  though a mount disconnected while tracking keeps tracking.
+- A Home Assistant restart while the time after the stop counts down loses
+  that check; the dawn check still runs.
+- A lit flat panel is left to [Flat Panel Left
+  Lit](#the-flat-panel-left-lit-blueprint), which tells a flat run, from the
+  sequence or by hand, from a panel left on.
 
 ## Weather
 
