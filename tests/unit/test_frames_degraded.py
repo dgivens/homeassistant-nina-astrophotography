@@ -91,6 +91,10 @@ def _captured(name: str) -> list[Frame]:
             "scheduler_waiting_lost_lock_event_history.json",
         ),
         ("image_history_session.json", None),
+        (
+            "imaging_session_image_history_all.json",
+            "imaging_session_event_history.json",
+        ),
     ],
 )
 def test_no_light_of_a_captured_night_reads_degraded(
