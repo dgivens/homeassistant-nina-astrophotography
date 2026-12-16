@@ -13,11 +13,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
 
-### Fixed
-
-- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
-  Camera target** (#452), which does not track the driver's setpoint; the
-  setpoint entity reads `TemperatureSetPoint`.
+- **The Camera Off Its Setpoint blueprint** (#444). It notifies when the
+  camera stays more than 1.5 °C from its setpoint for 10 minutes while lights
+  are taken with the cooler on, outside the sequence's Start and End areas
+  and 15 minutes or more after the setpoint last changed, so cooling and
+  warming ramps don't fire it. The message names the cooler power, and says
+  when the cooler is saturated or the air is colder than the setpoint. A
+  cooler at full power that holds its setpoint doesn't fire it.
 
 ### Changed
 
@@ -27,6 +29,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   warning. The stuck flat cover, unsafe weather, rejected autofocus and
   collapsed cards keep their earlier screenshots: the rig wasn't in those
   states.
+
+### Fixed
+
+- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
+  Camera target** (#452), which does not track the driver's setpoint; the
+  setpoint entity reads `TemperatureSetPoint`.
 
 ## [2.15.0] - 2026-12-15
 

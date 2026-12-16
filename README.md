@@ -14,7 +14,7 @@ It provides:
 - buttons and actions to cool, slew, park, focus and run sequences
 - Home Assistant events for everything N.I.N.A. reports
 - eight dashboard cards
-- nine automation blueprints
+- ten automation blueprints
 
 ![The dashboard cards on a live rig imaging M 45: the observatory card warning of a meridian flip above a pier camera, the weather, autofocus and sky map cards, and the live stack, latest image and frame statistics cards](https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/dashboard.png)
 
@@ -280,7 +280,7 @@ reload.
 
 ## Blueprints
 
-The integration installs nine blueprints, which you'll find under
+The integration installs ten blueprints, which you'll find under
 **Settings → Automations & Scenes → Blueprints**. Click **Create automation**
 on one and pick your rig's entities; each describes its inputs there.
 
@@ -296,6 +296,7 @@ enable N.I.N.A.'s *Close on unsafe* dome setting.
 | [Imaging stall alert](custom_components/nina_astrophotography/blueprints/imaging_stall_alert.yaml) | Notifies when frames stop for a bad reason, such as N.I.N.A. unreachable or the mount parked mid-sequence, and when they resume. [Details](docs/reference.md#the-imaging-stall-alert-blueprint). |
 | [Guiding alert](custom_components/nina_astrophotography/blueprints/guiding_alert.yaml) | Notifies when guide RMS stays above limits derived from your imaging scale, when the guide star keeps dropping out, and when guide RMS is back to normal. [Details](docs/reference.md#the-guiding-alert-blueprint). |
 | [Guider not guiding](custom_components/nina_astrophotography/blueprints/guider_not_guiding_alert.yaml) | Notifies when lights are saved while the guider hasn't guided for a set time (3 minutes by default). [Details](docs/reference.md#the-guider-not-guiding-blueprint). |
+| [Camera off its setpoint](custom_components/nina_astrophotography/blueprints/camera_setpoint_alert.yaml) | Notifies when the camera stays off its cooling setpoint while lights are taken (1.5 °C for 10 minutes by default), and says when the cooler is saturated. [Details](docs/reference.md#the-camera-off-its-setpoint-blueprint). |
 | [Flat cover closed on lights](custom_components/nina_astrophotography/blueprints/cover_closed_alert.yaml) | Notifies when a light frame is saved with the flat panel's cover closed. [Details](docs/reference.md#the-flat-cover-closed-on-lights-blueprint). |
 | [Flat cover fault](custom_components/nina_astrophotography/blueprints/cover_fault_alert.yaml) | Notifies when the flat panel's cover reports an error or stays part-way too long (60 seconds by default). [Details](docs/reference.md#flat-panel-cover-and-light). |
 | [Flat panel left lit](custom_components/nina_astrophotography/blueprints/flat_panel_left_lit_alert.yaml) | Notifies when the flat panel's light has been on for a set time (30 minutes by default) with no flat saved. [Details](docs/reference.md#the-flat-panel-left-lit-blueprint). |

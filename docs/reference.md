@@ -36,6 +36,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
 - [The guiding alert blueprint](#the-guiding-alert-blueprint)
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
+- [The camera off its setpoint blueprint](#the-camera-off-its-setpoint-blueprint)
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
@@ -949,6 +950,60 @@ star, since a stop can leave `LostLock` behind; without the switch it warns
 only of `Stopped`. A `LostLock` the switch reads off is either a stop's
 leftover or a star lost for ten minutes, so the card names both, and its
 Guiding heading reads `Not guiding`.
+
+## The camera off its setpoint blueprint
+
+`camera_setpoint_alert.yaml` notifies when the camera's sensor stays more
+than 1.5 °C (2.7 °F) from its setpoint, either way, for 10 minutes while lights
+are being taken with the cooler on. Darks taken at the setpoint then no longer
+calibrate those lights. It reads `sensor.<instance>_camera_temperature`
+against `number.<instance>_camera_target_temperature`, N.I.N.A.'s
+`TemperatureSetPoint`.
+
+The message says what it can see of the cause:
+
+- above the setpoint with `sensor.<instance>_camera_cooler_power` at 98% or
+  more, the cooler cannot cool that far tonight. Some cameras derive their
+  power from a PWM duty cycle and never read exactly 100%, hence 98;
+- above it with power to spare, it names the power, which points at the
+  driver or a passing upset rather than the night;
+- below it, the air is colder than the setpoint, and a cooler only cools.
+
+A cooler at full power that still holds its setpoint never alerts: those
+lights are fine, and changing the setpoint mid-session would spoil the darks
+more.
+
+It counts only while all of these hold, and starts again whenever one stops:
+
+- `switch.<instance>_camera_cooler` is on. A camera warmed up keeps its last
+  setpoint, and N.I.N.A. turns the cooler off at the end of a warm-up, so it
+  never alerts after one. An uncooled camera or a DSLR never turns it on, and
+  reads no temperature;
+- `binary_sensor.<instance>_sequencer_running` is on, and its `area` is
+  neither `start` nor `end`, where a sequence cools and warms the camera. A
+  sequence whose areas the integration has not read yet counts as outside
+  them;
+- `binary_sensor.<instance>_imaging` is on, so a wait with no lights does not
+  count;
+- the setpoint has been set, and the cooler on, for 15 minutes. A setpoint
+  changed mid-sequence, or a Cool Camera inside the Targets area, is left
+  alone while the camera gets there. A CMOS camera cools 30 °C in about five
+  minutes; a CCD, or a driver that limits how fast it cools, takes up to 15.
+  The drift may start counting before then, so it alerts 15 minutes after the
+  change at the earliest.
+
+The limit is in °C whatever unit Home Assistant shows. Some drivers report
+whole degrees, so a 1 °C limit alerts only at 2 °C there, while a driver
+reporting tenths alerts at 1.1 °C. The 1.5 °C default alerts from about
+1.5 °C on either kind. Ten minutes spans several
+subs, and is longer than the camera takes to recover from a passing upset.
+
+It alerts at most once per cooldown, 60 minutes by default, so a reading
+hovering at the limit does not alert all night. A Home Assistant restart, or
+reloading the automation, starts the count again.
+
+The Observatory card warns of the same on the dashboard, sooner: from 1 °C,
+after two minutes.
 
 ## The meridian flip warning blueprint
 
