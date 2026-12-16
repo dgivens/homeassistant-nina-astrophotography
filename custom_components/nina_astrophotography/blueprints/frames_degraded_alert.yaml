@@ -1,21 +1,21 @@
 blueprint:
   name: "N.I.N.A. – Frames Degraded"
   description: >
-    Notifies when the newest lights have fallen well short of the first lights
-    of their own target, filter, exposure, gain and offset: under half the star
-    count (cloud or dew), the sky background three times as bright (the moon,
-    dawn or lit cloud), or HFR up by 30% (focus or seeing). Frames keep
-    arriving through all three, so the stall alert stays quiet while the
-    night's subs are lost.
+    Notifies when the lights fall well short of earlier lights of their own
+    target, filter, exposure, gain and offset: under half the star count (cloud
+    or dew), the sky background three times as bright (the moon, dawn or lit
+    cloud), or HFR up by 30% (focus or seeing). Frames keep arriving through
+    all three, so the stall alert stays quiet while the night's subs are lost.
 
-    A reason must hold for two lights of one filter in a row, three for HFR,
-    before the sensor turns on. The baselines start again when the target
-    changes, and HFR's after each autofocus too. Each filter is judged
-    against its own lights, so interleaved filters stay apart. Under the moon a
-    narrowband imager may leave the sky background out of the reasons below.
+    A reason holds after two lights of one filter in a row read worse, three
+    for HFR, or as many in a row across interleaved filters, and clears after
+    two read clean. Each light is judged against its own filter's lights.
 
-    It alerts once each time the sensor turns on, and again when the reason
-    changes, at most once per cooldown.
+    It alerts when a reason chosen below starts to hold, at most once per
+    cooldown, naming the target, filter and reading. Under the moon a
+    narrowband imager may leave the sky background out; cloud or soft stars
+    still alert. Home Assistant restarting, or N.I.N.A. coming back after an
+    outage, does not repeat an alert.
   domain: automation
   author: dgivens
   homeassistant:
@@ -38,7 +38,7 @@ blueprint:
       name: Settings
       icon: mdi:cog
       input:
-        reasons:
+        alert_reasons:
           name: Alert on
           default:
             - stars_low
@@ -57,9 +57,8 @@ blueprint:
         cooldown_minutes:
           name: Cooldown between alerts
           description: >
-            The least time between two alerts while the frames stay degraded
-            and the reason changes. Frames that recover and degrade again
-            alert at once.
+            The least time between two alerts, so cloud that comes and goes
+            alerts once rather than with every gap.
           default: 30
           selector:
             number:
@@ -79,45 +78,53 @@ max_exceeded: silent
 
 variables:
   frames_degraded: !input frames_degraded
-  reasons: !input reasons
+  alert_reasons: !input alert_reasons
   cooldown_minutes: !input cooldown_minutes
-  reason: "{{ state_attr(frames_degraded, 'reason') }}"
-  target: "{{ state_attr(frames_degraded, 'target') }}"
-  filter: "{{ state_attr(frames_degraded, 'filter') }}"
-  value: "{{ state_attr(frames_degraded, 'value') }}"
-  baseline: "{{ state_attr(frames_degraded, 'baseline') }}"
-  lights: >-
-    {{ (filter ~ ' ' if filter else '') ~ 'lights'
-       ~ (' of ' ~ target if target else '') }}
-  since: >-
-    {{ as_timestamp(state_attr(frames_degraded, 'since'), 0)
-       | timestamp_custom('%H:%M') }}
+  # The first chosen reason that holds now and did not before this trigger.
+  reason: >-
+    {% set before = (trigger.from_state.attributes.reasons
+                     if trigger.from_state is not none else none) or [] %}
+    {{ (state_attr(frames_degraded, 'reasons') or [])
+       | select('in', alert_reasons) | reject('in', before) | first
+       | default(none) }}
 
 triggers:
   - trigger: state
     entity_id: !input frames_degraded
     to: "on"
-  # Cloud arriving under a moon already reported, or muted, changes only the
-  # reason.
   - trigger: state
     entity_id: !input frames_degraded
-    attribute: reason
+    attribute: reasons
 
 conditions:
+  # Not a state restored after a restart, nor one back after an outage.
+  - condition: template
+    value_template: >
+      {{ trigger.from_state is not none
+         and trigger.from_state.state not in ['unavailable', 'unknown'] }}
   - condition: state
     entity_id: !input frames_degraded
     state: "on"
   - condition: template
-    value_template: "{{ reason in reasons }}"
-  - alias: "A new spell of degraded frames, or the cooldown has passed"
+    value_template: "{{ reason is not none }}"
+  - alias: "No alert inside the cooldown"
     condition: template
     value_template: >
       {% set last = this.attributes.last_triggered %}
       {{ last is none
-         or as_timestamp(last) < as_timestamp(states[frames_degraded].last_changed)
          or as_timestamp(now()) - as_timestamp(last) >= cooldown_minutes * 60 }}
 
 actions:
+  - variables:
+      reading: >-
+        {% set d = state_attr(frames_degraded, 'degradations')
+                   | selectattr('reason', 'eq', reason) | first %}
+        {{ {'target': d.target, 'filter': d.filter, 'value': d.value,
+            'baseline': d.baseline, 'ratio': d.ratio,
+            'since': as_timestamp(d.since, 0) | timestamp_custom('%H:%M')} }}
+      lights: >-
+        {{ (reading.filter ~ ' ' if reading.filter else '') ~ 'lights'
+           ~ (' of ' ~ reading.target if reading.target else '') }}
   - action: notify.send_message
     target:
       entity_id: !input notify_target
@@ -128,14 +135,14 @@ actions:
             'hfr_high': '🔭 Stars soft'}[reason] }}
       message: >-
         {% if reason == 'stars_low' %}
-        The {{ lights }} have {{ value | int }} stars against
-        {{ baseline | int }} at the start, since {{ since }}. Cloud or dew?
+        The {{ lights }} have {{ reading.value | int }} stars against
+        {{ reading.baseline | int }} at the start, since {{ reading.since }}.
+        Cloud or dew?
         {% elif reason == 'background_high' %}
-        The {{ lights }} have a sky {{ value | round }} ADU above the
-        pedestal against {{ baseline | round }} at the start, since
-        {{ since }}. The moon, dawn or lit cloud?
+        The {{ lights }} have a sky {{ reading.ratio | round(1) }}× as bright as
+        at the start, since {{ reading.since }}. The moon, dawn or lit cloud?
         {% else %}
-        The {{ lights }} have an HFR of {{ value | round(2) }} px against
-        {{ baseline | round(2) }} after the last autofocus or the start, since
-        {{ since }}. Focus or seeing?
+        The {{ lights }} have an HFR of {{ reading.value | round(2) }} px
+        against {{ reading.baseline | round(2) }}, since {{ reading.since }}.
+        Focus or seeing?
         {% endif %}

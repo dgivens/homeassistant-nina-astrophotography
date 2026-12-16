@@ -28,6 +28,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .api.models import FrameDegradation
 from .coordinator import NinaConfigEntry, NinaData
 from .device import read_field, supports
 from .entity import (
@@ -85,19 +86,12 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
     }
 
 
-def _degradation(data: NinaData) -> Mapping[str, Any]:
-    """What degraded, and in which target and filter, since when.
+_NO_READING: Mapping[str, None] = dict.fromkeys(
+    ("reason", "target", "filter", "since", "value", "baseline", "ratio")
+)
 
-    `reason`: `stars_low` (cloud or dew), `background_high` (the moon, dawn or
-    lit cloud) or `hfr_high` (focus or seeing). `value` is the newest light's
-    star count, HFR in pixels, or median ADU above the estimated pedestal, and
-    `baseline` the same reading for the setting's first lights.
-    """
-    degraded = data.session.degraded
-    if degraded is None:
-        return dict.fromkeys(
-            ("reason", "target", "filter", "since", "value", "baseline")
-        )
+
+def _reading(degraded: FrameDegradation) -> dict[str, Any]:
     return {
         "reason": degraded.reason,
         "target": degraded.target_name,
@@ -105,6 +99,27 @@ def _degradation(data: NinaData) -> Mapping[str, Any]:
         "since": degraded.since,
         "value": degraded.value,
         "baseline": degraded.baseline,
+        "ratio": degraded.ratio,
+    }
+
+
+def _degradation(data: NinaData) -> Mapping[str, Any]:
+    """Every reason that holds, and the first of them spelled out.
+
+    `reasons` lists them in order of precedence: `stars_low` (cloud or dew),
+    `background_high` (the moon, dawn or lit cloud) and `hfr_high` (focus or
+    seeing). `degradations` holds each one's reading, and the top-level
+    attributes repeat the first. `value` is the newest light's star count, HFR
+    in pixels, or median ADU above the estimated pedestal; `baseline` the same
+    for the setting's baseline; `ratio` the one over the other.
+    """
+    degraded = data.session.degraded
+    readings = [_reading(d) for d in degraded]
+    first = readings[0] if readings else _NO_READING
+    return {
+        **first,
+        "reasons": [d.reason for d in degraded],
+        "degradations": readings,
     }
 
 
@@ -266,10 +281,9 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         translation_key="frames_degraded",
         device_class=BinarySensorDeviceClass.PROBLEM,
         kind=None,
-        # The newest lights against earlier ones of their own target, filter,
-        # exposure, gain and offset. It holds until a light of that filter
-        # clears it, the filter drops out of use, or the target changes.
-        value=lambda data: data.session.degraded is not None,
+        # The lights against earlier ones of their own target, filter,
+        # exposure, gain and offset; see `degradation.py`.
+        value=lambda data: bool(data.session.degraded),
         attributes=_degradation,
     ),
     NinaBinarySensorDescription(

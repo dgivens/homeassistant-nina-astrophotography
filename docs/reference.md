@@ -41,6 +41,11 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
 - [Degraded frames](#degraded-frames)
+  - [Attributes](#attributes)
+  - [Baselines](#baselines)
+  - [Cloud that outlasts a change of filter or target](#cloud-that-outlasts-a-change-of-filter-or-target)
+  - [Sky background and the pedestal](#sky-background-and-the-pedestal)
+  - [What it can't tell apart](#what-it-cant-tell-apart)
   - [The frames degraded blueprint](#the-frames-degraded-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
@@ -1143,56 +1148,116 @@ controllers report `error` once their radio sleeps after a close.
 
 Cloud, dew, focus drift or a rising moon can spoil hours of subs while frames
 keep arriving, so the stall alert stays quiet.
-`binary_sensor.<instance>_frames_degraded` turns on when the newest lights fall
-well short of earlier lights taken with the same target, filter, exposure, gain
-and offset. Its `reason` attribute says how:
+`binary_sensor.<instance>_frames_degraded` turns on when the lights fall well
+short of earlier lights taken with the same target, filter, exposure, gain and
+offset. Its `reasons` attribute lists every reason that holds, in this order:
 
-| `reason` | Turns on when | Usually |
+| Reason | Holds when | Usually |
 |---|---|---|
 | `stars_low` | the star count is under half the baseline, for two lights in a row | cloud or dew |
-| `background_high` | the sky background is over three times the baseline, for two lights in a row | the moon, dawn or lit cloud |
+| `background_high` | the sky above the pedestal is over three times the baseline, for two lights in a row | the moon, dawn or lit cloud |
 | `hfr_high` | HFR is over 1.3 times the baseline, for three lights in a row | focus or seeing |
 
-The baseline is the median of the first three lights of that setting since the
-target last changed. The HFR baseline starts again after each autofocus run,
-since autofocus moves focus; the star and background baselines don't, so an
+A reason clears after two lights in a row read back within its threshold, so
+patchy cloud doesn't flap the sensor.
+
+### Attributes
+
+- `reasons`: the reasons that hold, in the order above; empty when off.
+- `degradations`: one entry per reason in `reasons`, each with `reason`,
+  `target`, `filter`, `since`, `value`, `baseline` and `ratio`.
+- `reason`, `target`, `filter`, `since`, `value`, `baseline` and `ratio`: the
+  first entry of `degradations` again, or all `null` when off.
+
+`since` is when the first light judged worse was saved. `value` is the newest
+light's reading, `baseline` the setting's, and `ratio` the one over the other:
+a star count, HFR in pixels, or sky in ADU above the camera's bias pedestal.
+
+### Baselines
+
+A baseline is the median of a setting's first three lights since the target
+last changed. Each filter is judged against its own lights, so filters
+interleaved by hand or by Target Scheduler stay apart, and a setting is
+judged while it has a light among the target's newest eight.
+
+The HFR baseline starts again after each autofocus run, from the first light
+after it, since autofocus moves focus. The star and sky baselines don't, so an
 autofocus run that succeeds in thin cloud doesn't make the cloud the baseline.
-Each filter is judged against its own lights, and a reason must hold over
-lights of one filter, so filters interleaved by hand or by Target Scheduler
-stay apart. A filter's verdict counts while it has a light among the target's
-newest eight. When several reasons hold, `stars_low` wins, then
-`background_high`.
+If the first two lights after a run both read over 1.3 times the three before
+it, the run landed off focus, and `hfr_high` holds from the first of them.
 
-Other attributes: `target` and `filter`; `since`, when the first light judged
-worse was saved; and `value` and `baseline`, the newest light's reading and
-the baseline: a star count, HFR in pixels, or sky in ADU above the camera's
-bias pedestal.
+Cloud or seeing reaches every filter at once. Besides a setting's own lights in
+a row, `stars_low` also holds when the target's two newest lights, of any
+settings, are each under half their own baseline, and `hfr_high` when its
+three newest are each over 1.3 times theirs. Through four interleaved filters
+that cuts the wait for a cloud from up to eight lights to two. Each setting must
+have its baseline first: three lights, so twelve lights into an LRGB
+interleave.
 
-The pedestal is estimated as the lowest of the night's darkest light pixels
-and dark-frame medians at the same gain and offset. On a night of broadband
-lights alone, with no narrowband light or dark at that gain and offset, the
-estimate sits above the true pedestal, and a smaller rise in the sky can turn
-the sensor on.
+### Cloud that outlasts a change of filter or target
 
-A drop in star count needs to be more than random noise as well as below half,
-so a sparse field of a dozen stars doesn't fire. At a dark site, cloud can make
-the sky darker rather than brighter. The star count still catches it. The
-sensor doesn't see binning: a change of binning within one filter reads as a
-change in focus or sky. A target sinking toward the horizon raises HFR and the
-sky as well; that counts as degradation once it reaches a threshold.
+`stars_low` and `background_high` don't clear because the plan moved on. They
+hold through a change of filter or target, and while the newer setting's
+baseline was set under them. They clear when a setting whose baseline was set
+in a clear sky reads clean twice, or when a setting seeded under the cloud
+reads clean by the inverse of the threshold: twice its baseline's stars, or a
+third of its sky. Cloud that clears in the minutes around a change of filter
+or target can leave the sensor on, since the new setting's baseline is
+already the clear sky and it can never read that much better; the next
+change of target, or the noon rollover, ends it. `hfr_high` starts again with
+each filter and target, since each has its own focus.
 
-The sensor stays on until a light of that filter is back within its
-threshold, the filter drops out of the newest eight, the target changes, or,
-for `hfr_high`, an autofocus run finishes.
+### Sky background and the pedestal
+
+Sky is measured as the median above the bias pedestal. The pedestal is the
+lowest median of the session's bias, dark or dark flat frames at the light's
+gain and offset. Without one, it is the lowest of the lights' darkest pixels,
+which depends on the camera and filter:
+
+- Through a narrowband filter the darkest pixel sits below the pedestal, so
+  the sky reads smaller against it and a rising moon shows less. One night's
+  OIII lights under a rising moon reached five times their first sky above
+  the dark frames' pedestal, but read only 1.5 times without them. Take darks
+  or bias frames at the lights' gain and offset in the same session for the
+  moon to register through a narrowband filter.
+- Through a broadband filter the darkest pixel sits above it, so the sky reads
+  larger. With no dark, the raw median must also reach 2.5 times the
+  baseline's, so a doubled sky doesn't turn the sensor on.
+- A pixel reading 0, from a camera with no offset or a hot-pixel map, makes
+  the pedestal 0, and the sky must triple in raw ADU, which in practice
+  disables the test.
+
+### What it can't tell apart
+
+- **A low target.** Below about 30° altitude a clear night's HFR and star
+  count can cross their thresholds as the target sinks, and the sky brightens
+  as well.
+- **A hazy start.** A baseline taken in haze is the haze; the star count
+  then has to halve again before `stars_low` holds.
+- **Dawn.** A broadband sequence run past sun altitude −14° turns on
+  `background_high` as the sky brightens.
+- **Dark-site cloud.** At a dark site cloud can make the sky darker rather
+  than brighter. The star count still catches it.
+- **A sparse field.** A drop must clear random noise as well as halve, so a
+  field of a dozen stars doesn't fire.
+- **Binning.** A change of binning within one filter reads as a change in
+  focus or sky.
+
+A N.I.N.A. restart starts every baseline again, since the frames before it
+belong to the old run. While the event socket has been down and the missed
+events are not yet replayed, `hfr_high` is withheld, since a missed autofocus
+would leave its baseline on the wrong side of a focus move. Otherwise the
+sensor holds until it clears, or until the session ends at the noon rollover.
 
 ### The frames degraded blueprint
 
-`frames_degraded_alert.yaml` notifies when the sensor turns on, naming the
-target, filter and reading against its baseline, and again when the reason
-changes, at most once per cooldown (30 minutes by default). Frames that
-recover and degrade again alert at once. *Alert on* picks the reasons. Under
-the moon, a narrowband imager may leave `background_high` out. Cloud arriving
-while a muted reason holds still alerts, since `stars_low` takes over.
+`frames_degraded_alert.yaml` notifies when a reason chosen in *Alert on* starts
+to hold, naming the target, filter and reading against its baseline, with the
+sky as a ratio ("3.4× as bright as at the start"). Alerts are at least the
+cooldown apart (30 minutes by default), so cloud that comes and goes alerts
+once. A reason left out of *Alert on* doesn't hide a chosen one: cloud arriving
+while a muted `background_high` holds still alerts. Home Assistant restarting,
+or N.I.N.A. coming back after an outage, doesn't repeat an alert.
 
 ## Weather
 

@@ -65,6 +65,7 @@ custom_components/nina_astrophotography/
   device.py           the hub and one device per equipment type; the only
                       writer of driver metadata into the device registry
   derive.py           pure maths; session.py the pure session fold;
+                      degradation.py its pure frames-degraded judge;
                       sequence.py the pure /sequence/json walks
   polling.py          HA-free polling decisions: restart, reseed, tiers, event ledger
   const.py            domain, config keys, action names, enums

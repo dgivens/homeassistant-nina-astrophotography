@@ -410,8 +410,8 @@ DegradationReason = Literal["stars_low", "background_high", "hfr_high"]
 
 @dataclass(frozen=True, slots=True)
 class FrameDegradation:
-    """The newest lights of one filter, worse than the baseline earlier lights
-    of the same target, filter, exposure, gain and offset set.
+    """One reason the newest lights read worse than the baseline set by earlier
+    lights of the same target, filter, exposure, gain and offset.
     """
 
     reason: DegradationReason
@@ -424,6 +424,10 @@ class FrameDegradation:
     median ADU above the pedestal estimate."""
     baseline: float
     """The same reading's baseline."""
+
+    @property
+    def ratio(self) -> float | None:
+        return self.value / self.baseline if self.baseline else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -653,8 +657,9 @@ class SessionStats:
     by_filter: tuple[TargetBreakdown, ...]
     """Sorted by name; the filter name sits in `TargetBreakdown.name`."""
     autofocus: AutoFocusState
-    degraded: FrameDegradation | None
-    """None while the newest lights hold to their baselines, or have none yet."""
+    degraded: tuple[FrameDegradation, ...]
+    """One per reason that holds, in order of precedence; empty while the
+    lights hold to their baselines, or have none yet."""
 
 
 SequenceWaitKind = Literal["time", "time_span", "altitude"]

@@ -122,7 +122,10 @@ OPTIONAL: dict[str, dict[str, object]] = {
     },
     "flat_panel_left_lit_alert.yaml": {"lit_minutes": 45},
     "flat_panel_lit_open_alert.yaml": {"lit_open_seconds": 0},
-    "frames_degraded_alert.yaml": {"reasons": ["stars_low"], "cooldown_minutes": 60},
+    "frames_degraded_alert.yaml": {
+        "alert_reasons": ["stars_low"],
+        "cooldown_minutes": 60,
+    },
     "guider_not_guiding_alert.yaml": {
         "not_guiding_minutes": 5,
         "cooldown_minutes": 30,
@@ -244,7 +247,7 @@ RELEASED: dict[str, frozenset[str]] = {
         {"cover_state", "flat_panel_light", "lit_open_seconds", "notify_target"}
     ),
     "frames_degraded_alert.yaml": frozenset(
-        {"cooldown_minutes", "frames_degraded", "notify_target", "reasons"}
+        {"alert_reasons", "cooldown_minutes", "frames_degraded", "notify_target"}
     ),
     "guider_not_guiding_alert.yaml": frozenset(
         {
