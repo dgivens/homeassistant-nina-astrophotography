@@ -19,6 +19,15 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   Camera target** (#452), which does not track the driver's setpoint; the
   setpoint entity reads `TemperatureSetPoint`.
 
+### Changed
+
+- **The README's dashboard and card screenshots come from a real Home
+  Assistant dashboard watching a live rig** (#453). They show M 45
+  mid-sequence, a fresh autofocus run, and the sky map's meridian flip
+  warning. The stuck flat cover, unsafe weather, rejected autofocus and
+  collapsed cards keep their earlier screenshots: the rig wasn't in those
+  states.
+
 ## [2.15.0] - 2026-12-15
 
 ### Added
