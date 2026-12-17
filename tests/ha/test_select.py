@@ -85,6 +85,27 @@ async def test_the_tracking_select_uses_the_wire_spelling(
     assert state_of(hass, TRACKING).state == "Sidereal"
 
 
+@pytest.mark.parametrize(
+    ("changes", "tracking"),
+    [
+        ({"tracking_enabled": True}, True),
+        ({"tracking_enabled": False}, False),
+        ({"tracking_enabled": True, "tracking_mode": "Custom"}, True),
+        ({"tracking_enabled": None}, None),
+    ],
+    ids=["tracking", "stopped", "rate outside the options", "not reported"],
+)
+async def test_the_tracking_select_says_whether_the_mount_tracks(
+    hass: HomeAssistant, set_up_with_mount, changes: dict, tracking: bool | None
+) -> None:
+    """The state alone reads `unknown` for a rate outside the options, so it
+    cannot tell a mount tracking at one from a stopped mount with no `Stopped`.
+    """
+    await set_up_with_mount(**changes)
+
+    assert state_of(hass, TRACKING).attributes["tracking"] is tracking
+
+
 async def test_the_tracking_index_is_the_apis_enum_not_the_position_in_the_list(
     hass: HomeAssistant, loaded_entry, rig
 ) -> None:
