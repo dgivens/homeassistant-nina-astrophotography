@@ -12,7 +12,14 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   endpoint the integration polls** (#452): Target Scheduler imaging, guiding,
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
-
+- **The Camera Off Its Setpoint blueprint** (#444). It notifies when the
+  camera stays more than 1.5 °C from its setpoint for 10 minutes while lights
+  are taken with the cooler on, outside the sequence's Start and End areas
+  and 15 minutes or more after the setpoint last changed or the cooler turned
+  on, so cooling and warming ramps don't fire it. The message names the
+  cooler power, and says when the cooler is saturated or the air is colder
+  than the setpoint. A cooler at full power that holds its setpoint doesn't
+  fire it.
 - **The Rig Not Put to Bed blueprint checks the rig's end state** (#446).
   10 minutes after the sequencer stops, unless it starts again first, and at
   civil dawn at the site, it notifies when the mount is still tracking, the

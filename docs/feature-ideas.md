@@ -22,7 +22,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when the night ends early](#alert-when-the-night-ends-early) | blueprint, entity | S–M | High |
 | [Alert on equipment dropping mid-sequence](#alert-on-equipment-dropping-mid-sequence) | blueprint | S | High |
-| [Alert when the camera misses its setpoint](#alert-when-the-camera-misses-its-setpoint) | blueprint | S | High |
 | [Detect degrading frames](#detect-degrading-frames) | entity, blueprint | M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
 | [Long-term integration statistics](#long-term-integration-statistics) | entity | S | Medium-high |
@@ -112,27 +111,6 @@ model or session-fold work, and **L** adds a card plus new requests.
     those with `_survives_disconnect` (`entity.py`) keep their state.
   - Gate on `reachable`, so that losing the link isn't reported as every device
     dropping at once.
-
-### Alert when the camera misses its setpoint
-
-- **Problem:** on a hot night the cooler saturates and the sensor runs above
-  its setpoint, so the night's lights no longer match the dark library. The
-  observatory card warns only when the cooler is off.
-- **Proposal:** a blueprint that fires when the temperature drifts from the
-  setpoint for 10 minutes while imaging with the cooler on, and when the cooler
-  is saturated *and* drifting. High cooler power with the temperature holding
-  is not a fault. A variant could compare each light's own temperature (from
-  `nina_image_save`) with the setpoint. A `camera_at_setpoint` binary sensor is
-  optional.
-- **Data:** `camera_temperature`, `number.<instance>_camera_target_temperature`
-  (from `TemperatureSetPoint`) and `camera_cooler_power`. The wire also carries
-  `AtTargetTemp`, which is not mapped; its tolerance is unknown (*verify*).
-- **Watch out for:**
-  - Cooling and warming ramps.
-  - The setpoint keeps its last value after a warm-up.
-  - Uncooled cameras and DSLRs have no setpoint.
-  - Some drivers, including the one in the captured fixtures, report whole
-    degrees, so a 1 °C threshold behaves as 2 °C there.
 
 ### Detect degrading frames
 
