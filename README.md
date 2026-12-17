@@ -14,7 +14,7 @@ It provides:
 - buttons and actions to cool, slew, park, focus and run sequences
 - Home Assistant events for everything N.I.N.A. reports
 - eight dashboard cards
-- nine automation blueprints
+- ten automation blueprints
 
 ![The dashboard cards on a live rig imaging M 45: the observatory card warning of a meridian flip above a pier camera, the weather, autofocus and sky map cards, and the live stack, latest image and frame statistics cards](https://raw.githubusercontent.com/dgivens/homeassistant-nina-astrophotography/main/docs/images/dashboard.png)
 
@@ -280,7 +280,7 @@ reload.
 
 ## Blueprints
 
-The integration installs nine blueprints, which you'll find under
+The integration installs ten blueprints, which you'll find under
 **Settings → Automations & Scenes → Blueprints**. Click **Create automation**
 on one and pick your rig's entities; each describes its inputs there.
 
@@ -300,6 +300,7 @@ enable N.I.N.A.'s *Close on unsafe* dome setting.
 | [Flat cover fault](custom_components/nina_astrophotography/blueprints/cover_fault_alert.yaml) | Notifies when the flat panel's cover reports an error or stays part-way too long (60 seconds by default). [Details](docs/reference.md#flat-panel-cover-and-light). |
 | [Flat panel left lit](custom_components/nina_astrophotography/blueprints/flat_panel_left_lit_alert.yaml) | Notifies when the flat panel's light has been on for a set time (30 minutes by default) with no flat saved. [Details](docs/reference.md#the-flat-panel-left-lit-blueprint). |
 | [Flat panel lit with cover open](custom_components/nina_astrophotography/blueprints/flat_panel_lit_open_alert.yaml) | Notifies when the flat panel is lit with its cover open or part-way for a set time (20 seconds by default). [Details](docs/reference.md#the-flat-panel-lit-with-cover-open-blueprint). |
+| [Rig not put to bed](custom_components/nina_astrophotography/blueprints/rig_not_put_to_bed_alert.yaml) | Notifies when the mount is still tracking or not parked, the camera cooler is on or the dome shutter is not closed, a set time (10 minutes by default) after the sequence stops and at dawn. [Details](docs/reference.md#the-rig-not-put-to-bed-blueprint). |
 | [Weather readings frozen](custom_components/nina_astrophotography/blueprints/weather_frozen_alert.yaml) | Notifies when every reading of the weather source stops changing while N.I.N.A. still reports it connected, which leaves a safety monitor fed by that station reading safe whatever the sky. [Details](docs/reference.md#weather). |
 
 > [!NOTE]

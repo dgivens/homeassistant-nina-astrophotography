@@ -70,6 +70,8 @@ async def _change_filter(client: NinaClientV2, option: str, data: NinaData) -> N
     await client.change_filter(slot)
 
 
+_tracking_enabled = read_field("mount", "tracking_enabled")
+
 DESCRIPTIONS: tuple[NinaSelectDescription, ...] = (
     NinaSelectDescription(
         key="mount_tracking_rate",
@@ -79,6 +81,9 @@ DESCRIPTIONS: tuple[NinaSelectDescription, ...] = (
         choices=read_field("mount", "tracking_modes", default=()),
         current=read_field("mount", "tracking_mode"),
         select=_set_tracking_mode,
+        # The state reads `unknown` both for tracking off on a mount with no
+        # `Stopped` mode and for a rate outside `TrackingModes`.
+        attributes=lambda data: {"tracking": _tracking_enabled(data)},
     ),
     NinaSelectDescription(
         key="filter",

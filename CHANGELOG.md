@@ -13,11 +13,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
 
-### Fixed
-
-- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
-  Camera target** (#452), which does not track the driver's setpoint; the
-  setpoint entity reads `TemperatureSetPoint`.
+- **The Rig Not Put to Bed blueprint checks the rig's end state** (#446).
+  10 minutes after the sequencer stops, unless it starts again first, and at
+  civil dawn at the site, it notifies when the mount is still tracking, the
+  alarm, or when the mount is not parked or reads parked but still tracking,
+  the camera cooler is on or the dome shutter is not closed. Each check has
+  its own switch, so a rig that ends at home or a site that keeps cooling on
+  turns that check off. A sequence stopped by hand mid-night is checked too.
+  The README counts ten blueprints.
+- **The mount's tracking-rate select has a `tracking` attribute** (#446),
+  `true` while the mount tracks, from N.I.N.A.'s `TrackingEnabled`. The state
+  reads `unknown` both for a rate outside the mount's options and for
+  tracking off on a mount that lists no `Stopped`; the attribute tells them
+  apart.
 
 ### Changed
 
@@ -27,6 +35,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   warning. The stuck flat cover, unsafe weather, rejected autofocus and
   collapsed cards keep their earlier screenshots: the rig wasn't in those
   states.
+
+### Fixed
+
+- **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
+  Camera target** (#452), which does not track the driver's setpoint; the
+  setpoint entity reads `TemperatureSetPoint`.
 
 ## [2.15.0] - 2026-12-15
 

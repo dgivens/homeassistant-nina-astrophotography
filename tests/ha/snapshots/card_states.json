@@ -1031,7 +1031,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -4324,7 +4325,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": true
     },
     "state": "Sidereal"
    },
@@ -7591,7 +7593,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -9385,7 +9388,8 @@
       "Solar",
       "Custom",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -11177,7 +11181,8 @@
       "Solar",
       "Custom",
       "Stopped"
-     ]
+     ],
+     "tracking": true
     },
     "state": "Sidereal"
    },
@@ -12969,7 +12974,8 @@
       "Solar",
       "Custom",
       "Stopped"
-     ]
+     ],
+     "tracking": true
     },
     "state": "Sidereal"
    },
@@ -16506,7 +16512,8 @@
       "Solar",
       "Custom",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -18298,7 +18305,8 @@
       "Solar",
       "Custom",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -19852,7 +19860,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": true
     },
     "state": "Sidereal"
    },
@@ -21729,7 +21738,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": true
     },
     "state": "Sidereal"
    },
@@ -23677,7 +23687,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },
@@ -25283,7 +25294,8 @@
       "Lunar",
       "Solar",
       "Stopped"
-     ]
+     ],
+     "tracking": false
     },
     "state": "Stopped"
    },

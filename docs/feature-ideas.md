@@ -21,7 +21,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 |---|---|---|---|
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when the night ends early](#alert-when-the-night-ends-early) | blueprint, entity | S–M | High |
-| [Check the rig is put to bed](#check-the-rig-is-put-to-bed) | blueprint | S | High |
 | [Alert on equipment dropping mid-sequence](#alert-on-equipment-dropping-mid-sequence) | blueprint | S | High |
 | [Alert when the camera misses its setpoint](#alert-when-the-camera-misses-its-setpoint) | blueprint | S | High |
 | [Detect degrading frames](#detect-degrading-frames) | entity, blueprint | M | High |
@@ -96,22 +95,6 @@ model or session-fold work, and **L** adds a card plus new requests.
   - Target Scheduler legitimately stops when nothing is left to image, so the
     wording must not claim a failure.
   - Stay quiet while unsafe: a safety hold ends a night on purpose.
-
-### Check the rig is put to bed
-
-- **Problem:** the sequence ended, or dawn came, and the mount is still
-  tracking toward the pier, or the cooler runs all day, the flat panel is lit
-  or the dome is open. Nothing checks the end state.
-- **Proposal:** a blueprint that checks the end state N minutes after the
-  sequencer stops, or at dawn at the site, with a toggle for each check. It
-  notifies by default. Tracking still on is the alarm, because that is the
-  pier-collision risk; not parked is a warning, since some hosted rigs end at
-  home rather than park.
-- **Data (already fetched):** `mount_at_park`, the tracking select, the
-  `camera_cooler` switch, the flat panel light, `dome_shutter_status` and
-  `sequencer_running`.
-- **Watch out for:** some hosted sites leave cooling on deliberately. The dome
-  entities have been tested on the simulator only.
 
 ### Alert on equipment dropping mid-sequence
 
