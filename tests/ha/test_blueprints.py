@@ -80,6 +80,11 @@ REQUIRED: dict[str, dict[str, object]] = {
         "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
         "notify_target": ["notify.phone"],
     },
+    "rig_not_put_to_bed_alert.yaml": {
+        "sequencer_running": "binary_sensor.rig_sequencer_running",
+        "mount_tracking": "select.rig_mount_tracking_rate",
+        "notify_target": ["notify.phone"],
+    },
     "weather_frozen_alert.yaml": {
         "weather_frozen": "binary_sensor.rig_weather_readings_frozen",
         "notify_target": ["notify.phone"],
@@ -145,6 +150,20 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "escalations": 3,
     },
     "meridian_flip_warning.yaml": {},
+    "rig_not_put_to_bed_alert.yaml": {
+        "mount_at_park": "binary_sensor.rig_mount_at_park",
+        "camera_cooler": "switch.rig_camera_cooler",
+        "dome_shutter": "sensor.rig_dome_shutter_status",
+        "site_latitude": "sensor.rig_site_latitude",
+        "site_longitude": "sensor.rig_site_longitude",
+        "check_tracking": False,
+        "check_parked": False,
+        "check_cooler": False,
+        "check_dome": False,
+        "stopped_minutes": 30,
+        "check_at_dawn": False,
+        "dawn_altitude": -12,
+    },
     "weather_frozen_alert.yaml": {},
 }
 
@@ -259,6 +278,25 @@ RELEASED: dict[str, frozenset[str]] = {
     "meridian_flip_warning.yaml": frozenset(
         {"flip_sensor", "notify_target", "warning_minutes"}
     ),
+    "rig_not_put_to_bed_alert.yaml": frozenset(
+        {
+            "camera_cooler",
+            "check_at_dawn",
+            "check_cooler",
+            "check_dome",
+            "check_parked",
+            "check_tracking",
+            "dawn_altitude",
+            "dome_shutter",
+            "mount_at_park",
+            "mount_tracking",
+            "notify_target",
+            "sequencer_running",
+            "site_latitude",
+            "site_longitude",
+            "stopped_minutes",
+        }
+    ),
     "weather_frozen_alert.yaml": frozenset({"notify_target", "weather_frozen"}),
 }
 
@@ -323,6 +361,9 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
         }
     ),
     "meridian_flip_warning.yaml": frozenset({"flip_sensor", "notify_target"}),
+    "rig_not_put_to_bed_alert.yaml": frozenset(
+        {"mount_tracking", "notify_target", "sequencer_running"}
+    ),
     "weather_frozen_alert.yaml": frozenset({"notify_target", "weather_frozen"}),
 }
 

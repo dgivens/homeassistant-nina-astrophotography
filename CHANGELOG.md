@@ -12,7 +12,6 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   endpoint the integration polls** (#452): Target Scheduler imaging, guiding,
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
-
 - **An equipment disconnected alert blueprint** (#445). It notifies when a
   device drops out of N.I.N.A. while the sequence runs, from N.I.N.A.'s own
   disconnect events and, for a drop those missed, from entities you pick
@@ -20,6 +19,19 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   once the sequence has stopped, while N.I.N.A. is unreachable, when the
   device comes back within a minute, and for the flat panel unless you add
   it.
+- **The Rig Not Put to Bed blueprint checks the rig's end state** (#446).
+  10 minutes after the sequencer stops, unless it starts again first, and at
+  civil dawn at the site, it notifies when the mount is still tracking, the
+  alarm, or when the mount is not parked or reads parked but still tracking,
+  the camera cooler is on or the dome shutter is not closed. Each check has
+  its own switch, so a rig that ends at home or a site that keeps cooling on
+  turns that check off. A sequence stopped by hand mid-night is checked too.
+  The README counts ten blueprints.
+- **The mount's tracking-rate select has a `tracking` attribute** (#446),
+  `true` while the mount tracks, from N.I.N.A.'s `TrackingEnabled`. The state
+  reads `unknown` both for a rate outside the mount's options and for
+  tracking off on a mount that lists no `Stopped`; the attribute tells them
+  apart.
 
 ### Changed
 
@@ -27,7 +39,6 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   so `binary_sensor.<instance>_sequencer_running`'s `area` shows an End area
   that disconnects within about half a minute, rather than five minutes on
   an idle rig.
-
 - **The README's dashboard and card screenshots come from a real Home
   Assistant dashboard watching a live rig** (#453). They show M 45
   mid-sequence, a fresh autofocus run, and the sky map's meridian flip
