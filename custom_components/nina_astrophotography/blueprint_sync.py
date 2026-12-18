@@ -117,7 +117,9 @@ def _install(
             recorded = hashes.get(name)
             ours = {recorded} if recorded else INSTALLED_UNRECORDED
             if current is not None and current not in ours:
-                if recorded != shipped:
+                # A downgrade to a release that stored no hash puts back its
+                # version and leaves the newer hash.
+                if recorded != shipped or current in INSTALLED_UNRECORDED:
                     withheld.append(name)
                 continue
             write_utf8_file(str(installed), content, mode="wb")
@@ -152,14 +154,17 @@ async def async_install_blueprints(hass: HomeAssistant) -> None:
                 await store.async_save(hashes)
     except (OSError, HomeAssistantError) as err:
         _LOGGER.warning("Could not install the blueprints in %s: %s", target, err)
-    _sync_issues(
-        hass,
-        _EDITED,
-        {
-            path: {"blueprint": path}
-            for path in (f"{MANAGED_FOLDER}/{name}" for name in withheld)
-        },
-    )
+    else:
+        # Only once every file was checked: clearing the repair of one that
+        # was not would also forget that the user ignored it.
+        _sync_issues(
+            hass,
+            _EDITED,
+            {
+                path: {"blueprint": path}
+                for path in (f"{MANAGED_FOLDER}/{name}" for name in withheld)
+            },
+        )
     if not written:
         return
     _LOGGER.info("Updated the blueprints %s in %s", ", ".join(written), target)

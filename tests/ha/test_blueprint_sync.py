@@ -29,6 +29,7 @@ from custom_components.nina_astrophotography.blueprint_sync import (
     SHIPPED_DIR,
     STORAGE_KEY,
     UNUSED,
+    async_install_blueprints,
 )
 from custom_components.nina_astrophotography.const import DOMAIN
 from helpers import state_of
@@ -255,16 +256,60 @@ async def test_an_edit_to_the_shipped_version_raises_no_repair(
     assert _repairs(hass, "edited_blueprint") == []
 
 
-async def test_an_edited_copy_keeps_its_hash_for_the_next_start(
-    hass: HomeAssistant, hass_storage: dict[str, Any], config_entry, rig
+@pytest.mark.parametrize(
+    "installed", [None, "an earlier version"], ids=["no-hash-stored", "hash-stored"]
+)
+async def test_an_edited_copy_survives_the_next_start(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    config_entry,
+    rig,
+    installed: str | None,
 ) -> None:
-    """Recording the edit itself would make the next start overwrite it."""
-    hass_storage[STORAGE_KEY] = _recorded("an earlier version")
+    """Recording the edit's own hash would make the next start overwrite it."""
+    if installed:
+        hass_storage[STORAGE_KEY] = _recorded(installed)
+    _write(hass, MANAGED_FLIP, _stale(FLIP))
+    await _set_up(hass, config_entry)
+
+    await async_install_blueprints(hass)
+
+    assert Path(hass.config.path(MANAGED, FLIP)).read_text() == _stale(FLIP)
+
+
+async def test_a_version_put_back_by_a_downgrade_is_kept_and_raises_a_repair(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    config_entry,
+    rig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A release that stored no hash leaves the newer one in the store."""
+    monkeypatch.setattr(
+        "custom_components.nina_astrophotography.blueprint_sync.INSTALLED_UNRECORDED",
+        frozenset({_sha256(_stale(FLIP))}),
+    )
+    hass_storage[STORAGE_KEY] = _recorded(_shipped(FLIP))
     _write(hass, MANAGED_FLIP, _stale(FLIP))
 
     await _set_up(hass, config_entry)
 
-    assert hass_storage[STORAGE_KEY]["data"][FLIP] == _sha256("an earlier version")
+    assert Path(hass.config.path(MANAGED, FLIP)).read_text() == _stale(FLIP)
+    assert _repairs(hass, "edited_blueprint") == [MANAGED_FLIP]
+
+
+async def test_a_failed_install_keeps_the_edited_repairs(
+    hass: HomeAssistant, config_entry, rig
+) -> None:
+    _write(hass, MANAGED_FLIP, _stale(FLIP))
+    await _set_up(hass, config_entry)
+    folder = Path(hass.config.path(MANAGED))
+    folder.rename(folder.with_name("moved"))
+    folder.write_text("")  # the install cannot create the folder
+
+    await async_install_blueprints(hass)
+
+    assert _repairs(hass, "edited_blueprint") == [MANAGED_FLIP]
 
 
 async def test_a_current_copy_reloads_nothing(
