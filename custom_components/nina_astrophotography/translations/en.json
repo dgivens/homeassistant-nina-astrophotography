@@ -728,6 +728,10 @@
     }
   },
   "issues": {
+    "edited_blueprint": {
+      "title": "An edited N.I.N.A. blueprint is not being updated",
+      "description": "`{blueprint}` in your `config/blueprints/automation/` folder was changed after it was installed, or put there by hand, so the integration left it as it is. The version this release ships is different, and automations built on your copy miss its fixes.\n\nTo get the shipped version and its updates, rename or delete that file, then restart Home Assistant. The integration installs its own copy under the same name, and your automations use it with the inputs you set. A renamed file keeps your changes for reference.\n\nTo keep using your version, ignore this repair."
+    },
     "imported_blueprint": {
       "title": "An automation runs an imported copy of a N.I.N.A. blueprint",
       "description": "`{imported}` is a copy of a N.I.N.A. blueprint imported from GitHub, and these automations still use it: {automations}. Nothing updates an imported copy, so they miss every fix made to the blueprint since it was imported.\n\nThe integration installs its own copy, `{managed}`, and updates it with each release. Open each automation, choose **⋮ → Edit in YAML**, change `path: {imported}` to `path: {managed}`, and save. Every input you set carries over.\n\nThen restart Home Assistant: until it restarts, an automation whose blueprint changed only in its description or comments still reports the old copy, so this repair stays open and Home Assistant refuses to delete that copy. After the restart, delete `{imported}` under **Settings → Automations & scenes → Blueprints**."

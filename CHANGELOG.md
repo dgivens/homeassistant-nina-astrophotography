@@ -68,6 +68,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **A blueprint you have edited is never overwritten.** Each start updates
+  only the files in `config/blueprints/automation/nina_astrophotography/` that
+  the integration installed and nobody has changed since. An edited file stays
+  as it is, and a repair says when it misses an update and how to go back to
+  the shipped version. Untouched copies from 2.7.0 to 2.15.0 are recognised
+  and keep updating.
 - **`docs/2.0-renames.md` describes `TargetTemp` as N.I.N.A.'s own Cool
   Camera target** (#452), which does not track the driver's setpoint; the
   setpoint entity reads `TemperatureSetPoint`.

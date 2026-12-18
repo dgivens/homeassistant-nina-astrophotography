@@ -309,19 +309,21 @@ enable N.I.N.A.'s *Close on unsafe* dome setting.
 > [!NOTE]
 > The blueprints live in `config/blueprints/automation/nina_astrophotography/`,
 > and each start of Home Assistant brings them up to the installed release, so
-> every automation built from one picks up its fixes. An input a release has
-> shipped keeps its name, and a new one comes with a default, so your
-> automations keep working across updates. A blueprint a release retires is
-> left in the folder, so an automation on it keeps running, and a repair names
-> each one. Once no automation uses it, the repair offers to delete it. An
-> automation still on a copy imported from GitHub, under
+> every automation built from one picks up its fixes. A file you have edited is
+> yours and is never overwritten; a repair tells you when it misses an update.
+> An input a release has shipped keeps its name, and a new one comes with a
+> default, so your automations keep working across updates. A blueprint a
+> release retires is left in the folder, so an automation on it keeps running,
+> and a repair names each one. Once no automation uses it, the repair offers to
+> delete it. An automation still on a copy imported from GitHub, under
 > `config/blueprints/automation/dgivens/`, gets a repair too: nothing updates
 > that copy, and the repair says how to move the automation to the installed
 > one.
 >
-> An edit to a file in that folder is overwritten by the next update. To change
-> what an automation does, open it and choose **⋮ → Take control**, which turns
-> it into an ordinary automation that no update touches.
+> To change what one automation does, open it and choose **⋮ → Take control**,
+> which turns it into an ordinary automation that no update touches. To go back
+> from an edited file to the shipped one, rename or delete it and restart Home
+> Assistant.
 
 ## Actions and events
 
