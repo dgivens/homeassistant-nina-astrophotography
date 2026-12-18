@@ -1,0 +1,270 @@
+blueprint:
+  name: "N.I.N.A. – Camera Off Its Setpoint"
+  description: >
+    Notifies when the camera's sensor stays more than a set amount from its
+    cooling setpoint while lights are being taken with the cooler on. Darks
+    taken at the setpoint then no longer calibrate the night's lights.
+
+    It says what it can see of the cause. Above the setpoint with the cooler
+    at full power, the cooler cannot cool that far tonight. Below it with the
+    cooler idle, the air is colder than the setpoint, and a cooler only
+    cools. A cooler at full power that still holds its setpoint never alerts:
+    those lights are fine.
+
+    It counts only while the sequencer runs outside the sequence's Start and
+    End areas, where a sequence cools and warms the camera, and while the rig
+    is imaging. After the setpoint changes or the cooler turns on, the camera
+    has the cooling time below to reach the setpoint, so a cooldown or a
+    warm-up mid-sequence is left alone. A camera with its cooler off never
+    alerts: neither one warmed up, whose setpoint keeps its last value, nor
+    one with no cooler.
+
+    It alerts once the drift has lasted the time below, and at most once per
+    cooldown between alerts; a drift that begins inside the cooldown is not
+    alerted while it lasts. A reading hovering at the limit starts the count
+    again each time it comes back inside. A drift under way when Home
+    Assistant restarts is counted again from the restart. One under way when
+    this automation is reloaded or edited is dropped until the reading comes
+    back within the limit and leaves it again.
+  domain: automation
+  author: dgivens
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    rig:
+      name: Rig
+      icon: mdi:telescope
+      input:
+        camera_temperature:
+          name: Camera temperature
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        camera_target_temperature:
+          name: Camera target temperature
+          description: The cooling setpoint.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: number
+        camera_cooler:
+          name: Camera cooler
+          description: The cooler switch. Nothing alerts while it reads off.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: switch
+        camera_cooler_power:
+          name: Camera cooler power
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        sequencer_running:
+          name: Sequencer running
+          description: Its `area` attribute says where the sequence is.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+        imaging:
+          name: Imaging
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+
+    settings:
+      name: Settings
+      icon: mdi:cog
+      input:
+        drift_limit:
+          name: Off its setpoint by more than
+          description: >
+            In °C, either way, whatever unit Home Assistant shows. Some
+            drivers report whole degrees, so a limit of 1 alerts only at 2
+            there; 1.5 alerts from about 1.5 on either kind.
+          default: 1.5
+          selector:
+            number:
+              min: 0.5
+              max: 5
+              step: 0.5
+              mode: box
+              unit_of_measurement: °C
+        drift_minutes:
+          name: For
+          description: >
+            How long the camera must stay off its setpoint: several subs, and
+            longer than it takes to recover from a passing upset.
+          default: 10
+          selector:
+            number:
+              min: 2
+              max: 60
+              unit_of_measurement: min
+        cooling_minutes:
+          name: Time to reach a new setpoint
+          description: >
+            How long after the setpoint changes or the cooler turns on the
+            camera may still be off its setpoint. A CMOS camera cools 30 °C
+            in about 5 minutes; a CCD, or a driver that limits how fast it
+            cools, takes up to 15. It counts as at least a minute longer than
+            the drift time.
+          default: 15
+          selector:
+            number:
+              min: 0
+              max: 60
+              unit_of_measurement: min
+        saturated_power:
+          name: Cooler saturated from
+          description: >
+            The cooler power that counts as full, for the message. Some
+            cameras never read exactly 100%.
+          default: 98
+          selector:
+            number:
+              min: 50
+              max: 100
+              unit_of_measurement: "%"
+        cooldown_minutes:
+          name: Cooldown between alerts
+          default: 60
+          selector:
+            number:
+              min: 5
+              max: 720
+              unit_of_measurement: min
+        notify_target:
+          name: Notify
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+
+# A template trigger sees `trigger_variables` only, never `variables`.
+trigger_variables:
+  camera_temperature: !input camera_temperature
+  camera_target_temperature: !input camera_target_temperature
+  camera_cooler: !input camera_cooler
+  sequencer_running: !input sequencer_running
+  imaging: !input imaging
+  drift_limit: !input drift_limit
+  drift_minutes: !input drift_minutes
+  cooling_minutes: !input cooling_minutes
+
+variables:
+  camera_temperature: !input camera_temperature
+  camera_target_temperature: !input camera_target_temperature
+  camera_cooler: !input camera_cooler
+  camera_cooler_power: !input camera_cooler_power
+  sequencer_running: !input sequencer_running
+  imaging: !input imaging
+  saturated_power: !input saturated_power
+  cooldown_minutes: !input cooldown_minutes
+  # Temperature less setpoint, in °C, or none.
+  drift: >-
+    {%- set ns = namespace(c=[]) %}
+    {%- for entity in [camera_temperature, camera_target_temperature] %}
+      {%- set v = states(entity) | float(none) %}
+      {%- set unit = state_attr(entity, 'unit_of_measurement') %}
+      {%- set ns.c = ns.c + [none if v is none
+          else (v - 32) / 1.8 if unit == '°F'
+          else v - 273.15 if unit == 'K' else v] %}
+    {%- endfor %}
+    {{ ns.c[0] - ns.c[1] if ns.c[0] is number and ns.c[1] is number else none }}
+
+mode: single
+max_exceeded: silent
+
+# One template, so the count runs only while every gate is open and the
+# camera is off its setpoint, and starts again when any closes. The setpoint
+# or cooler changing lets the drift start counting `drift_minutes` before
+# `cooling_minutes` is up, so it alerts at whichever ends later. That gap is
+# at least a minute: a template trigger arms only on a false first render,
+# and a restart resets `last_changed`, so a drift under way then is counted
+# again rather than lost.
+triggers:
+  - trigger: template
+    value_template: >-
+      {%- set ns = namespace(c=[]) %}
+      {%- for entity in [camera_temperature, camera_target_temperature] %}
+        {%- set v = states(entity) | float(none) %}
+        {%- set unit = state_attr(entity, 'unit_of_measurement') %}
+        {%- set ns.c = ns.c + [none if v is none
+            else (v - 32) / 1.8 if unit == '°F'
+            else v - 273.15 if unit == 'K' else v] %}
+      {%- endfor %}
+      {%- set cooler = states[camera_cooler] %}
+      {%- set setpoint = states[camera_target_temperature] %}
+      {%- set changed = [cooler.last_changed, setpoint.last_changed]
+          | map('as_timestamp') | max
+          if cooler is not none and setpoint is not none else none %}
+      {{ ns.c[0] is number and ns.c[1] is number
+         and (ns.c[0] - ns.c[1]) | abs > drift_limit
+         and is_state(camera_cooler, 'on')
+         and is_state(sequencer_running, 'on')
+         and state_attr(sequencer_running, 'area') not in ['start', 'end']
+         and is_state(imaging, 'on')
+         and changed is number and as_timestamp(now()) - changed
+             >= [cooling_minutes - drift_minutes, 1] | max * 60 }}
+    for:
+      minutes: !input drift_minutes
+
+conditions:
+  - alias: "No alert inside the cooldown"
+    condition: template
+    value_template: >
+      {% set last = this.attributes.last_triggered %}
+      {{ last is none
+         or as_timestamp(now()) - as_timestamp(last) >= cooldown_minutes * 60 }}
+  - alias: "The entities name the same rig"
+    condition: template
+    value_template: >
+      {% set ns = namespace(entries=[]) %}
+      {% for entity in [camera_temperature, camera_target_temperature,
+                        camera_cooler, camera_cooler_power, sequencer_running,
+                        imaging] %}
+        {% set entry = config_entry_id(entity) %}
+        {% if entry is not none and entry not in ns.entries %}
+          {% set ns.entries = ns.entries + [entry] %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.entries | count <= 1 }}
+
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: "🌡️ Camera off its setpoint"
+      # One indent throughout: a folded scalar keeps the line breaks around a
+      # more-indented line. Run by hand, the camera may be on its setpoint.
+      message: >
+        {%- set unit = state_attr(camera_temperature, 'unit_of_measurement')
+        or '°C' %}
+        {%- set setpoint_unit = state_attr(camera_target_temperature,
+        'unit_of_measurement') or '°C' %}
+        {%- set reads = states(camera_temperature) ~ ' ' ~ unit %}
+        {%- set setpoint = states(camera_target_temperature) ~ ' ' ~
+        setpoint_unit %}
+        {%- set power = states(camera_cooler_power) | float(none) %}
+        {%- if drift is number and drift | abs > 0 %}
+        {%- set by = ((drift * 1.8 if unit == '°F' else drift) | abs
+        | round(1)) ~ ' ' ~ unit %}
+        {%- if drift > 0 and power is number and power >= saturated_power
+        %}The camera reads {{ reads }}, {{ by }} above its {{ setpoint }}
+        setpoint, with the cooler at {{ power | round | int }}%: it cannot cool
+        that far tonight.
+        {%- elif drift < 0 and (power is none or power < 5) %}The camera reads
+        {{ reads }}, {{ by }} below its {{ setpoint }} setpoint: the air is
+        colder than the setpoint, and a cooler only cools.
+        {%- else %}The camera reads {{ reads }}, {{ by }} {{ 'above' if drift >
+        0 else 'below' }} its {{ setpoint }} setpoint
+        {%- if power is number %}, with the cooler at {{ power | round
+        | int }}%{% endif %}.{% endif %} Darks taken at the setpoint won't
+        match these lights.
+        {%- else %}The camera reads {{ reads }} against its {{ setpoint }}
+        setpoint.{% endif %}

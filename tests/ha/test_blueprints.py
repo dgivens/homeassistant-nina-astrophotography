@@ -26,6 +26,15 @@ BLUEPRINTS = sorted(SHIPPED_DIR.glob("*.yaml"))
 # The inputs with no default, which a user must supply. The entity ids need not
 # exist: what is under test is the schema, not the rig.
 REQUIRED: dict[str, dict[str, object]] = {
+    "camera_setpoint_alert.yaml": {
+        "camera_temperature": "sensor.rig_camera_temperature",
+        "camera_target_temperature": "number.rig_camera_target_temperature",
+        "camera_cooler": "switch.rig_camera_cooler",
+        "camera_cooler_power": "sensor.rig_camera_cooler_power",
+        "sequencer_running": "binary_sensor.rig_sequencer_running",
+        "imaging": "binary_sensor.rig_imaging",
+        "notify_target": ["notify.phone"],
+    },
     "cover_closed_alert.yaml": {
         "behind_cover": (
             "binary_sensor.rig_flat_panel_light_frames_behind_closed_cover"
@@ -94,6 +103,13 @@ REQUIRED: dict[str, dict[str, object]] = {
 # Every optional input, set away from its default so the branches it gates are
 # built rather than skipped.
 OPTIONAL: dict[str, dict[str, object]] = {
+    "camera_setpoint_alert.yaml": {
+        "drift_limit": 1,
+        "drift_minutes": 15,
+        "cooling_minutes": 5,
+        "saturated_power": 100,
+        "cooldown_minutes": 120,
+    },
     "cover_closed_alert.yaml": {},
     "cover_fault_alert.yaml": {"stuck_after": 30, "after_move_only": True},
     "equipment_disconnected_alert.yaml": {
@@ -193,6 +209,22 @@ async def test_a_blueprint_builds_an_automation(
 # with its autofocus action: an automation that set them keeps loading, and
 # only its autofocus stops.
 RELEASED: dict[str, frozenset[str]] = {
+    "camera_setpoint_alert.yaml": frozenset(
+        {
+            "camera_cooler",
+            "camera_cooler_power",
+            "camera_target_temperature",
+            "camera_temperature",
+            "cooldown_minutes",
+            "cooling_minutes",
+            "drift_limit",
+            "drift_minutes",
+            "imaging",
+            "notify_target",
+            "saturated_power",
+            "sequencer_running",
+        }
+    ),
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset(
         {"after_move_only", "cover_state", "notify_target", "stuck_after"}
@@ -325,6 +357,17 @@ def test_every_declared_input_is_recorded_as_released(path: Path) -> None:
 # leaves this set for good, since automations built since may omit it. The
 # guiding alert's `nina_rig` was withdrawn on purpose, as `RELEASED` says.
 RELEASED_REQUIRED: dict[str, frozenset[str]] = {
+    "camera_setpoint_alert.yaml": frozenset(
+        {
+            "camera_cooler",
+            "camera_cooler_power",
+            "camera_target_temperature",
+            "camera_temperature",
+            "imaging",
+            "notify_target",
+            "sequencer_running",
+        }
+    ),
     "cover_closed_alert.yaml": frozenset({"behind_cover", "notify_target"}),
     "cover_fault_alert.yaml": frozenset({"cover_state", "notify_target"}),
     "equipment_disconnected_alert.yaml": frozenset(
