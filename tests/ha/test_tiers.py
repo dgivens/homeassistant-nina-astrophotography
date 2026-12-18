@@ -337,6 +337,19 @@ async def test_a_sequence_boundary_refetches_the_sequence(
 
 
 @pytest.mark.synthetic
+async def test_a_device_dropping_reads_the_sequence_area(hass, tiers, freezer) -> None:
+    """A disconnect in the End area is the shutdown's own, and the idle cadence
+    would leave the area five minutes stale. Past the debounce, before the
+    cadence is due. The End container's `Status` is derived, in `states.py`.
+    """
+    rig = await tiers()
+    rig.goto("disconnecting_in_end_area")
+    await tick(hass, freezer, TierSchedule.SEQUENCE_DEBOUNCE)
+    running = state_of(hass, "binary_sensor.n_i_n_a_sequencer_running")
+    assert running.attributes["area"] == "end"
+
+
+@pytest.mark.synthetic
 async def test_a_mount_parking_refetches_the_sequence(hass, tiers, freezer) -> None:
     """Whether the park is the End area's shutdown is in the tree, which the
     idle cadence would leave five minutes stale. Past the debounce, before

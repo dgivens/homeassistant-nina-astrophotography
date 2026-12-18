@@ -38,6 +38,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
 - [The camera off its setpoint blueprint](#the-camera-off-its-setpoint-blueprint)
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
+- [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
@@ -528,7 +529,8 @@ disagree for hours:
   attribute says which of the sequence's areas is running: `start`, `targets`
   or `end`, or none. `area_since` is when a read first showed that area. Both
   come from the sequence, which is read every 30 seconds while imaging, every
-  5 minutes otherwise, and when the mount parks and a minute after, so
+  5 minutes otherwise, when the mount parks and a minute after, and when a
+  device disconnects, so
   `area_since` can be up to one read late. A Home Assistant restart resets
   `area_since` to the first read after it.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`
@@ -1032,6 +1034,57 @@ settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
 warns whenever the mount tracks toward the meridian. A cancelled flip also sends
 `MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+
+## The equipment disconnected alert blueprint
+
+`equipment_disconnected_alert.yaml` notifies when a device drops out of N.I.N.A.
+while `binary_sensor.<instance>_sequencer_running` is on. N.I.N.A. carries on
+without it: a lost focuser lets focus drift, a lost filter wheel leaves every
+frame on one filter, and the [stall alert](#the-imaging-stall-alert-blueprint)
+notices only if frames stop. The message names the device and what its loss
+means. A lost safety monitor reads as unsafe to N.I.N.A.'s safety checks: a
+*Loop While Safe* ends, and *Wait Until Safe* waits for it to return.
+
+It hears a drop two ways:
+
+- **N.I.N.A.'s disconnect events**, such as `nina_focuser_disconnected`.
+- **An entity going `unavailable`** and staying so for a minute, for the
+  entities picked under *Entities that go unavailable*. Events N.I.N.A. sent
+  while Home Assistant's connection to it was down are never fired, so this
+  catches those drops. Pick one per device, such as
+  `sensor.<instance>_camera_state`, `sensor.<instance>_focuser_position` and
+  `select.<instance>_filter_wheel_filter`. Entities on the N.I.N.A. hub,
+  `binary_sensor.<instance>_safety_monitor_connected` and the flat panel's
+  light-frames-behind-closed-cover sensor stay available when their device
+  drops, so they never fire. A drop that both fires an event and makes an
+  entity unavailable is reported once; entities that drop together are
+  reported one by one.
+
+Both report only the equipment ticked under *Equipment to watch*: every
+device but the flat panel, which sequences connect and disconnect around
+flats.
+
+It needs `binary_sensor.<instance>_reachable` on, so a lost link, which makes
+every entity unavailable at once, is not reported as every device dropping.
+An entity that went unavailable while N.I.N.A. was unreachable, and is still
+unavailable a minute after it is reachable again, is reported then. A drop
+while Home Assistant itself was down is not reported.
+
+It stays quiet unless the sequencer sensor is on, and while the sequence is in
+its End area (the sensor's `area` attribute reads `end`), which parks, warms
+and disconnects on purpose. When the integration sees a device drop, it reads
+the sequence again, within the half-minute it allows between reads and one
+poll. Until then a sequence that has stopped still reads running, and an End
+area just begun reads `targets`. So after an event it waits a minute, then
+stays quiet if the device has come back (its `nina_<device>_connected` event),
+if N.I.N.A. has become unreachable, as it does after closing, which first
+disconnects every device, if the sequence has stopped, or if it is in its End
+area.
+
+That costs two cases: a drop that ends the sequence within the minute, as an
+error behaviour that aborts does, and one that sends it to its End area, as
+one that skips to the end does, are not reported. Neither is a
+device already down when the sequence starts.
 
 ## The rig not put to bed blueprint
 

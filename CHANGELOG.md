@@ -12,6 +12,13 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   endpoint the integration polls** (#452): Target Scheduler imaging, guiding,
   cooling, live stacking and an autofocus run, the guide graph and a profile
   carrying the site included, on Advanced API 2.2.15.4.
+- **An equipment disconnected alert blueprint** (#445). It notifies when a
+  device drops out of N.I.N.A. while the sequence runs, from N.I.N.A.'s own
+  disconnect events and, for a drop those missed, from entities you pick
+  going unavailable for a minute. It stays quiet in the sequence's End area,
+  once the sequence has stopped, while N.I.N.A. is unreachable, when the
+  device comes back within a minute, and for the flat panel unless you add
+  it.
 - **The Camera Off Its Setpoint blueprint** (#444). It notifies when the
   camera stays more than 1.5 °C from its setpoint for 10 minutes while lights
   are taken with the cooler on, outside the sequence's Start and End areas
@@ -36,6 +43,10 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Changed
 
+- **A device dropping makes the integration read the sequence again** (#445),
+  so `binary_sensor.<instance>_sequencer_running`'s `area` shows an End area
+  that disconnects within about half a minute, rather than five minutes on
+  an idle rig.
 - **The README's dashboard and card screenshots come from a real Home
   Assistant dashboard watching a live rig** (#453). They show M 45
   mid-sequence, a fresh autofocus run, and the sky map's meridian flip
