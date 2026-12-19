@@ -243,6 +243,13 @@ def test_cloud_holds_on_one_filter_between_lights_too_sparse_to_show_it() -> Non
 
 
 @pytest.mark.synthetic
+def test_a_bright_sky_holds_through_a_rotation_longer_than_the_newest_eight() -> None:
+    others = [{"filter_name": str(n)} for n in range(9)]
+    night = _night(*[CLEAR, *others] * 3, *[BRIGHT, *others] * 2)
+    assert _reasons(night) == ["background_high"]
+
+
+@pytest.mark.synthetic
 def test_since_stays_put_as_one_filter_hands_the_verdict_to_another() -> None:
     """The blueprint alerts again on a later `since`."""
     luminance = {"filter_name": "L"}

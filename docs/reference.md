@@ -1177,10 +1177,12 @@ in pixels, or sky in ADU above the [pedestal](#sky-background-and-the-pedestal).
 
 A baseline is the median of a setting's first three lights since the target
 last changed. Each filter is judged against its own lights, so filters
-interleaved by hand or by Target Scheduler stay apart. Worse lights count
-while their filter has a light among the target's newest eight, so
-`background_high`, which needs two lights of one filter, can't hold through a
-frame-by-frame rotation of more than eight filter and exposure combinations.
+interleaved by hand or by Target Scheduler stay apart. For `stars_low` and
+`hfr_high`, worse lights count while their filter has a light among the
+target's newest eight. `background_high` holds until the filter it was read
+through reads clean or the target changes: the moon stays up while the plan is
+on narrowband filters that barely show it. If the plan doesn't return to that
+filter, the sensor stays on for the rest of the target.
 
 A star baseline is taken again when a light reads over twice it, since a
 baseline that low was usually taken through cloud.
@@ -1246,9 +1248,7 @@ with the next light after it whose worse reading differs from the last; one
 that ends first, or with its target, doesn't alert. One that holds on doesn't
 alert twice, nor after a restart or an outage, provided the rig's clock runs no
 more than half a minute ahead of Home Assistant's. `hfr_high` starts again with
-each autofocus, so lasting bad seeing alerts again after one. Under the moon,
-filters shot in blocks can alert again each time the plan returns to a
-broadband one; leave `background_high` out to avoid it. A reason left out
+each autofocus, so lasting bad seeing alerts again after one. A reason left out
 of *Alert on* doesn't hide a chosen one: cloud arriving while a muted
 `background_high` holds still alerts.
 

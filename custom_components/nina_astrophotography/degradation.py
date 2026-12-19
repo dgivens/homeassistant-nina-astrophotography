@@ -52,9 +52,11 @@ _BACKGROUND_MIN_RISE = 0.05
 """The median must also rise by this fraction of itself, so a sky a few ADU
 above the pedestal does not fire on the median's whole-ADU steps."""
 _ACTIVE_LIGHTS = 8
-"""A run counts while the setting it last read worse on is among those of the
-target's newest lights, this many: every filter of a frame-by-frame interleave
-stays in, and a filter the plan has finished with drops out."""
+"""A run of low stars or high HFR counts while the setting it last read worse on
+is among those of the target's newest lights, this many: every filter of a
+frame-by-frame interleave stays in, and a filter the plan has finished with
+drops out. A bright sky holds until its own filter reads clean, as the moon
+stays up while the plan is on filters that barely show it."""
 _REFOCUS_CHECK_LIGHTS = 2
 """After an autofocus, a setting's first lights, this many in a row over the
 threshold against its baseline before the run, hold `hfr_high`: the run landed
@@ -196,9 +198,10 @@ class _Judge:
                 setting, _Track(_Run(_PERSISTENCE[self._reason]))
             )
             self._judge(track, light, value, pedestal)
-        for run in self._runs():
-            if run.newest and _setting(run.newest.light) not in self._recent:
-                run.reset()
+        if self._reason != "background_high":
+            for run in self._runs():
+                if run.newest and _setting(run.newest.light) not in self._recent:
+                    run.reset()
         starts = [run.since for run in self._runs() if run.held and run.since]
         if not starts:
             self._since = self._confirmed = None

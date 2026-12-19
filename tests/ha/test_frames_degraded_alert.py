@@ -145,6 +145,17 @@ async def test_a_reason_held_through_the_cooldown_is_not_repeated(
     assert len(sent) == 1
 
 
+async def test_the_moon_alerts_once_as_the_plan_returns_to_a_filter(
+    sent, lights
+) -> None:
+    """Filters shot in blocks: the narrowband one reads no brighter between."""
+    for _ in range(3):
+        await lights(3, Median=2168.0)
+        await lights(9, Filter="H")
+
+    assert [call.data["title"] for call in sent] == ["🌕 Sky background up"]
+
+
 async def test_n_i_n_a_returning_from_an_outage_does_not_repeat_the_alert(
     hass: HomeAssistant, sent, lights, outage, advance
 ) -> None:
