@@ -7,7 +7,7 @@
  */
 
 // The release, which `manifest.json` must match: a test holds them together.
-export const VERSION = "2.15.0";
+export const VERSION = "2.16.0";
 
 const DOCUMENTATION = "https://github.com/dgivens/homeassistant-nina-astrophotography#lovelace-cards";
 
