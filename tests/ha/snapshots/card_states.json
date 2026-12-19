@@ -732,17 +732,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -3180,17 +3173,10 @@
   "states": {
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -4147,17 +4133,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -7461,17 +7440,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -9217,17 +9189,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -11032,17 +10997,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -12847,17 +12805,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -16420,17 +16371,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -18235,17 +18179,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -19862,17 +19799,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -21762,17 +21692,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -23722,17 +23645,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
@@ -25344,17 +25260,10 @@
    },
    "binary_sensor.n_i_n_a_frames_degraded": {
     "attributes": {
-     "baseline": null,
      "degradations": [],
      "device_class": "problem",
-     "filter": null,
      "friendly_name": "N.I.N.A. Frames degraded",
-     "ratio": null,
-     "reason": null,
-     "reasons": [],
-     "since": null,
-     "target": null,
-     "value": null
+     "reasons": []
     },
     "state": "off"
    },
