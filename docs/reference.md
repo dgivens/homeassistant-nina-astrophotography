@@ -1157,8 +1157,9 @@ offset. Its `reasons` attribute lists every reason that holds, in this order:
 | `background_high` | the sky above the pedestal is over three times the baseline, for two lights in a row | the moon, dawn or lit cloud |
 | `hfr_high` | HFR is over 1.3 times the baseline, for three lights in a row | focus or seeing |
 
-A reason clears after two lights in a row read back within its threshold, so
-patchy cloud doesn't flap the sensor.
+A reason clears once each filter that held it has read back within its
+threshold for two of its own lights in a row, so patchy cloud doesn't flap the
+sensor. Through interleaved filters that can take two full rotations.
 
 ### Attributes
 
@@ -1177,10 +1178,12 @@ in pixels, or sky in ADU above the [pedestal](#sky-background-and-the-pedestal).
 A baseline is the median of a setting's first three lights since the target
 last changed. Each filter is judged against its own lights, so filters
 interleaved by hand or by Target Scheduler stay apart. Worse lights count
-while their filter has a light among the target's newest eight.
+while their filter has a light among the target's newest eight, so
+`background_high`, which needs two lights of one filter, can't hold through a
+frame-by-frame rotation of more than eight filter and exposure combinations.
 
 A star baseline is taken again when a light reads over twice it, since a
-baseline that low was taken through cloud.
+baseline that low was usually taken through cloud.
 
 Cloud or seeing reaches every filter at once, so `stars_low` and `hfr_high`
 also hold when the target's newest lights, two or three in a row, are each
@@ -1243,7 +1246,9 @@ with the next light after it whose worse reading differs from the last; one
 that ends first, or with its target, doesn't alert. One that holds on doesn't
 alert twice, nor after a restart or an outage, provided the rig's clock runs no
 more than half a minute ahead of Home Assistant's. `hfr_high` starts again with
-each autofocus, so lasting bad seeing alerts again after one. A reason left out
+each autofocus, so lasting bad seeing alerts again after one. Under the moon,
+filters shot in blocks can alert again each time the plan returns to a
+broadband one; leave `background_high` out to avoid it. A reason left out
 of *Alert on* doesn't hide a chosen one: cloud arriving while a muted
 `background_high` holds still alerts.
 
