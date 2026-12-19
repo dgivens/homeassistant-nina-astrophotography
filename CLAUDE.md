@@ -84,7 +84,7 @@ custom_components/nina_astrophotography/
   render_cache.py     HA-free LRU and single-flight for the image proxy's
                       renders, one per entry
   brand/              the icon and logo, which Home Assistant and HACS read
-  blueprints/         10 automation blueprints, notify-only; entities come from typed
+  blueprints/         13 automation blueprints, notify-only; entities come from typed
                       `!input` selectors, never hardcoded, and each is
                       instantiated for real in tests/ha/test_blueprints.py.
                       `blueprint_sync.py` installs them into

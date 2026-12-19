@@ -390,7 +390,7 @@ def fold(
         autofocus=autofocus,
         degraded=degradations(
             session_frames,
-            sorted(e.time for e in session_events if e.name == _AUTOFOCUS_FINISHED),
+            [e.time for e in session_events if e.name == _AUTOFOCUS_FINISHED],
             judge_hfr=events_missing_since is None,
         ),
     )

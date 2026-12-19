@@ -28,7 +28,6 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api.models import FrameDegradation
 from .coordinator import NinaConfigEntry, NinaData
 from .device import read_field, supports
 from .entity import (
@@ -86,40 +85,26 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
     }
 
 
-_NO_READING: Mapping[str, None] = dict.fromkeys(
-    ("reason", "target", "filter", "since", "value", "baseline", "ratio")
-)
-
-
-def _reading(degraded: FrameDegradation) -> dict[str, Any]:
-    return {
-        "reason": degraded.reason,
-        "target": degraded.target_name,
-        "filter": degraded.filter_name,
-        "since": degraded.since,
-        "value": degraded.value,
-        "baseline": degraded.baseline,
-        "ratio": None if degraded.ratio is None else round(degraded.ratio, 2),
-    }
-
-
 def _degradation(data: NinaData) -> Mapping[str, Any]:
-    """Every reason that holds, and the first of them spelled out.
-
-    `reasons` lists them in order of precedence: `stars_low` (cloud or dew),
-    `background_high` (the moon, dawn or lit cloud) and `hfr_high` (focus or
-    seeing). `degradations` holds each one's reading, and the top-level
-    attributes repeat the first. `value` is the newest light's star count, HFR
-    in pixels, or median ADU above the estimated pedestal; `baseline` the same
-    for the setting's baseline; `ratio` the one over the other.
+    """Every reason that holds, in order of precedence, and each one's reading:
+    the newest light's star count, HFR in pixels, or median ADU above the
+    pedestal, against its setting's baseline.
     """
     degraded = data.session.degraded
-    readings = [_reading(d) for d in degraded]
-    first = readings[0] if readings else _NO_READING
     return {
-        **first,
         "reasons": [d.reason for d in degraded],
-        "degradations": readings,
+        "degradations": [
+            {
+                "reason": d.reason,
+                "target": d.target_name,
+                "filter": d.filter_name,
+                "since": d.since,
+                "value": d.value,
+                "baseline": d.baseline,
+                "ratio": None if d.ratio is None else round(d.ratio, 2),
+            }
+            for d in degraded
+        ],
     }
 
 

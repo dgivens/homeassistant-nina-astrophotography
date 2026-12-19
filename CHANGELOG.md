@@ -34,7 +34,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   the camera cooler is on or the dome shutter is not closed. Each check has
   its own switch, so a rig that ends at home or a site that keeps cooling on
   turns that check off. A sequence stopped by hand mid-night is checked too.
-  The README counts ten blueprints.
+  The README counts thirteen blueprints.
 - **The mount's tracking-rate select has a `tracking` attribute** (#446),
   `true` while the mount tracks, from N.I.N.A.'s `TrackingEnabled`. The state
   reads `unknown` both for a rate outside the mount's options and for
@@ -47,15 +47,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   stars: cloud or dew), `background_high` (the sky over three times as bright
   above the bias pedestal: the moon, dawn or lit cloud) and `hfr_high` (HFR
   over 1.3 times: focus or seeing), each with its reading in `degradations`.
-  A reason holds after two lights of one filter in a row, three for HFR, or as
-  many in a row across interleaved filters, and clears after two clean lights.
-  Cloud and moonlight hold through a change of filter or target until the
-  sky shows clear: a steady star count, a sky like a clear one, or a setting
-  seeded clear reading clean. Each light is judged with only the frames saved
-  before it. HFR's baseline starts again after each autofocus, and an
-  autofocus that lands off focus holds `hfr_high`. The blueprint's *Alert on*
-  input picks the reasons; it alerts on each that began since its last alert,
-  a cooldown apart, and never repeats one for a restart or an outage.
+  A reason holds after two worse lights in a row, three for HFR, and clears
+  after two clean ones. Baselines start again on a new target, and HFR's after
+  each autofocus; an autofocus that lands off focus holds `hfr_high`. The
+  blueprint's *Alert on* input picks the reasons; it alerts on each that began
+  since its last alert, a cooldown apart.
 
 ### Changed
 

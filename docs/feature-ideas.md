@@ -93,7 +93,6 @@ model or session-fold work, and **L** adds a card plus new requests.
     wording must not claim a failure.
   - Stay quiet while unsafe: a safety hold ends a night on purpose.
 
-
 ### Dew-margin alert
 
 - **Problem:** dew forms on the corrector or objective and HFR and star counts

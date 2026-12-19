@@ -2,7 +2,7 @@
 
 from datetime import timedelta, timezone
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from helpers import clouded_light, dawn_light, state_of
+from helpers import dawn_light, state_of
 
 FRAMES_DEGRADED = "binary_sensor.n_i_n_a_frames_degraded"
 # The blueprint's default 30-minute cooldown is six lights apart.
@@ -25,16 +25,30 @@ pytestmark = [
 
 
 @pytest.fixture
-async def sent(hass: HomeAssistant, loaded_entry: MockConfigEntry, installed):
-    """The alerts sent by the blueprint with its defaults: every reason, a
-    30-minute cooldown.
+async def alerting(hass: HomeAssistant, loaded_entry: MockConfigEntry, installed):
+    """Install the blueprint, with a 30-minute cooldown and every reason unless
+    `inputs` say otherwise, and return the alerts it sends.
     """
-    calls = async_mock_service(hass, "notify", "send_message")
-    await installed(
-        "frames_degraded_alert.yaml",
-        {"frames_degraded": FRAMES_DEGRADED, "notify_target": ["notify.phone"]},
-    )
-    return calls
+
+    async def _alerting(**inputs: object) -> list[ServiceCall]:
+        calls = async_mock_service(hass, "notify", "send_message")
+        await installed(
+            "frames_degraded_alert.yaml",
+            {
+                "frames_degraded": FRAMES_DEGRADED,
+                "notify_target": ["notify.phone"],
+                **inputs,
+            },
+        )
+        return calls
+
+    return _alerting
+
+
+@pytest.fixture
+async def sent(alerting):
+    """The alerts sent by the blueprint with its defaults."""
+    return await alerting()
 
 
 @pytest.fixture
@@ -55,50 +69,10 @@ def lights(hass: HomeAssistant, push, freezer):
     return _lights
 
 
-@pytest.mark.parametrize(
-    ("alert_reasons", "alerts"),
-    [(["stars_low"], 1), (["background_high", "hfr_high"], 0)],
-)
-async def test_clouded_lights_alert_only_when_their_reason_is_chosen(
-    hass: HomeAssistant,
-    loaded_entry: MockConfigEntry,
-    installed,
-    push,
-    alert_reasons: list[str],
-    alerts: int,
-) -> None:
-    sent = async_mock_service(hass, "notify", "send_message")
-    await installed(
-        "frames_degraded_alert.yaml",
-        {
-            "frames_degraded": FRAMES_DEGRADED,
-            "alert_reasons": alert_reasons,
-            "notify_target": ["notify.phone"],
-        },
-    )
-    push(clouded_light("04:36:20"))
-    push(clouded_light("04:46:40"))
-    await hass.async_block_till_done()
-
-    assert len(sent) == alerts
-
-
 async def test_a_reason_muted_does_not_hide_one_chosen_behind_it(
-    hass: HomeAssistant,
-    loaded_entry: MockConfigEntry,
-    installed,
-    lights,
-    events_complete,
+    alerting, lights, events_complete
 ) -> None:
-    sent = async_mock_service(hass, "notify", "send_message")
-    await installed(
-        "frames_degraded_alert.yaml",
-        {
-            "frames_degraded": FRAMES_DEGRADED,
-            "alert_reasons": ["hfr_high"],
-            "notify_target": ["notify.phone"],
-        },
-    )
+    sent = await alerting(alert_reasons=["hfr_high"])
     await lights(3, Stars=1000, HFR=2.2)
 
     assert [call.data["title"] for call in sent] == ["🔭 Stars soft"]
@@ -115,9 +89,9 @@ async def test_the_alert_names_the_filter_target_and_star_counts(
 async def test_the_sky_background_is_given_as_a_ratio(
     hass: HomeAssistant, sent, lights
 ) -> None:
-    await lights(2, Median=1500.0)
+    await lights(2, Median=2168.0)
 
-    assert "a sky 6.0× as bright as at the start" in sent[0].data["message"]
+    assert "a sky 4.2× as bright as at the start" in sent[0].data["message"]
 
 
 async def test_cloud_coming_and_going_alerts_once_per_cooldown(
@@ -134,15 +108,13 @@ async def test_cloud_coming_and_going_alerts_once_per_cooldown(
 
 
 async def test_a_reason_begun_inside_the_cooldown_alerts_once_it_ends(
-    hass: HomeAssistant, sent, lights, freezer
+    sent, lights
 ) -> None:
-    """Even with no light after it: a clouded-out sequence may stop."""
     await lights(2, Stars=1000)
-    await lights(2, Stars=1000, Median=1500.0)
+    await lights(2, Stars=1000, Median=2168.0)
     inside = len(sent)
-    freezer.tick(timedelta(minutes=20))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await lights(5, Stars=1000, Median=2168.0)
+    await lights(1, Stars=1000, Median=2175.0)
 
     assert (inside, [call.data["title"] for call in sent]) == (
         1,
@@ -181,14 +153,11 @@ async def test_cloud_on_the_next_target_alerts_once_the_first_cloud_has_cleared(
 
 
 async def test_set_up_while_a_reason_holds_it_alerts_on_it_once(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, installed, lights
+    alerting, lights
 ) -> None:
     await lights(2, Stars=1000)
-    sent = async_mock_service(hass, "notify", "send_message")
-    await installed(
-        "frames_degraded_alert.yaml",
-        {"frames_degraded": FRAMES_DEGRADED, "notify_target": ["notify.phone"]},
-    )
-    await lights(2, Stars=1000)
+    sent = await alerting()
+    await lights(1, Stars=990)
+    await lights(1, Stars=980)
 
     assert len(sent) == 1

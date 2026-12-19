@@ -280,7 +280,7 @@ reload.
 
 ## Blueprints
 
-The integration installs ten blueprints, which you'll find under
+The integration installs thirteen blueprints, which you'll find under
 **Settings → Automations & Scenes → Blueprints**. Click **Create automation**
 on one and pick your rig's entities; each describes its inputs there.
 

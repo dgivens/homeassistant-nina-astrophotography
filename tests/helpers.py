@@ -135,11 +135,6 @@ def dawn_light(saved: str, **statistics: object) -> dict:
     )
 
 
-def clouded_light(saved: str) -> dict:
-    """A dawn light with a quarter of the run's stars."""
-    return dawn_light(saved, Stars=1000)
-
-
 def panel_reports(rig: FakeRig, level: float, *, lit: bool) -> None:
     """Once a brightness is sent, the flat panel reads `level`, lit or not.
 
