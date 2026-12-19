@@ -53,6 +53,13 @@
     dict({
       'enabled_default': True,
       'entity_category': None,
+      'entity_id': 'binary_sensor.n_i_n_a_frames_degraded',
+      'original_name': 'Frames degraded',
+      'unique_id': '01JTESTENTRY0000000000000_frames_degraded',
+    }),
+    dict({
+      'enabled_default': True,
+      'entity_category': None,
       'entity_id': 'binary_sensor.n_i_n_a_imaging',
       'original_name': 'Imaging',
       'unique_id': '01JTESTENTRY0000000000000_imaging',

@@ -29,6 +29,7 @@ from .api.models import (
     StackState,
     TargetBreakdown,
 )
+from .degradation import degradations
 from .derive import session_start
 
 _LIGHT = "LIGHT"
@@ -105,6 +106,7 @@ _NOTHING = SessionStats(
     by_target=(),
     by_filter=(),
     autofocus=AutoFocusState(last_finished_at=None, running_since=None, failure=None),
+    degraded=(),
 )
 
 
@@ -338,7 +340,8 @@ def fold(
     hung or rejected run produces nothing newer. `events_missing_since` is
     when events may have started going missing, as when the socket drops,
     until `/event-history` is replayed: an absent event after it is no
-    evidence.
+    evidence, and `hfr_high` is withheld until then, since a missing autofocus
+    would leave an HFR baseline on the wrong side of a focus move.
     `autofocus_report` older than the session is a previous night's, and is
     ignored.
 
@@ -361,6 +364,14 @@ def fold(
     session_frames = sorted((f for f in kept_frames if f.date >= start), key=_IDENTITY)
     lights = [f for f in session_frames if f.image_type == _LIGHT]
     hfrs = [f.hfr for f in lights if f.hfr is not None]
+    session_events = [e for e in kept_events if e.time >= start]
+    autofocus = _autofocus(
+        session_events,
+        _of_session(autofocus_report, start),
+        moment,
+        threshold=r_squared_threshold,
+        missing_since=events_missing_since,
+    )
 
     return SessionStats(
         session_start=start,
@@ -376,12 +387,11 @@ def fold(
         recent_lights=tuple(lights[-_RECENT_LIGHTS_LIMIT:]),
         by_target=_breakdown(lights, lambda f: f.target_name),
         by_filter=_breakdown(lights, lambda f: f.filter_name),
-        autofocus=_autofocus(
-            (e for e in kept_events if e.time >= start),
-            _of_session(autofocus_report, start),
-            moment,
-            threshold=r_squared_threshold,
-            missing_since=events_missing_since,
+        autofocus=autofocus,
+        degraded=degradations(
+            session_frames,
+            [e.time for e in session_events if e.name == _AUTOFOCUS_FINISHED],
+            judge_hfr=events_missing_since is None,
         ),
     )
 

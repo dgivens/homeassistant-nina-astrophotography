@@ -280,7 +280,7 @@ reload.
 
 ## Blueprints
 
-The integration installs ten blueprints, which you'll find under
+The integration installs thirteen blueprints, which you'll find under
 **Settings → Automations & Scenes → Blueprints**. Click **Create automation**
 on one and pick your rig's entities; each describes its inputs there.
 
@@ -303,6 +303,7 @@ enable N.I.N.A.'s *Close on unsafe* dome setting.
 | [Flat panel left lit](custom_components/nina_astrophotography/blueprints/flat_panel_left_lit_alert.yaml) | Notifies when the flat panel's light has been on for a set time (30 minutes by default) with no flat saved. [Details](docs/reference.md#the-flat-panel-left-lit-blueprint). |
 | [Flat panel lit with cover open](custom_components/nina_astrophotography/blueprints/flat_panel_lit_open_alert.yaml) | Notifies when the flat panel is lit with its cover open or part-way for a set time (20 seconds by default). [Details](docs/reference.md#the-flat-panel-lit-with-cover-open-blueprint). |
 | [Rig not put to bed](custom_components/nina_astrophotography/blueprints/rig_not_put_to_bed_alert.yaml) | Notifies when the mount is still tracking or not parked, the camera cooler is on or the dome shutter is not closed, a set time (10 minutes by default) after the sequence stops and at dawn. [Details](docs/reference.md#the-rig-not-put-to-bed-blueprint). |
+| [Frames degraded](custom_components/nina_astrophotography/blueprints/frames_degraded_alert.yaml) | Notifies when the newest lights fall well short of earlier ones of the same target and filter: stars halved, the sky three times as bright, or HFR up by 30%. [Details](docs/reference.md#degraded-frames). |
 | [Weather readings frozen](custom_components/nina_astrophotography/blueprints/weather_frozen_alert.yaml) | Notifies when every reading of the weather source stops changing while N.I.N.A. still reports it connected, which leaves a safety monitor fed by that station reading safe whatever the sky. [Details](docs/reference.md#weather). |
 
 > [!NOTE]

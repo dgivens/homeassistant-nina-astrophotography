@@ -85,6 +85,30 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
     }
 
 
+def _degradation(data: NinaData) -> Mapping[str, Any]:
+    """Every reason that holds, in order of precedence, and each one's reading:
+    the newest worse light's star count, HFR in pixels, or median ADU above the
+    pedestal, against its setting's baseline.
+    """
+    degraded = data.session.degraded
+    return {
+        "reasons": [d.reason for d in degraded],
+        "degradations": [
+            {
+                "reason": d.reason,
+                "target": d.target_name,
+                "filter": d.filter_name,
+                "since": d.since,
+                "confirmed": d.confirmed,
+                "value": d.value,
+                "baseline": d.baseline,
+                "ratio": None if d.ratio is None else round(d.ratio, 2),
+            }
+            for d in degraded
+        ],
+    }
+
+
 def _flip_slew(data: NinaData) -> Mapping[str, Any]:
     """`slews_at`: when the flip's wait ends, estimated from the last tracked
     countdown; `None` outside a flip, or where nothing places it.
@@ -237,6 +261,16 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         # and a camera warming up are the plan rather than a stall, for as
         # long as `area_since` says is reasonable.
         attributes=lambda data: {"area": data.area, "area_since": data.area_since},
+    ),
+    NinaBinarySensorDescription(
+        key="frames_degraded",
+        translation_key="frames_degraded",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        kind=None,
+        # The lights against earlier ones of their own target, filter,
+        # exposure, gain and offset; see `degradation.py`.
+        value=lambda data: bool(data.session.degraded),
+        attributes=_degradation,
     ),
     NinaBinarySensorDescription(
         key="scheduler_waiting",

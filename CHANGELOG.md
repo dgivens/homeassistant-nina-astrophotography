@@ -34,12 +34,24 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   the camera cooler is on or the dome shutter is not closed. Each check has
   its own switch, so a rig that ends at home or a site that keeps cooling on
   turns that check off. A sequence stopped by hand mid-night is checked too.
-  The README counts ten blueprints.
+  The README counts thirteen blueprints.
 - **The mount's tracking-rate select has a `tracking` attribute** (#446),
   `true` while the mount tracks, from N.I.N.A.'s `TrackingEnabled`. The state
   reads `unknown` both for a rate outside the mount's options and for
   tracking off on a mount that lists no `Stopped`; the attribute tells them
   apart.
+- **`binary_sensor.<instance>_frames_degraded` turns on when the lights fall
+  well short of earlier ones of the same target, filter, exposure, gain and
+  offset, and the Frames Degraded blueprint notifies on it** (#448). Its
+  `reasons` attribute lists each that holds: `stars_low` (under half the
+  stars: cloud or dew), `background_high` (the sky over three times as bright
+  above the bias pedestal: the moon, dawn or lit cloud) and `hfr_high` (HFR
+  over 1.3 times: focus or seeing), each with its reading in `degradations`.
+  A reason holds after two worse lights in a row, three for HFR, and clears
+  after two clean ones. Baselines start again on a new target, and HFR's after
+  each autofocus; an autofocus that lands off focus holds `hfr_high`. The
+  blueprint's *Alert on* input picks the reasons; it alerts on each that began
+  since its last alert, a cooldown apart.
 
 ### Changed
 

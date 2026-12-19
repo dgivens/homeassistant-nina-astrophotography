@@ -403,6 +403,36 @@ class AutoFocusState:
     failure: AutoFocusFailure | None
 
 
+DegradationReason = Literal["stars_low", "background_high", "hfr_high"]
+"""`stars_low`: cloud or dew. `background_high`: the moon, dawn or lit cloud.
+`hfr_high`: focus or seeing."""
+
+
+@dataclass(frozen=True, slots=True)
+class FrameDegradation:
+    """One reason the newest lights read worse than the baseline set by earlier
+    lights of the same target, filter, exposure, gain and offset.
+    """
+
+    reason: DegradationReason
+    target_name: str | None
+    filter_name: str | None
+    since: datetime
+    """When the first light of the run judged worse was saved."""
+    confirmed: datetime
+    """When the light that made the reason hold was saved, a light or two after
+    `since`."""
+    value: float
+    """The newest worse light's reading: its star count, its HFR in pixels, or
+    its median ADU above the bias pedestal, where a frame gives one."""
+    baseline: float
+    """The same reading's baseline."""
+
+    @property
+    def ratio(self) -> float | None:
+        return self.value / self.baseline if self.baseline else None
+
+
 @dataclass(frozen=True, slots=True)
 class FocusPoint:
     """One position the autofocus sweep visited.
@@ -630,6 +660,9 @@ class SessionStats:
     by_filter: tuple[TargetBreakdown, ...]
     """Sorted by name; the filter name sits in `TargetBreakdown.name`."""
     autofocus: AutoFocusState
+    degraded: tuple[FrameDegradation, ...]
+    """One per reason that holds, in order of precedence; empty while the
+    lights hold to their baselines, or have none yet."""
 
 
 SequenceWaitKind = Literal["time", "time_span", "altitude"]

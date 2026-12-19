@@ -263,6 +263,15 @@ def socket_state():
 
 
 @pytest.fixture
+async def events_complete(loaded_entry, socket_state, advance) -> None:
+    """The loaded entry's socket up and `/event-history` replayed over it, so
+    no event can be missing: what judging HFR waits for.
+    """
+    socket_state(loaded_entry, connected=True)
+    await advance("imaging")
+
+
+@pytest.fixture
 def inside_the_guiding_session(freezer):
     """02:00 on the rig, inside the night `imaging_guiding` was captured from.
 

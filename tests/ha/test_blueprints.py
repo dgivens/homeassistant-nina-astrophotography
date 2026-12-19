@@ -59,6 +59,10 @@ REQUIRED: dict[str, dict[str, object]] = {
         "cover_state": "sensor.rig_flat_panel_cover_state",
         "notify_target": ["notify.phone"],
     },
+    "frames_degraded_alert.yaml": {
+        "frames_degraded": "binary_sensor.rig_frames_degraded",
+        "notify_target": ["notify.phone"],
+    },
     "guider_not_guiding_alert.yaml": {
         "guider_status": "sensor.rig_guider_status",
         "guider_rms": "sensor.rig_guider_rms_total",
@@ -118,6 +122,10 @@ OPTIONAL: dict[str, dict[str, object]] = {
     },
     "flat_panel_left_lit_alert.yaml": {"lit_minutes": 45},
     "flat_panel_lit_open_alert.yaml": {"lit_open_seconds": 0},
+    "frames_degraded_alert.yaml": {
+        "alert_reasons": ["stars_low"],
+        "cooldown_minutes": 60,
+    },
     "guider_not_guiding_alert.yaml": {
         "not_guiding_minutes": 5,
         "cooldown_minutes": 30,
@@ -237,6 +245,9 @@ RELEASED: dict[str, frozenset[str]] = {
     ),
     "flat_panel_lit_open_alert.yaml": frozenset(
         {"cover_state", "flat_panel_light", "lit_open_seconds", "notify_target"}
+    ),
+    "frames_degraded_alert.yaml": frozenset(
+        {"alert_reasons", "cooldown_minutes", "frames_degraded", "notify_target"}
     ),
     "guider_not_guiding_alert.yaml": frozenset(
         {
@@ -377,6 +388,7 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
     "flat_panel_lit_open_alert.yaml": frozenset(
         {"cover_state", "flat_panel_light", "notify_target"}
     ),
+    "frames_degraded_alert.yaml": frozenset({"frames_degraded", "notify_target"}),
     "guider_not_guiding_alert.yaml": frozenset(
         {
             "guider_rms",

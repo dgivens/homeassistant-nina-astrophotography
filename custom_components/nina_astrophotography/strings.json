@@ -80,6 +80,9 @@
       "focuser_is_moving": {
         "name": "Moving"
       },
+      "frames_degraded": {
+        "name": "Frames degraded"
+      },
       "imaging": {
         "name": "Imaging"
       },

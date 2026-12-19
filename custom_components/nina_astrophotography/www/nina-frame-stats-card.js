@@ -471,7 +471,8 @@ class NinaFrameStatsCard extends HTMLElement {
   // contiguous. A target returned to after another is at another altitude
   // under another sky, so its run starts again. Gain scales the ADU a sky
   // gives and offset lifts its pedestal, and some plans switch gain within
-  // one filter.
+  // one filter. Keep in step with `_setting` in `degradation.py`, which judges
+  // frames degraded over the same lights.
   _findRun() {
     const lights = this._lights;
     this._anchor = this._selected === null

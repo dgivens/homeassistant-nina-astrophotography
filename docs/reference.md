@@ -40,6 +40,12 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
 - [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
+- [Degraded frames](#degraded-frames)
+  - [Attributes](#attributes)
+  - [Baselines](#baselines)
+  - [Sky background and the pedestal](#sky-background-and-the-pedestal)
+  - [What it can't tell apart](#what-it-cant-tell-apart)
+  - [The frames degraded blueprint](#the-frames-degraded-blueprint)
 - [Weather](#weather)
 - [Flats](#flats)
   - [Flat panel cover and light](#flat-panel-cover-and-light)
@@ -137,7 +143,7 @@ the readings your source actually provides.
 | Safety Monitor | unsafe, connected (`binary_sensor`) |
 | Dome | shutter status; azimuth (`number`); following (`switch`); at park, at home, slewing, synchronized (`binary_sensor`); open, close, park, home (`button`) |
 | Switch | one entity per channel the driver reports: a read-only channel is a `sensor`, an on/off channel a `switch`, a range a `number` |
-| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
+| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
 
 The switch device's channels are named by its driver, so their entity ids are
 `<domain>.<instance>_switch_<channel name>`: a channel called `OTA` is
@@ -1136,6 +1142,118 @@ controllers report `error` once their radio sleeps after a close.
 - A lit flat panel is left to [Flat Panel Left
   Lit](#the-flat-panel-left-lit-blueprint), which tells a flat run, from the
   sequence or by hand, from a panel left on.
+
+## Degraded frames
+
+Cloud, dew, focus drift or a rising moon can spoil hours of subs while frames
+keep arriving, so the stall alert stays quiet.
+`binary_sensor.<instance>_frames_degraded` turns on when the lights fall well
+short of earlier lights taken with the same target, filter, exposure, gain and
+offset. Its `reasons` attribute lists every reason that holds, in this order:
+
+| Reason | Holds when | Usually |
+|---|---|---|
+| `stars_low` | the star count is under half the baseline, for two lights in a row | cloud or dew |
+| `background_high` | the sky above the pedestal is over three times the baseline, for two lights in a row | the moon, dawn or lit cloud |
+| `hfr_high` | HFR is over 1.3 times the baseline, for three lights in a row | focus or seeing |
+
+A reason clears once each filter that held it has read back within its
+threshold for two of its own lights in a row, so patchy cloud doesn't flap the
+sensor. Through interleaved filters that can take two full rotations.
+
+### Attributes
+
+- `reasons`: the reasons that hold, in the order above; empty when off.
+- `degradations`: one entry per reason in `reasons`, each with `reason`,
+  `target`, `filter`, `since`, `confirmed`, `value`, `baseline` and `ratio`.
+
+`since` is when the first light judged worse was saved, and `confirmed` when the
+light that made the reason hold was, a light or two later. Both stay put while
+the reason holds unbroken. `value` is the newest worse light's reading,
+`baseline` its setting's, and `ratio` the one over the other: a star count, HFR
+in pixels, or sky in ADU above the [pedestal](#sky-background-and-the-pedestal).
+
+### Baselines
+
+A baseline is the median of a setting's first three lights since the target
+last changed. Each filter is judged against its own lights, so filters
+interleaved by hand or by Target Scheduler stay apart. For `stars_low` and
+`hfr_high`, worse lights count while their filter has a light among the
+target's newest eight. `background_high` holds until the filter it was read
+through reads clean or the target changes: the moon stays up while the plan is
+on narrowband filters that barely show it. If the plan doesn't return to that
+filter, the sensor stays on for the rest of the target. A later brightening
+through another filter, such as dawn, doesn't alert while it holds.
+
+A star baseline is taken again when a light reads over twice it, since a
+baseline that low was usually taken through cloud.
+
+Cloud or seeing reaches every filter at once, so `stars_low` and `hfr_high`
+also hold when the target's newest lights, two or three in a row, are each
+worse than their own filter's baseline. Each setting must have its baseline
+first: three lights, so twelve lights into an LRGB interleave.
+
+The HFR baseline starts again after each autofocus run, from the first light
+after it, since autofocus moves focus. The star and sky baselines don't, so an
+autofocus run that succeeds in thin cloud doesn't make the cloud the baseline.
+If a filter's first two lights after a run both read over 1.3 times its
+baseline before it, the run landed off focus, and `hfr_high` holds from the
+first of them.
+
+### Sky background and the pedestal
+
+Sky is measured as the median above the bias pedestal: the lowest median of
+the session's bias frames, dark flats, and darks of 10 seconds or less or
+taken at 0 °C or below, at the light's gain and offset. Only frames saved
+before a light count, so darks taken at the end of the night don't judge the
+night again.
+
+Without such a frame the raw median must triple, pedestal included, which takes
+a far brighter sky, and `value`, `baseline` and `ratio` are of the raw median,
+so `ratio` understates the sky. One night's OIII lights under a rising moon reached five
+times their first sky above the pedestal, while their raw median rose by a
+fifth. For the moon to register, above all through a narrowband filter, take
+bias frames or short darks at the lights' gain and offset before the lights.
+
+### What it can't tell apart
+
+- **A baseline taken under cloud, haze or the moon.** A new target, or a
+  filter first used once the sky has gone, starts from what its first three
+  lights see, so the sensor can turn off under a sky that is still bad, and
+  haze that clears without doubling the stars is missed when it returns.
+- **A low target.** Below about 30° altitude a clear night's HFR and star
+  count can cross their thresholds as the target sinks, and the sky brightens
+  as well.
+- **Dawn.** A sequence run into dawn turns on `background_high` as the sky
+  brightens.
+- **Dark-site cloud.** At a dark site cloud can make the sky darker rather
+  than brighter. The star count still catches it.
+- **A sparse field.** A drop must clear random noise as well as halve, so a
+  field of a dozen stars doesn't fire.
+- **Binning.** A change of binning within one filter reads as a change in
+  focus or sky.
+
+A N.I.N.A. restart starts every baseline again. While events may be missing
+after the event socket was down, `hfr_high` is withheld, since a missed
+autofocus would leave its baseline on the wrong side of a focus move.
+
+### The frames degraded blueprint
+
+`frames_degraded_alert.yaml` notifies on each reason chosen in *Alert on*
+that began after its last alert, naming the target, filter and reading against
+its baseline, with the sky as a ratio ("at least 3.4× as bright as at the
+start").
+Alerts are at least the cooldown apart (30 minutes by default), so cloud that
+comes and goes alerts once. A reason that begins inside the cooldown alerts
+with the next light after it whose worse reading differs from the last; one
+that ends first, or with its target, doesn't alert. One that holds on doesn't
+alert twice, nor after a restart or an outage, provided the rig's clock runs no
+more than half a minute ahead of Home Assistant's. `hfr_high` starts again with
+each autofocus, so lasting bad seeing alerts again after one. Lasting cloud can
+alert again when the plan returns to a filter whose baseline was taken in a
+clear sky, if the filters between took theirs under the cloud. A reason left out
+of *Alert on* doesn't hide a chosen one: cloud arriving while a muted
+`background_high` holds still alerts.
 
 ## Weather
 

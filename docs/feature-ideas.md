@@ -21,7 +21,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 |---|---|---|---|
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when the night ends early](#alert-when-the-night-ends-early) | blueprint, entity | S–M | High |
-| [Detect degrading frames](#detect-degrading-frames) | entity, blueprint | M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
 | [Long-term integration statistics](#long-term-integration-statistics) | entity | S | Medium-high |
 | [Surface sequence-authored messages and the log](#surface-sequence-authored-messages-and-the-log) | event, action | M | Medium-high |
@@ -94,45 +93,6 @@ model or session-fold work, and **L** adds a card plus new requests.
     wording must not claim a failure.
   - Stay quiet while unsafe: a safety hold ends a night on purpose.
 
-### Detect degrading frames
-
-- **Problem:** cloud, dew, focus drift or a rising moon costs hours of subs
-  while the rig looks healthy. The stall alert doesn't notice, because frames
-  keep arriving. The trend logic exists only in
-  `www/nina-frame-stats-card.js`, which no automation can use.
-- **Proposal:** a `frames_degraded` binary sensor with a `reason` attribute,
-  computed in `session.py`, and a blueprint on top of it. Compare each light
-  with a baseline for the same target, filter, exposure and gain. Starting
-  values, to be tuned:
-  - stars below half the baseline: cloud or dew;
-  - HFR above 1.3 times the baseline for two or three subs: focus or seeing;
-  - sky background (median minus an estimate of the offset pedestal) well
-    above the baseline: moon, dawn or lit cloud.
-- **Data (already fetched):** each light's HFR, stars, mean and median ADU,
-  RMS, filter, exposure, gain, offset and target (`Frame` in
-  `api/models.py`, folded into `session.recent_lights`). `HFRStDev` is on the
-  wire but discarded.
-- **Watch out for:**
-  - Key by target as well as filter: moving from a Milky Way field to a sparse
-    galaxy field halves the stars and shifts the background, and would fire on
-    every target change.
-  - Key by filter, not by a run of consecutive frames: filters are interleaved
-    by hand as well as by Target Scheduler. Never infer anything from a
-    filter's name.
-  - Frames carry no binning, and HFR is in pixels, so 2×2 roughly halves it.
-    A binning change within one filter is rare: most CMOS imagers shoot 1×1
-    throughout, and those who bin colour usually keep luminance at 1×1, which
-    the filter key separates, as it does in the frame statistics card. Where
-    it does happen it will read as a change in focus.
-  - Raw mean ADU includes the bias pedestal, so on short narrowband subs a
-    "twice the baseline" test barely moves.
-  - A target sinking toward the horizon worsens HFR for a real reason, and
-    autofocus moves the baseline.
-  - At a dark site cloud can lower the background rather than raise it.
-  - Narrowband star counts are small and noisy, so require persistence before
-    firing.
-  - N.I.N.A.'s and Hocus Focus's star detection give HFR on different scales.
-
 ### Dew-margin alert
 
 - **Problem:** dew forms on the corrector or objective and HFR and star counts
@@ -140,8 +100,8 @@ model or session-fold work, and **L** adds a card plus new requests.
   but nothing notifies.
 - **Proposal:** a blueprint that fires when `weather_temperature` minus
   `weather_dew_point` stays under a margin (default 3 °C, as on the card) for N
-  minutes while `sequencer_running` is on. Pairs with the star-drop reason in
-  [Detect degrading frames](#detect-degrading-frames).
+  minutes while `sequencer_running` is on. Pairs with the `stars_low` reason
+  of `binary_sensor.<instance>_frames_degraded`.
 - **Data (already fetched):** `sensor.<instance>_weather_temperature`,
   `_weather_dew_point` (derived from humidity when the station gives none) and
   `_weather_humidity`.
