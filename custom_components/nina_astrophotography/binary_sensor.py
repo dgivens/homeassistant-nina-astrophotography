@@ -87,7 +87,7 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
 
 def _degradation(data: NinaData) -> Mapping[str, Any]:
     """Every reason that holds, in order of precedence, and each one's reading:
-    the newest light's star count, HFR in pixels, or median ADU above the
+    the newest worse light's star count, HFR in pixels, or median ADU above the
     pedestal, against its setting's baseline.
     """
     degraded = data.session.degraded
@@ -99,6 +99,7 @@ def _degradation(data: NinaData) -> Mapping[str, Any]:
                 "target": d.target_name,
                 "filter": d.filter_name,
                 "since": d.since,
+                "confirmed": d.confirmed,
                 "value": d.value,
                 "baseline": d.baseline,
                 "ratio": None if d.ratio is None else round(d.ratio, 2),

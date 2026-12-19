@@ -91,7 +91,7 @@ async def test_the_sky_background_is_given_as_a_ratio(
 ) -> None:
     await lights(2, Median=2168.0)
 
-    assert "a sky 4.2× as bright as at the start" in sent[0].data["message"]
+    assert "a sky at least 4.2× as bright as at the start" in sent[0].data["message"]
 
 
 async def test_cloud_coming_and_going_alerts_once_per_cooldown(
@@ -120,6 +120,21 @@ async def test_a_reason_begun_inside_the_cooldown_alerts_once_it_ends(
         1,
         ["☁️ Star count down", "🌕 Sky background up"],
     )
+
+
+async def test_a_reason_confirmed_after_the_alert_for_another_still_alerts(
+    sent, lights, events_complete
+) -> None:
+    """Cloud that softens the stars too: HFR takes one light more to hold, from
+    the same first light.
+    """
+    await lights(7, Stars=1000, HFR=2.2)
+    await lights(1, Stars=1000, HFR=2.3)
+
+    assert [call.data["title"] for call in sent] == [
+        "☁️ Star count down",
+        "🔭 Stars soft",
+    ]
 
 
 async def test_a_reason_held_through_the_cooldown_is_not_repeated(

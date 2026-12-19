@@ -13,10 +13,10 @@ blueprint:
 
     It alerts on each reason chosen below that began after the last alert, at
     most once per cooldown, naming the target, filter and reading. A reason
-    that begins inside the cooldown alerts with the first light after it, if it
-    still holds; one that holds on is never repeated. Under the moon a
-    narrowband imager may leave the sky background out; cloud or soft stars
-    still alert.
+    that begins inside the cooldown alerts with the next worse light after it;
+    one that holds on is not repeated, though HFR starts again after each
+    autofocus. Under the moon a narrowband imager may leave the sky background
+    out; cloud or soft stars still alert.
   domain: automation
   author: dgivens
   homeassistant:
@@ -81,20 +81,22 @@ variables:
   frames_degraded: !input frames_degraded
   alert_reasons: !input alert_reasons
   cooldown_minutes: !input cooldown_minutes
-  # The chosen reasons that began after the last alert, in precedence order.
+  # The chosen reasons confirmed after the last alert, in precedence order. The
+  # last alert is on Home Assistant's clock and the lights on the rig's, so half
+  # a minute is allowed between them.
   started: >-
     {%- set last = as_timestamp(this.attributes.last_triggered, 0) -%}
     {%- set ns = namespace(reasons=[]) -%}
     {%- for d in state_attr(frames_degraded, 'degradations') or [] -%}
-      {%- if d.reason in alert_reasons and as_timestamp(d.since, 0) > last -%}
+      {%- if d.reason in alert_reasons and as_timestamp(d.confirmed, 0) > last + 30 -%}
         {%- set ns.reasons = ns.reasons + [d.reason] -%}
       {%- endif -%}
     {%- endfor -%}
     {{ ns.reasons }}
 
-# Nearly every light moves a held reason's reading, so one still held when the
-# cooldown ends is seen then. A state back from a restart or an outage keeps its
-# `since`, so it does not alert twice.
+# Nearly every worse light moves its reason's reading, so one still held when
+# the cooldown ends is seen then. A state back from a restart or an outage keeps
+# its `confirmed`, so it does not alert twice.
 triggers:
   - trigger: state
     entity_id: !input frames_degraded
@@ -137,7 +139,7 @@ actions:
         The {{ lights }} have {{ d.value | int }} stars against
         {{ d.baseline | int }} at the start, since {{ since }}. Cloud or dew?
         {% elif d.reason == 'background_high' %}
-        The {{ lights }} have a sky {{ d.ratio | round(1) }}× as bright as at
+        The {{ lights }} have a sky at least {{ d.ratio | round(1) }}× as bright as at
         the start, since {{ since }}. The moon, dawn or lit cloud?
         {% else %}
         The {{ lights }} have an HFR of {{ d.value | round(2) }} px against

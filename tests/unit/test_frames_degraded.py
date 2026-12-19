@@ -139,9 +139,16 @@ def test_one_light_short_of_its_persistence_is_not_degraded(
 
 
 @pytest.mark.synthetic
-def test_since_is_when_the_first_light_judged_worse_was_saved() -> None:
+def test_since_is_the_first_worse_light_and_confirmed_the_one_that_held_it() -> None:
     night = _night(CLEAR, CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, CLOUD)
-    assert _degraded(night)[0].since == night[4].date
+    (degraded,) = _degraded(night)
+    assert (degraded.since, degraded.confirmed) == (night[4].date, night[5].date)
+
+
+@pytest.mark.synthetic
+def test_a_clean_light_leaves_the_reading_on_the_newest_worse_one() -> None:
+    night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, CLEAR)
+    assert [d.value for d in _degraded(night)] == [1500]
 
 
 @pytest.mark.synthetic
@@ -184,6 +191,30 @@ def test_a_verdict_goes_with_the_filter_the_plan_moved_on_from(
     luminance = {"filter_name": "L"}
     night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *[luminance] * lights_since)
     assert bool(_degraded(night)) is holds
+
+
+@pytest.mark.synthetic
+def test_cloud_across_filters_goes_once_the_plan_moves_on_from_both() -> None:
+    """Lights through filters with no baseline yet are never judged clean."""
+    filters = [{"filter_name": name} for name in "RGB" for _ in range(3)]
+    assert not _degraded(_night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD, *filters))
+
+
+@pytest.mark.synthetic
+def test_a_target_started_under_cloud_still_shows_the_next_one() -> None:
+    clouded, clear = ({"target_name": "M 101", **r} for r in (CLOUD, CLEAR))
+    night = _night(CLEAR, *[clouded] * 4, *[clear] * 4, clouded, clouded)
+    assert _reasons(night) == ["stars_low"]
+
+
+@pytest.mark.synthetic
+@pytest.mark.parametrize(
+    "setting", [{"exposure_time": 60.0}, {"gain": 0}, {"offset": 10}]
+)
+def test_a_change_of_exposure_gain_or_offset_has_its_own_baseline(
+    setting: dict[str, object],
+) -> None:
+    assert not _degraded(_night(*[CLEAR] * 3, *[CLOUD | setting] * 3))
 
 
 @pytest.mark.synthetic
@@ -277,6 +308,13 @@ def test_an_autofocus_after_softening_lights_is_checked_against_the_baseline() -
 
 
 @pytest.mark.synthetic
+def test_a_second_autofocus_before_the_check_is_held_to_the_same_focus() -> None:
+    night = _night(CLEAR, CLEAR, CLEAR, SOFT, SOFT, SOFT)
+    runs = [_autofocus_after(night[2]), _autofocus_after(night[3])]
+    assert _reasons(night, runs) == ["hfr_high"]
+
+
+@pytest.mark.synthetic
 def test_an_autofocus_keeps_the_star_count_baseline() -> None:
     """A run accepted in thin cloud must not make the cloud the baseline."""
     night = _night(CLEAR, CLEAR, CLEAR, CLOUD, CLOUD)
@@ -317,18 +355,29 @@ def _captured_dark(saved: datetime, **changes: object) -> Frame:
 
 @pytest.mark.synthetic
 @pytest.mark.parametrize(
-    ("dark", "reasons"), [(False, []), (True, ["background_high"])]
+    ("dark", "reads"),
+    [
+        pytest.param({}, True, id="short"),
+        pytest.param({"exposure_time": 300.0}, False, id="long-and-warm"),
+        pytest.param({"exposure_time": 300.0, "temperature": -10.0}, True, id="cold"),
+        pytest.param({"image_type": "BIAS"}, True, id="bias"),
+        pytest.param(
+            {"image_type": "DARKFLAT", "exposure_time": 30.0}, True, id="dark-flat"
+        ),
+        pytest.param({"gain": 0}, False, id="another-gain"),
+        pytest.param({"offset": 10}, False, id="another-offset"),
+    ],
 )
-def test_the_crescent_moonrise_reads_bright_where_a_dark_gives_the_pedestal(
-    dark: bool, reasons: list[str]
+def test_the_crescent_moonrise_reads_bright_where_a_frame_gives_the_pedestal(
+    dark: dict[str, object], reads: bool
 ) -> None:
     """The captured OIII lights of a night the moon rose on: their sky reaches
     five times the first lights' over the pedestal, but their raw medians climb
-    by a fifth.
+    by a fifth. A long warm dark's current would inflate the rise.
     """
     oxygen = _crescent_oxygen()
-    darks = [_captured_dark(oxygen[0].date - timedelta(hours=1))] * dark
-    assert _reasons([*darks, *oxygen]) == reasons
+    frame = _captured_dark(oxygen[0].date - timedelta(hours=1), **dark)
+    assert _reasons([frame, *oxygen]) == (["background_high"] if reads else [])
 
 
 @pytest.mark.synthetic
@@ -339,13 +388,3 @@ def test_a_dark_saved_after_the_lights_does_not_judge_them_again() -> None:
     oxygen = _crescent_oxygen()
     dark = _captured_dark(oxygen[-1].date + timedelta(minutes=30))
     assert not _degraded([*oxygen, dark])
-
-
-@pytest.mark.synthetic
-def test_a_long_warm_dark_does_not_give_the_pedestal() -> None:
-    """Its dark current lifts its median above it, which would inflate the
-    sky's rise.
-    """
-    oxygen = _crescent_oxygen()
-    dark = _captured_dark(oxygen[0].date - timedelta(hours=1), exposure_time=300.0)
-    assert not _degraded([dark, *oxygen])

@@ -419,9 +419,12 @@ class FrameDegradation:
     filter_name: str | None
     since: datetime
     """When the first light of the run judged worse was saved."""
+    confirmed: datetime
+    """When the light that made the reason hold was saved, a light or two after
+    `since`."""
     value: float
-    """The newest light's reading: its star count, its HFR in pixels, or its
-    median ADU above the pedestal estimate."""
+    """The newest worse light's reading: its star count, its HFR in pixels, or
+    its median ADU above the bias pedestal, where a frame gives one."""
     baseline: float
     """The same reading's baseline."""
 

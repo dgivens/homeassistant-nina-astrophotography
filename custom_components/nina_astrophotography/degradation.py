@@ -52,9 +52,9 @@ _BACKGROUND_MIN_RISE = 0.05
 """The median must also rise by this fraction of itself, so a sky a few ADU
 above the pedestal does not fire on the median's whole-ADU steps."""
 _ACTIVE_LIGHTS = 8
-"""A setting's own run counts while one of its lights is among the target's
-newest this many: every filter of a frame-by-frame interleave stays in, and a
-filter the plan has finished with drops out."""
+"""A run counts while the setting it last read worse on is among those of the
+target's newest lights, this many: every filter of a frame-by-frame interleave
+stays in, and a filter the plan has finished with drops out."""
 _REFOCUS_CHECK_LIGHTS = 2
 """After an autofocus, a setting's first lights, this many in a row over the
 threshold against its baseline before the run, hold `hfr_high`: the run landed
@@ -123,18 +123,19 @@ class _Run:
     since: datetime | None = None
     held: bool = False
     newest: _Reading | None = None
+    """The newest judged worse: a clean light does not say how bad it got."""
 
     def judge(self, reading: _Reading, worse: bool) -> None:
         if worse:
             if not self.worse:
                 self.since = reading.light.date
             self.worse, self.clean = self.worse + 1, 0
+            self.newest = reading
         else:
             self.worse, self.clean = 0, self.clean + 1
         self.held = self.worse >= self.persistence or (
             self.held and self.clean < _CLEAR_LIGHTS
         )
-        self.newest = reading
 
     def reset(self) -> None:
         self.worse = self.clean = 0
@@ -165,9 +166,10 @@ class _Judge:
         # filter has lights enough of its own.
         self._across = _Run(_PERSISTENCE[reason])
         self._recent: deque[_Setting] = deque(maxlen=_ACTIVE_LIGHTS)
-        # Stable while one run hands over to another, so an alert keyed on it
-        # does not repeat.
+        # Stable while one run hands over to another, so an alert keyed on
+        # them does not repeat.
         self._since: datetime | None = None
+        self._confirmed: datetime | None = None
 
     def refocus(self) -> None:
         """An autofocus moved focus: HFR starts again from the next light. A
@@ -178,8 +180,8 @@ class _Judge:
             return
         self._across.reset()
         for track in self._tracks.values():
-            known = [b for b in (track.before_focus, track.baseline) if b is not None]
-            track.before_focus = min(known, default=None)
+            if track.baseline is not None:
+                track.before_focus = track.baseline
             track.seed, track.seed_lights, track.baseline = [], 1, None
             track.run.reset()
 
@@ -194,12 +196,14 @@ class _Judge:
                 setting, _Track(_Run(_PERSISTENCE[self._reason]))
             )
             self._judge(track, light, value, pedestal)
-        for other, track in self._tracks.items():
-            if other not in self._recent:
-                track.run.reset()
-        starts = [run.since for run in self._holding() if run.since is not None]
-        if not starts or self._since is None:
-            self._since = min(starts, default=None)
+        for run in self._runs():
+            if run.newest and _setting(run.newest.light) not in self._recent:
+                run.reset()
+        starts = [run.since for run in self._runs() if run.held and run.since]
+        if not starts:
+            self._since = self._confirmed = None
+        elif self._since is None:
+            self._since, self._confirmed = min(starts), light.date
 
     def _judge(
         self, track: _Track, light: Frame, value: float, pedestal: float
@@ -226,25 +230,35 @@ class _Judge:
         # one's, so each is left to its own lights.
         if self._reason != "background_high":
             self._across.judge(reading, worse)
+        # A baseline under half the stars was itself taken through cloud, and
+        # would hide the next.
+        if (
+            self._reason == "stars_low"
+            and not track.run.held
+            and value * _STARS_LOW > track.baseline
+        ):
+            track.seed, track.baseline = [value], None
 
-    def _holding(self) -> Iterator[_Run]:
-        runs = (self._across, *(track.run for track in self._tracks.values()))
-        return (run for run in runs if run.held)
+    def _runs(self) -> Iterator[_Run]:
+        yield self._across
+        for track in self._tracks.values():
+            yield track.run
 
     def verdict(self) -> FrameDegradation | None:
-        """Read from the newest light judged by a run that holds."""
+        """Read from the newest light that a run that holds judged worse."""
         newest = max(
-            (run.newest for run in self._holding() if run.newest is not None),
+            (run.newest for run in self._runs() if run.held and run.newest),
             key=lambda reading: reading.light.identity,
             default=None,
         )
-        if newest is None or self._since is None:
+        if newest is None or self._since is None or self._confirmed is None:
             return None
         return FrameDegradation(
             reason=self._reason,
             target_name=newest.light.target_name,
             filter_name=newest.light.filter_name,
             since=self._since,
+            confirmed=self._confirmed,
             value=newest.value - newest.pedestal,
             baseline=newest.baseline - newest.pedestal,
         )

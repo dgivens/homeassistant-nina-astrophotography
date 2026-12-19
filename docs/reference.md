@@ -1164,19 +1164,23 @@ patchy cloud doesn't flap the sensor.
 
 - `reasons`: the reasons that hold, in the order above; empty when off.
 - `degradations`: one entry per reason in `reasons`, each with `reason`,
-  `target`, `filter`, `since`, `value`, `baseline` and `ratio`.
+  `target`, `filter`, `since`, `confirmed`, `value`, `baseline` and `ratio`.
 
-`since` is when the first light judged worse was saved, and stays put while
-the reason holds unbroken. `value` is the newest light's reading, `baseline`
-its setting's, and `ratio` the one over the other: a star count, HFR in
-pixels, or sky in ADU above the camera's bias pedestal.
+`since` is when the first light judged worse was saved, and `confirmed` when the
+light that made the reason hold was, a light or two later. Both stay put while
+the reason holds unbroken. `value` is the newest worse light's reading,
+`baseline` its setting's, and `ratio` the one over the other: a star count, HFR
+in pixels, or sky in ADU above the [pedestal](#sky-background-and-the-pedestal).
 
 ### Baselines
 
 A baseline is the median of a setting's first three lights since the target
 last changed. Each filter is judged against its own lights, so filters
-interleaved by hand or by Target Scheduler stay apart. A filter's own run of
-worse lights counts while it has a light among the target's newest eight.
+interleaved by hand or by Target Scheduler stay apart. Worse lights count
+while their filter has a light among the target's newest eight.
+
+A star baseline is taken again when a light reads over twice it, since a
+baseline that low was taken through cloud.
 
 Cloud or seeing reaches every filter at once, so `stars_low` and `hfr_high`
 also hold when the target's newest lights, two or three in a row, are each
@@ -1199,17 +1203,18 @@ before a light count, so darks taken at the end of the night don't judge the
 night again.
 
 Without such a frame the raw median must triple, pedestal included, which takes
-a far brighter sky. One night's OIII lights under a rising moon reached five
+a far brighter sky, and `value`, `baseline` and `ratio` are of the raw median,
+so `ratio` understates the sky. One night's OIII lights under a rising moon reached five
 times their first sky above the pedestal, while their raw median rose by a
 fifth. For the moon to register, above all through a narrowband filter, take
 bias frames or short darks at the lights' gain and offset before the lights.
 
 ### What it can't tell apart
 
-- **A baseline taken under cloud, haze or the moon.** It is the cloud. A new
-  target, or a filter first used once the sky has gone, starts from what its
-  first three lights see, so the sensor can turn off under a sky that is still
-  bad. The blueprint has alerted on it by then.
+- **A baseline taken under cloud, haze or the moon.** A new target, or a
+  filter first used once the sky has gone, starts from what its first three
+  lights see, so the sensor can turn off under a sky that is still bad, and
+  haze that clears without doubling the stars is missed when it returns.
 - **A low target.** Below about 30° altitude a clear night's HFR and star
   count can cross their thresholds as the target sinks, and the sky brightens
   as well.
@@ -1230,13 +1235,17 @@ autofocus would leave its baseline on the wrong side of a focus move.
 
 `frames_degraded_alert.yaml` notifies on each reason chosen in *Alert on*
 that began after its last alert, naming the target, filter and reading against
-its baseline, with the sky as a ratio ("3.4× as bright as at the start").
+its baseline, with the sky as a ratio ("at least 3.4× as bright as at the
+start").
 Alerts are at least the cooldown apart (30 minutes by default), so cloud that
 comes and goes alerts once. A reason that begins inside the cooldown alerts
-with the first light after it, if it still holds; one that holds on never
-alerts twice, nor after a restart or an outage. A reason left out of *Alert on*
-doesn't hide a chosen one: cloud arriving while a muted `background_high` holds
-still alerts.
+with the next light after it whose worse reading differs from the last; one
+that ends first, or with its target, doesn't alert. One that holds on doesn't
+alert twice, nor after a restart or an outage, provided the rig's clock runs no
+more than half a minute ahead of Home Assistant's. `hfr_high` starts again with
+each autofocus, so lasting bad seeing alerts again after one. A reason left out
+of *Alert on* doesn't hide a chosen one: cloud arriving while a muted
+`background_high` holds still alerts.
 
 ## Weather
 
