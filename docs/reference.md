@@ -1182,7 +1182,8 @@ interleaved by hand or by Target Scheduler stay apart. For `stars_low` and
 target's newest eight. `background_high` holds until the filter it was read
 through reads clean or the target changes: the moon stays up while the plan is
 on narrowband filters that barely show it. If the plan doesn't return to that
-filter, the sensor stays on for the rest of the target.
+filter, the sensor stays on for the rest of the target. A later brightening
+through another filter, such as dawn, doesn't alert while it holds.
 
 A star baseline is taken again when a light reads over twice it, since a
 baseline that low was usually taken through cloud.
@@ -1248,7 +1249,9 @@ with the next light after it whose worse reading differs from the last; one
 that ends first, or with its target, doesn't alert. One that holds on doesn't
 alert twice, nor after a restart or an outage, provided the rig's clock runs no
 more than half a minute ahead of Home Assistant's. `hfr_high` starts again with
-each autofocus, so lasting bad seeing alerts again after one. A reason left out
+each autofocus, so lasting bad seeing alerts again after one. Lasting cloud can
+alert again when the plan returns to a filter whose baseline was taken in a
+clear sky, if the filters between took theirs under the cloud. A reason left out
 of *Alert on* doesn't hide a chosen one: cloud arriving while a muted
 `background_high` holds still alerts.
 
