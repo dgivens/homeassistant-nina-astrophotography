@@ -2,10 +2,10 @@
 
 Home Assistant never updates a blueprint once it is in the config directory,
 so an automation would otherwise run the version from the day it was added,
-whatever the integration has since fixed. The managed folder belongs to the
-integration: a local edit there is overwritten on the next start that ships a
-different version, and **Take control** on an automation is how to customise
-one.
+whatever the integration has since fixed. Only a file the integration wrote is
+updated: the hash of each is stored as it is installed, and a file that no
+longer matches its hash is the user's, so it is left alone and a repair says
+what it misses.
 """
 
 import asyncio
@@ -25,6 +25,7 @@ from homeassistant.const import SERVICE_RELOAD
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.util.file import write_utf8_file
 
 from .const import DOMAIN
@@ -50,44 +51,122 @@ RETIRED = frozenset(
     {"session_shutdown.yaml", "session_startup.yaml", "weather_abort.yaml"}
 )
 
+# The SHA-256 of each blueprint last installed, by file name.
+STORAGE_KEY = f"{DOMAIN}.blueprints"
+STORAGE_VERSION = 1
+
+# The SHA-256 of every version of these blueprints that 2.7.0 to 2.15.0
+# installed. Those releases stored no hash, so this is how a file of theirs is
+# told from one the user edited. Complete as it stands: later releases store
+# the hash.
+INSTALLED_UNRECORDED = frozenset(
+    {
+        # cover_closed_alert.yaml
+        "8ceed0bce11fdec89d79d5638a334f0fc93229d82140792127b18c91165e858d",
+        # cover_fault_alert.yaml
+        "2b488b5c3f62fce89b6dc0c9f1a63725e551194d6d09a37093bde1aac812ee63",
+        # flat_panel_left_lit_alert.yaml
+        "01aeeb4393d6f26ba5b5bf227a88dfbcb83c5ad9d22a27652aec7f806b7c8729",
+        # flat_panel_lit_open_alert.yaml
+        "ec2017df025a9f570311754a7d5bbe9b4d470a855026ddd56b4da3919c86196d",
+        # guider_not_guiding_alert.yaml
+        "483d4c68ad2ddb64ed80ac46c2b842e9a1b98386a56d7c2f6e3dfc28962c05d5",
+        # guiding_alert.yaml
+        "d2a620490a248fc1edeb95fa188271bf60aff9f2a2a8bf22c510a4d490af07be",
+        "187bff7916c13c16155b51a3429ffd54b49131a5cf73b642dfc39de965db7123",
+        "2d72650a57929d0a9248e70cca4229c886347b6a775665a66ee6f69bfaa8fd9b",
+        # imaging_stall_alert.yaml
+        "736fd647f88788d95834feb3e5844cfdf5553c1e7c871b57d916e8c636cca282",
+        "45d72216dbad2ce2748506717fcde1527dab53042b18a1e76ba36f4c40e94cc6",
+        "7728e1d40da0484b20bc6d091316177c396b8371e46bf5350f3c11dea6132458",
+        "18965e83d019ac14267ba47b6529d0f1616b7a1b5b227295a0ee73fb201767ba",
+        "9e5abec94409916b5a3d26f0505f7d20f3f331b0faa747a1fb5d46eaa3163fb4",
+        # meridian_flip_warning.yaml
+        "b1c8ca7855dd3c05bc0a3f1461a422ee00b0dbaa6cd9550a79cea2cacd61cb90",
+        # weather_frozen_alert.yaml
+        "1d5d8a171edc367cc0f0b6baf2ec83185056ac9ecd566d8dbe64ca0f02aa8f2c",
+    }
+)
+
 # The repository a copy imported from GitHub names in its `source_url`,
 # whichever ref and host the import used.
 _IMPORTED_FROM = "dgivens/homeassistant-nina-astrophotography/"
+_EDITED = "edited_blueprint"
 _IMPORTED = "imported_blueprint"
 _RETIRED = "retired_blueprint"
 UNUSED = "unused_retired_blueprint"
 
 
-def _install(target: Path, written: list[str]) -> None:
-    """Copy each shipped blueprint into `target`, rewriting only a file whose
-    bytes differ, and append each name written to `written`, which holds them
-    even if a later file fails.
+def _install(
+    target: Path, hashes: dict[str, str], written: list[str], withheld: list[str]
+) -> None:
+    """Copy each shipped blueprint into `target` where it is missing or is an
+    earlier version the integration installed, and record its hash in `hashes`.
+
+    Each name written goes in `written`, and each file of the user's that
+    misses an update in `withheld`. All three hold what was done even if a
+    later file fails.
     """
     target.mkdir(parents=True, exist_ok=True)
     for name in sorted(SHIPPED):
         content = (SHIPPED_DIR / name).read_bytes()
+        shipped = _sha256(content)
         installed = target / name
-        if installed.is_file() and installed.read_bytes() == content:
-            continue
-        write_utf8_file(str(installed), content, mode="wb")
-        written.append(name)
+        current = _sha256(installed.read_bytes()) if installed.is_file() else None
+        if current != shipped:
+            recorded = hashes.get(name)
+            ours = {recorded} if recorded else INSTALLED_UNRECORDED
+            if current is not None and current not in ours:
+                # A downgrade to a release that stored no hash puts back its
+                # version and leaves the newer hash.
+                if recorded != shipped or current in INSTALLED_UNRECORDED:
+                    withheld.append(name)
+                continue
+            write_utf8_file(str(installed), content, mode="wb")
+            written.append(name)
+        hashes[name] = shipped
+
+
+def _sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
 
 
 async def async_install_blueprints(hass: HomeAssistant) -> None:
-    """Bring the managed blueprints up to the shipped ones, and reload the
-    automations if any changed.
+    """Bring the blueprints the integration installed up to the shipped ones,
+    reload the automations if any changed, and raise a repair for each file the
+    user edited that misses an update.
 
     A failure is logged, not raised: the rig is still worth setting up.
     """
     target = Path(hass.config.path("blueprints", AUTOMATION_DOMAIN, MANAGED_FOLDER))
+    store: Store[dict[str, str]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
     written: list[str] = []
+    withheld: list[str] = []
     try:
-        await hass.async_add_executor_job(_install, target, written)
+        stored = await store.async_load() or {}
+        hashes = dict(stored)
+        try:
+            await hass.async_add_executor_job(
+                _install, target, hashes, written, withheld
+            )
+        finally:
+            if hashes != stored:
+                await store.async_save(hashes)
     except (OSError, HomeAssistantError) as err:
         _LOGGER.warning("Could not install the blueprints in %s: %s", target, err)
+    else:
+        # Only once every file was checked: clearing the repair of one that
+        # was not would also forget that the user ignored it.
+        _sync_issues(
+            hass,
+            _EDITED,
+            {
+                path: {"blueprint": path}
+                for path in (f"{MANAGED_FOLDER}/{name}" for name in withheld)
+            },
+        )
     if not written:
         return
-    # A copy placed here by hand, edits included, is among these.
     _LOGGER.info("Updated the blueprints %s in %s", ", ".join(written), target)
     # The reload empties Home Assistant's blueprint cache, so the automations
     # rebuild from the new files; one whose result is unchanged keeps running.

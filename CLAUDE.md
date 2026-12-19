@@ -89,10 +89,12 @@ custom_components/nina_astrophotography/
                       instantiated for real in tests/ha/test_blueprints.py.
                       `blueprint_sync.py` installs them into
                       `<config>/blueprints/automation/nina_astrophotography/`
-                      on every start, so every automation runs the shipped
-                      version: never remove or rename a released input, and
-                      give a new one a default (`RELEASED` and `RELEASED_REQUIRED` in
-                      that test enforce it). To drop a blueprint, add it to
+                      on every start, overwriting only a file whose hash shows
+                      it wrote it, never one the user edited. Automations on
+                      an untouched copy run the shipped version: never
+                      remove or rename a released input, and give a new one
+                      a default (`RELEASED` and `RELEASED_REQUIRED` in that
+                      test enforce it). To drop a blueprint, add it to
                       `blueprint_sync.RETIRED`, never delete it outright: the
                       installed copy stays so automations on it keep running,
                       and a repair offers to delete it once nothing uses it
