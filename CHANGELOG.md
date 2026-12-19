@@ -4,7 +4,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
-## [Unreleased]
+## [2.16.0] - 2026-12-19
 
 ### Added
 
@@ -68,7 +68,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
-- **A blueprint you have edited is never overwritten.** Each start updates
+- **A blueprint you have edited is never overwritten** (#454). Each start updates
   only the files in `config/blueprints/automation/nina_astrophotography/` that
   the integration installed and nobody has changed since. An edited file stays
   as it is, and a repair says when it misses an update and how to go back to
