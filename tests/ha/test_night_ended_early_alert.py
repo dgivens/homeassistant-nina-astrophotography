@@ -1,0 +1,377 @@
+"""The night-ended-early alert, run rather than schema-checked."""
+
+import asyncio
+from datetime import datetime, timedelta
+
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    async_fire_time_changed,
+    async_mock_service,
+)
+
+BLUEPRINT = "night_ended_early_alert.yaml"
+# 01:00 in San Diego, Home Assistant's test location. Its nautical dawn that
+# morning is 05:40 local, 12:40 UTC.
+T0 = datetime.fromisoformat("2026-09-17T08:00:00+00:00")
+SAN_DIEGO = (32.87336, -117.22743)
+# Ten hours east of San Diego, in daylight at `T0`.
+HOSTED = (37.5, 30.0)
+
+SEQUENCER = "binary_sensor.rig_sequencer_running"
+COUNT = "sensor.rig_session_image_count"
+UNSAFE = "binary_sensor.rig_safety_monitor_unsafe"
+FROZEN = "binary_sensor.rig_weather_readings_frozen"
+LATITUDE = "sensor.rig_site_latitude"
+LONGITUDE = "sensor.rig_site_longitude"
+
+INPUTS = {
+    "sequencer_running": SEQUENCER,
+    "session_image_count": COUNT,
+    "safety_unsafe": UNSAFE,
+    "weather_frozen": [FROZEN],
+    "notify_target": ["notify.phone"],
+}
+
+
+async def settle() -> None:
+    """Let a run take its next steps, without waiting for one in its hold."""
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+@pytest.fixture
+def notified(hass: HomeAssistant):
+    return async_mock_service(hass, "notify", "send_message")
+
+
+@pytest.fixture
+def later(hass: HomeAssistant, freezer):
+    """Move the clock on and let the run take its next steps."""
+
+    async def _later(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        async_fire_time_changed(hass)
+        await settle()
+
+    return _later
+
+
+@pytest.fixture
+def sequencer(hass: HomeAssistant):
+    """Publish the sequencer's state and area."""
+
+    async def _publish(
+        state: str, area: str | None = None, *, finished: bool | None = None
+    ) -> None:
+        attributes = {"area": area, "scheduler_finished": finished}
+        hass.states.async_set(
+            SEQUENCER, state, {} if state == "unavailable" else attributes
+        )
+        await settle()
+
+    return _publish
+
+
+@pytest.fixture
+def imaging(hass: HomeAssistant, installed, freezer, sequencer):
+    """Set the blueprint up over a rig imaging its targets since an hour
+    before `at`, in safe conditions, with `overrides` to its inputs.
+    """
+
+    async def _set_up(at: datetime = T0, **overrides) -> None:
+        freezer.move_to(at - timedelta(hours=1))
+        hass.config.latitude, hass.config.longitude = SAN_DIEGO
+        assert await async_setup_component(hass, "zone", {})
+        hass.states.async_set(COUNT, "50", {"light_count": 42})
+        hass.states.async_set(UNSAFE, "off")
+        hass.states.async_set(FROZEN, "off")
+        await sequencer("on", "targets")
+        await installed(BLUEPRINT, INPUTS | overrides)
+        freezer.move_to(at)
+
+    return _set_up
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        [("on", "end")],
+        [("off", None)],
+        [("on", "end"), ("off", None)],
+        [("on", "end"), ("on", None), ("off", None)],
+        [("on", "end"), ("unavailable", None)],
+    ],
+    ids=[
+        "still in its end area",
+        "stopped outside it",
+        "shut down within the hold",
+        "finish event late",
+        "N.I.N.A. closed by the shutdown",
+    ],
+)
+async def test_an_ending_is_reported_once(
+    imaging, notified, later, sequencer, ending: list[tuple[str, str | None]]
+) -> None:
+    await imaging()
+    for state, area in ending:
+        await sequencer(state, area)
+
+    await later(6)
+
+    assert len(notified) == 1
+
+
+@pytest.mark.parametrize(
+    "area", ["end", None], ids=["from the end area", "finish event late"]
+)
+async def test_the_stop_after_a_long_shutdown_is_not_a_second_ending(
+    imaging, notified, later, sequencer, area: str | None
+) -> None:
+    await imaging()
+    await sequencer("on", "end")
+    await later(6)
+    await sequencer("on", area)
+    await sequencer("off")
+
+    await later(6)
+
+    assert len(notified) == 1
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [("off", None), ("on", None)],
+        [("off", None), ("on", None), ("on", "start")],
+        [("on", "end"), ("on", "targets")],
+    ],
+    ids=["started, area not read yet", "started", "back to its targets"],
+)
+async def test_a_sequence_back_at_work_within_the_hold_is_not_reported(
+    imaging, notified, later, sequencer, steps: list[tuple[str, str | None]]
+) -> None:
+    await imaging()
+    for state, area in steps:
+        await sequencer(state, area)
+        await later(1)
+
+    await later(6)
+
+    assert not notified
+
+
+async def test_the_ending_after_a_restart_is_reported(
+    imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    await sequencer("on", "end")
+    await later(1)
+    await sequencer("on", "targets")
+    await later(30)
+    await sequencer("on", "end")
+
+    await later(6)
+
+    assert len(notified) == 1
+
+
+@pytest.mark.parametrize(
+    ("ended", "overrides", "alerts"),
+    [
+        ("2026-09-17T11:00:00+00:00", {}, True),
+        ("2026-09-17T11:25:00+00:00", {}, False),
+        ("2026-09-17T11:25:00+00:00", {"dawn_margin_minutes": 60}, True),
+        ("2026-09-17T20:00:00+00:00", {}, False),
+        ("2026-09-18T02:15:00+00:00", {}, False),
+        ("2026-09-18T03:00:00+00:00", {}, True),
+    ],
+    ids=[
+        "long before dawn",
+        "near dawn",
+        "near dawn, shorter margin",
+        "midday",
+        "dusk",
+        "after dusk",
+    ],
+)
+async def test_only_an_ending_in_the_dark_and_far_from_dawn_is_reported(
+    imaging, notified, later, sequencer, ended: str, overrides: dict, alerts: bool
+) -> None:
+    await imaging(datetime.fromisoformat(ended), **overrides)
+    await sequencer("off")
+
+    await later(6)
+
+    assert bool(notified) is alerts
+
+
+@pytest.mark.parametrize(
+    ("site", "alerts"),
+    [({}, True), ({"site_latitude": LATITUDE, "site_longitude": LONGITUDE}, False)],
+    ids=["home's location", "rig's site"],
+)
+async def test_night_is_at_the_rig_when_its_site_is_wired(
+    hass: HomeAssistant, imaging, notified, later, sequencer, site: dict, alerts: bool
+) -> None:
+    hass.states.async_set(LATITUDE, str(HOSTED[0]))
+    hass.states.async_set(LONGITUDE, str(HOSTED[1]))
+    await imaging(**site)
+    await sequencer("off")
+
+    await later(6)
+
+    assert bool(notified) is alerts
+
+
+async def test_with_no_location_at_all_nothing_is_reported(
+    hass: HomeAssistant, imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    hass.states.async_remove("zone.home")
+    await sequencer("off")
+
+    await later(6)
+
+    assert not notified
+
+
+@pytest.mark.parametrize(
+    ("latitude", "ended", "alerts"),
+    [
+        (65.0, "2026-06-21T08:00:00+00:00", False),
+        (85.0, "2026-12-21T20:00:00+00:00", True),
+    ],
+    ids=["midnight sun", "polar night"],
+)
+async def test_a_night_without_a_dusk_or_a_dawn(
+    hass: HomeAssistant,
+    imaging,
+    notified,
+    later,
+    sequencer,
+    latitude: float,
+    ended: str,
+    alerts: bool,
+) -> None:
+    hass.states.async_set(LATITUDE, str(latitude))
+    hass.states.async_set(LONGITUDE, str(SAN_DIEGO[1]))
+    await imaging(
+        datetime.fromisoformat(ended), site_latitude=LATITUDE, site_longitude=LONGITUDE
+    )
+    await sequencer("off")
+
+    await later(6)
+
+    assert bool(notified) is alerts
+
+
+@pytest.mark.parametrize(
+    ("unsafe", "frozen", "alerts"),
+    [
+        (["on"], "off", False),
+        (["on", "off"], "off", False),
+        (["on"], "on", True),
+        (["unknown"], "off", True),
+    ],
+    ids=["unsafe", "just turned safe", "unsafe on frozen weather", "monitor dropped"],
+)
+async def test_an_ending_for_the_weather_is_not_reported(
+    hass: HomeAssistant,
+    imaging,
+    notified,
+    later,
+    sequencer,
+    unsafe: list[str],
+    frozen: str,
+    alerts: bool,
+) -> None:
+    await imaging()
+    hass.states.async_set(FROZEN, frozen)
+    for state in unsafe:
+        hass.states.async_set(UNSAFE, state)
+    await later(1)
+    await sequencer("on", "end")
+
+    await later(6)
+
+    assert bool(notified) is alerts
+
+
+async def test_a_roof_closed_by_the_shutdown_does_not_hide_the_ending(
+    hass: HomeAssistant, imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    await sequencer("on", "end")
+    await later(2)
+    hass.states.async_set(UNSAFE, "on")
+
+    await later(6)
+
+    assert notified
+
+
+async def test_an_outage_inside_the_end_area_is_not_a_second_ending(
+    imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    await sequencer("on", "end")
+    await later(6)
+    await sequencer("unavailable")
+    await sequencer("on", "end")
+
+    await later(6)
+
+    assert len(notified) == 1
+
+
+@pytest.mark.parametrize(
+    ("finished", "lights", "expected"),
+    [
+        (
+            None,
+            42,
+            (
+                "The sequence ended with 4 h 40 min left until dawn."
+                " 42 lights were taken tonight."
+            ),
+        ),
+        (
+            True,
+            1,
+            (
+                "The sequence ended with 4 h 40 min left until dawn. Target Scheduler"
+                " had nothing left to image. 1 light was taken tonight."
+            ),
+        ),
+        (
+            True,
+            0,
+            (
+                "The sequence ended with 4 h 40 min left until dawn. Target Scheduler"
+                " had nothing left to image. No lights were taken tonight. Check that"
+                " its projects and targets are active and can be imaged tonight."
+            ),
+        ),
+        (False, None, "The sequence ended with 4 h 40 min left until dawn."),
+    ],
+    ids=["neutral", "targets used up", "nothing to image all night", "no count"],
+)
+async def test_the_message_says_what_is_known(
+    hass: HomeAssistant,
+    imaging,
+    notified,
+    later,
+    sequencer,
+    finished: bool | None,
+    lights: int | None,
+    expected: str,
+) -> None:
+    await imaging()
+    hass.states.async_set(COUNT, "50", {"light_count": lights})
+    await sequencer("on", "end", finished=finished)
+
+    await later(6)
+
+    assert notified[0].data["message"] == expected

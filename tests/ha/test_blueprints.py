@@ -93,6 +93,10 @@ REQUIRED: dict[str, dict[str, object]] = {
         "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
         "notify_target": ["notify.phone"],
     },
+    "night_ended_early_alert.yaml": {
+        "sequencer_running": "binary_sensor.rig_sequencer_running",
+        "notify_target": ["notify.phone"],
+    },
     "rig_not_put_to_bed_alert.yaml": {
         "sequencer_running": "binary_sensor.rig_sequencer_running",
         "mount_tracking": "select.rig_mount_tracking_rate",
@@ -174,6 +178,16 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "escalations": 3,
     },
     "meridian_flip_warning.yaml": {},
+    "night_ended_early_alert.yaml": {
+        "session_image_count": "sensor.rig_session_image_count",
+        "safety_unsafe": "binary_sensor.rig_safety_monitor_unsafe",
+        "weather_frozen": ["binary_sensor.rig_weather_readings_frozen"],
+        "site_latitude": "sensor.rig_site_latitude",
+        "site_longitude": "sensor.rig_site_longitude",
+        "dark_altitude": -18,
+        "dawn_margin_minutes": 60,
+        "hold_minutes": 0,
+    },
     "rig_not_put_to_bed_alert.yaml": {
         "mount_at_park": "binary_sensor.rig_mount_at_park",
         "camera_cooler": "switch.rig_camera_cooler",
@@ -321,6 +335,20 @@ RELEASED: dict[str, frozenset[str]] = {
     "meridian_flip_warning.yaml": frozenset(
         {"flip_sensor", "notify_target", "warning_minutes"}
     ),
+    "night_ended_early_alert.yaml": frozenset(
+        {
+            "dark_altitude",
+            "dawn_margin_minutes",
+            "hold_minutes",
+            "notify_target",
+            "safety_unsafe",
+            "sequencer_running",
+            "session_image_count",
+            "site_latitude",
+            "site_longitude",
+            "weather_frozen",
+        }
+    ),
     "rig_not_put_to_bed_alert.yaml": frozenset(
         {
             "camera_cooler",
@@ -416,6 +444,7 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
         }
     ),
     "meridian_flip_warning.yaml": frozenset({"flip_sensor", "notify_target"}),
+    "night_ended_early_alert.yaml": frozenset({"notify_target", "sequencer_running"}),
     "rig_not_put_to_bed_alert.yaml": frozenset(
         {"mount_tracking", "notify_target", "sequencer_running"}
     ),

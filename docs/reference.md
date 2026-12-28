@@ -40,6 +40,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
 - [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
+- [The night ended early blueprint](#the-night-ended-early-blueprint)
 - [Degraded frames](#degraded-frames)
   - [Attributes](#attributes)
   - [Baselines](#baselines)
@@ -538,7 +539,11 @@ disagree for hours:
   5 minutes otherwise, when the mount parks and a minute after, and when a
   device disconnects, so
   `area_since` can be up to one read late. A Home Assistant restart resets
-  `area_since` to the first read after it.
+  `area_since` to the first read after it. `scheduler_finished` is `true`
+  once the sequence's outermost Target Scheduler Condition has ended its loop,
+  which it does with nothing left to image tonight, and also on a Target
+  Scheduler planner error. It is `false` before that and after a skip or a
+  stop by hand, and none for a sequence without that condition.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`
   when the image count is rising, the camera is exposing or was in the last
   two minutes, or a frame was saved in the last five minutes. The two minutes
@@ -1142,6 +1147,47 @@ controllers report `error` once their radio sleeps after a close.
 - A lit flat panel is left to [Flat Panel Left
   Lit](#the-flat-panel-left-lit-blueprint), which tells a flat run, from the
   sequence or by hand, from a panel left on.
+
+## The night ended early blueprint
+
+**Night Ended Early** (`night_ended_early_alert.yaml`) notifies when the
+sequence ends in the dark with dawn still a long way off, however tidy the
+shutdown. An ending is `binary_sensor.<instance>_sequencer_running` showing
+its `area` attribute turn to `end`, or going from `on` to `off` outside the End
+area.
+
+It notifies when all of these hold:
+
+- The sun is below *Dark is the sun below* (`dark_altitude`, default −12°, −18
+  to 0) at the ending, and won't rise past it for *Time left before dawn, at
+  least* (`dawn_margin_minutes`, default 90, 0 to 600). A sequence planned to
+  stop at astronomical dawn ends 30 minutes to an hour before the sun reaches
+  −12°, so keep the margin longer than that. Where the sun never sinks that
+  low, as at −12° above about 54.5° latitude in midsummer, nothing is reported.
+- The sequence doesn't go back to work within *Wait for a restart*
+  (`hold_minutes`, default 5, 0 to 60).
+- Conditions were safe for the five minutes before the ending. This needs
+  `safety_unsafe`, the rig's *Unsafe* sensor; without it, a night that weather
+  ended is reported. An unsafe verdict doesn't mute the alert while
+  `weather_frozen`, the weather source's *Readings frozen* sensor, is `on`.
+
+Wire `site_latitude` and `site_longitude` to the rig's *Site latitude* and
+*Site longitude* sensors to place the sun at the rig; otherwise, and while
+either reads no number, it uses Home Assistant's location.
+
+The message says how long was left until dawn. With `session_image_count`
+picked, it adds how many lights the session holds. When `scheduler_finished`
+is `true`, it adds that Target Scheduler had nothing left to image, and with no
+lights taken, to check its projects and targets.
+
+- It doesn't claim a fault. A sequence stopped by hand, or one that used up its
+  targets, ends the same way and is reported too.
+- The End area and the stop after it are one ending, reported once.
+- The End area can be seen up to five minutes late, since the sequence is read
+  every 5 minutes while no frames arrive.
+- An ending while N.I.N.A. is unreachable isn't reported, a crash or a Windows
+  restart included. A Home Assistant restart during *Wait for a restart* loses
+  that report too.
 
 ## Degraded frames
 

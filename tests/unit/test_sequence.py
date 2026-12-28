@@ -10,6 +10,7 @@ from nina_astrophotography.sequence import (
     refocus_temperature,
     running,
     running_area,
+    scheduler_finished,
     target_name,
 )
 import pytest
@@ -244,3 +245,48 @@ def test_the_running_area_is_the_top_level_container_running(
     wire: list[dict], expected: str | None
 ) -> None:
     assert running_area(map_sequence(wire)) == expected
+
+
+_CONDITION = "Target Scheduler Condition_Condition"
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("dawn_sequence_complete.json", True),
+        ("sequence_stopped_sequence_json.json", False),
+        ("imaging_session_sequence_json.json", False),
+        ("simulator_guider_connected_sequence_json.json", None),
+    ],
+    ids=["ran to its end", "stopped by hand", "imaging", "no Target Scheduler"],
+)
+def test_target_scheduler_finished_is_its_outermost_conditions(
+    fixture: str, expected: bool | None
+) -> None:
+    """The completed tree also holds a condition inside the loop, which reads
+    `CREATED`.
+    """
+    assert scheduler_finished(map_sequence(load_fixture(fixture))) is expected
+
+
+@pytest.mark.parametrize(
+    ("areas", "expected"),
+    [
+        ((("CREATED",), ("FINISHED",), ()), True),
+        (((), ("FINISHED", "FINISHED"), ("CREATED",)), True),
+        (((), ("FINISHED", "CREATED"), ()), False),
+        (((), (), ("FINISHED",)), None),
+    ],
+    ids=["start ignored", "end ignored", "one loop left", "only in the end area"],
+)
+def test_only_the_targets_area_says_target_scheduler_finished(
+    areas: tuple[tuple[str, ...], ...], expected: bool | None
+) -> None:
+    tree = _node(
+        "Sequence",
+        *(
+            _node("Area", *(_node("Loop", _node(_CONDITION, status=s)) for s in area))
+            for area in areas
+        ),
+    )
+    assert scheduler_finished(tree) is expected
