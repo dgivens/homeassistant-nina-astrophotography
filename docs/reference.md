@@ -1128,10 +1128,11 @@ controllers report `error` once their radio sleeps after a close.
   raises the alarm.
 - The guider check reads the switch, not `sensor.<instance>_guider_status`,
   which can read `LostLock` all day after guiding stops. The switch is on for
-  every state but `Stopped`, so PHD2 left looping is reported too. Guiding
-  stopped in PHD2 rather than by N.I.N.A. can leave the switch on for ten
-  minutes, and a guider other than PHD2 may never read `Stopped`: turn
-  `check_guiding` off for one.
+  every state but `Stopped` and a `LostLock` left by a stop or held ten
+  minutes. So PHD2 left looping is reported, one still hunting for a star lost
+  that long is not, and guiding stopped in PHD2 rather than by N.I.N.A. can
+  be reported for ten minutes after. Leave `guider` empty for N.I.N.A.'s
+  Direct Guider, which never reads `Stopped`; other guiders may not either.
 - The tracking check reads the select's `tracking` attribute, and its state
   where the attribute is missing: any rate but `Stopped`.
 - The dawn check (`check_at_dawn`, default on) runs as the sun rises past

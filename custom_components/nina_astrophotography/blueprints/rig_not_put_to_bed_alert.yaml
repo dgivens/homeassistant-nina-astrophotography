@@ -74,9 +74,9 @@ blueprint:
         guider:
           name: Guider
           description: >
-            Optional. The guider's switch, the one named after the guider. The
-            "Status" sensor won't do: it can read LostLock all day after
-            guiding stops.
+            Optional, for PHD2. The guider's switch, the one named after the
+            guider. Leave it empty for N.I.N.A.'s Direct Guider, which reads
+            as running whenever it is connected.
           default: []
           selector:
             entity:
@@ -155,7 +155,8 @@ blueprint:
         check_guiding:
           name: Guider still running
           description: >
-            Guiding, calibrating, looping or paused.
+            Guiding, calibrating, looping or paused. Guiding stopped in PHD2
+            itself, not by N.I.N.A., can read as running for ten minutes.
           default: true
           selector:
             boolean:
