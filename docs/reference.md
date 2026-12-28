@@ -1104,15 +1104,15 @@ stops, so its shutdown is done by then.
 | Check | Switch | Entity | Reports |
 |---|---|---|---|
 | Mount still tracking | `check_tracking` | `select.<instance>_mount_tracking_rate` (required) | its `tracking` attribute `true`, unless `mount_at_park` reads `on` |
-| Mount not parked | `check_parked` | `binary_sensor.<instance>_mount_at_park` | `off`, or `on` while still tracking |
+| Mount not at rest | `check_parked` | `binary_sensor.<instance>_mount_at_park` and `binary_sensor.<instance>_mount_at_home` | not where *The mount should rest* says, or parked while still tracking |
+| Guider still running | `check_guiding` | `switch.<instance>_guider` | `on` |
 | Camera cooler on | `check_cooler` | `switch.<instance>_camera_cooler` | `on` |
 | Dome shutter not closed | `check_dome` | `sensor.<instance>_dome_shutter_status` | `open`, `opening`, `closing` or `error` |
 
 Every switch defaults to on, and a check with no entity picked is skipped. A
 mount still tracking is the alarm, titled *Mount still tracking*: left alone it
 tracks into the pier. The rest are warnings under *Rig not put to bed*,
-including a mount that reads parked but still tracking. Turn `check_parked`
-off for a rig whose sequence ends at home rather than park, and `check_cooler`
+including a mount that reads parked but still tracking. Turn `check_cooler`
 off at a site that keeps the camera cooled all day. The dome check has been
 tested against a simulated dome only, and some battery-powered shutter
 controllers report `error` once their radio sleeps after a close.
@@ -1121,6 +1121,17 @@ controllers report `error` once their radio sleeps after a close.
   mount left tracking raises the alarm once *After the sequencer stops by*
   has passed, unless the sequence starts again first. N.I.N.A. going
   unreachable during that time doesn't delay or cancel the check.
+- *The mount should rest* (`mount_rest`) is *Parked or at home* (`either`, the
+  default), *Parked* (`park`) or *At home* (`home`). A sensor that isn't
+  picked is left out, so with `mount_at_home` empty the default checks for
+  parked alone, and *At home* checks nothing. A mount tracking at home still
+  raises the alarm.
+- The guider check reads the switch, not `sensor.<instance>_guider_status`,
+  which can read `LostLock` all day after guiding stops. The switch is on for
+  every state but `Stopped`, so PHD2 left looping is reported too. Guiding
+  stopped in PHD2 rather than by N.I.N.A. can leave the switch on for ten
+  minutes, and a guider other than PHD2 may never read `Stopped`: turn
+  `check_guiding` off for one.
 - The tracking check reads the select's `tracking` attribute, and its state
   where the attribute is missing: any rate but `Stopped`.
 - The dawn check (`check_at_dawn`, default on) runs as the sun rises past

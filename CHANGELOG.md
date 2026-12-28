@@ -4,6 +4,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **The Rig Not Put to Bed blueprint accepts a mount resting at home and
+  checks the guider** (#PRNUM). *The mount should rest* takes parked, at home or
+  either, the default, judged by the mount's *At park* and *At home* sensors.
+  A guider still running is a warning. Pick the *At home* sensor and the
+  guider's switch in an automation built before these inputs to use them.
+
 ## [2.16.0] - 2026-12-19
 
 ### Added
