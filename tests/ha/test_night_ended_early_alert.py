@@ -12,8 +12,8 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 BLUEPRINT = "night_ended_early_alert.yaml"
-# 01:00 in San Diego, Home Assistant's test location. Its nautical dawn that
-# morning is 05:40 local, 12:40 UTC.
+# 01:00 in San Diego, Home Assistant's test location. Its astronomical dawn
+# that morning is 05:10 local, 12:10 UTC.
 T0 = datetime.fromisoformat("2026-09-17T08:00:00+00:00")
 SAN_DIEGO = (32.87336, -117.22743)
 # Ten hours east of San Diego, in daylight at `T0`.
@@ -33,6 +33,12 @@ INPUTS = {
     "weather_frozen": [FROZEN],
     "notify_target": ["notify.phone"],
 }
+
+LEFT = "The sequence ended with 4 h 11 min left until dawn."
+LOOP_ENDED = (
+    "Target Scheduler ended its loop: it found nothing more to image tonight, or"
+    " its planner failed (see the N.I.N.A. log)."
+)
 
 
 async def settle() -> None:
@@ -182,10 +188,10 @@ async def test_the_ending_after_a_restart_is_reported(
     [
         ("2026-09-17T11:00:00+00:00", {}, True),
         ("2026-09-17T11:25:00+00:00", {}, False),
-        ("2026-09-17T11:25:00+00:00", {"dawn_margin_minutes": 60}, True),
+        ("2026-09-17T11:25:00+00:00", {"dawn_margin_minutes": 30}, True),
         ("2026-09-17T20:00:00+00:00", {}, False),
         ("2026-09-18T02:15:00+00:00", {}, False),
-        ("2026-09-18T03:00:00+00:00", {}, True),
+        ("2026-09-18T04:00:00+00:00", {}, True),
     ],
     ids=[
         "long before dawn",
@@ -223,6 +229,24 @@ async def test_night_is_at_the_rig_when_its_site_is_wired(
     await later(6)
 
     assert bool(notified) is alerts
+
+
+@pytest.mark.parametrize(
+    ("ended", "alerts"),
+    [("2026-09-18T01:30:00+00:00", True), ("2026-09-17T15:00:00+00:00", False)],
+    ids=["evening", "morning"],
+)
+async def test_target_scheduler_ending_before_dark_is_reported(
+    imaging, notified, later, sequencer, ended: str, alerts: bool
+) -> None:
+    await imaging(datetime.fromisoformat(ended))
+    await sequencer("on", "end", finished=True)
+
+    await later(6)
+
+    assert [call.data["message"][:31] for call in notified] == (
+        ["The sequence ended before dark."] if alerts else []
+    )
 
 
 async def test_with_no_location_at_all_nothing_is_reported(
@@ -299,6 +323,23 @@ async def test_an_ending_for_the_weather_is_not_reported(
     assert bool(notified) is alerts
 
 
+async def test_the_stop_after_an_unsafe_ending_is_not_reported(
+    hass: HomeAssistant, imaging, notified, later, sequencer
+) -> None:
+    """A finish event that arrives late leaves the sensor on with no area."""
+    await imaging()
+    hass.states.async_set(UNSAFE, "on")
+    await sequencer("on", "end")
+    hass.states.async_set(UNSAFE, "off")
+    await later(10)
+    await sequencer("on", None)
+    await sequencer("off")
+
+    await later(6)
+
+    assert not notified
+
+
 async def test_a_roof_closed_by_the_shutdown_does_not_hide_the_ending(
     hass: HomeAssistant, imaging, notified, later, sequencer
 ) -> None:
@@ -329,32 +370,17 @@ async def test_an_outage_inside_the_end_area_is_not_a_second_ending(
 @pytest.mark.parametrize(
     ("finished", "lights", "expected"),
     [
-        (
-            None,
-            42,
-            (
-                "The sequence ended with 4 h 40 min left until dawn."
-                " 42 lights were taken tonight."
-            ),
-        ),
-        (
-            True,
-            1,
-            (
-                "The sequence ended with 4 h 40 min left until dawn. Target Scheduler"
-                " had nothing left to image. 1 light was taken tonight."
-            ),
-        ),
+        (None, 42, f"{LEFT} 42 lights were taken this session."),
+        (True, 1, f"{LEFT} {LOOP_ENDED} 1 light was taken this session."),
         (
             True,
             0,
             (
-                "The sequence ended with 4 h 40 min left until dawn. Target Scheduler"
-                " had nothing left to image. No lights were taken tonight. Check that"
-                " its projects and targets are active and can be imaged tonight."
+                f"{LEFT} {LOOP_ENDED} No lights were taken this session. Check that its"
+                " projects and targets are active and can be imaged tonight."
             ),
         ),
-        (False, None, "The sequence ended with 4 h 40 min left until dawn."),
+        (False, None, LEFT),
     ],
     ids=["neutral", "targets used up", "nothing to image all night", "no count"],
 )

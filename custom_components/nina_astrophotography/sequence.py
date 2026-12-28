@@ -97,12 +97,15 @@ def _outermost(node: SequenceNode, name: str) -> Iterator[SequenceNode]:
 
 
 def scheduler_finished(root: SequenceNode | None) -> bool | None:
-    """Whether Target Scheduler had nothing left to image, or None for a
-    sequence whose targets area holds no Target Scheduler Condition.
+    """Whether Target Scheduler ended its own loop, with nothing left to image
+    or on a planner error; None for a sequence whose targets area holds no
+    Target Scheduler Condition.
 
     N.I.N.A. marks a loop's condition `FINISHED` once its check fails, and
     resets the ones inside a loop as it repeats, so only the outermost speak
-    for the night. A planner error also ends as `FINISHED`.
+    for the night. They keep it into a run started again without a reset, so
+    the area has to have finished too: a skip leaves it `SKIPPED` and a stop
+    `CREATED`.
     """
     if root is None or len(root.children) < len(_AREAS):
         return None
@@ -110,7 +113,7 @@ def scheduler_finished(root: SequenceNode | None) -> bool | None:
     conditions = list(_outermost(targets, _SCHEDULER_CONDITION))
     if not conditions:
         return None
-    return all(condition.status == "FINISHED" for condition in conditions)
+    return all(node.status == "FINISHED" for node in (targets, *conditions))
 
 
 def current_wait(

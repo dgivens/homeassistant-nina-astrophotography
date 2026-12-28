@@ -184,8 +184,8 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "weather_frozen": ["binary_sensor.rig_weather_readings_frozen"],
         "site_latitude": "sensor.rig_site_latitude",
         "site_longitude": "sensor.rig_site_longitude",
-        "dark_altitude": -18,
-        "dawn_margin_minutes": 60,
+        "dark_altitude": -12,
+        "dawn_margin_minutes": 90,
         "hold_minutes": 0,
     },
     "rig_not_put_to_bed_alert.yaml": {

@@ -285,8 +285,22 @@ def test_only_the_targets_area_says_target_scheduler_finished(
     tree = _node(
         "Sequence",
         *(
-            _node("Area", *(_node("Loop", _node(_CONDITION, status=s)) for s in area))
+            _node(
+                "Area",
+                *(_node("Loop", _node(_CONDITION, status=s)) for s in area),
+                status="FINISHED",
+            )
             for area in areas
         ),
     )
     assert scheduler_finished(tree) is expected
+
+
+@pytest.mark.parametrize("area", ["SKIPPED", "CREATED"], ids=["skipped", "stopped"])
+def test_a_condition_left_finished_by_an_earlier_run_does_not_count(area: str) -> None:
+    """A sequence started again without a reset keeps its nested statuses."""
+    loop = _node("Loop", _node(_CONDITION, status="FINISHED"), status="FINISHED")
+    tree = _node(
+        "Sequence", _node("Start"), _node("Targets", loop, status=area), _node("End")
+    )
+    assert scheduler_finished(tree) is False

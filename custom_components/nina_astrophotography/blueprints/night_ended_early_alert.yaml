@@ -4,18 +4,18 @@ blueprint:
     Notifies when the sequence ends while it is dark at the site and dawn is
     still a long way off: it reaches its End area, or stops without one. A
     tidy shutdown is reported too, since the hours after it are lost all the
-    same.
+    same. So is an ending before dark when Target Scheduler ended its own loop.
 
     The message says how long was left until dawn, how many lights were taken,
-    and whether Target Scheduler had nothing left to image. It does not claim a
-    fault: a sequence stopped by hand, or one that shot everything it was
+    and whether Target Scheduler ended its own loop. It does not claim a fault: a sequence stopped by hand, or one that shot everything it was
     given, ends the same way.
 
     Each ending is reported once, after a few minutes in which the sequence can
-    start again. An ending while conditions are unsafe is not reported.
+    start again. An ending seen while conditions are unsafe is not reported;
+    one seen only once the shutdown has disconnected the safety monitor is.
 
-    N.I.N.A. crashing, Windows restarting, or a sequence that ends while Home
-    Assistant cannot reach N.I.N.A. is not reported here; the Imaging Stall
+    A sequence that ends while Home Assistant cannot reach N.I.N.A. is not
+    reported, which covers most crashes and Windows restarts; the Imaging Stall
     Alert reports a rig that stays unreachable. A Home Assistant restart in the
     minutes after an ending loses that report.
   domain: automation
@@ -101,9 +101,9 @@ blueprint:
             Night runs from the sun sinking below this to its rising past it,
             which is the dawn the time below counts to. Twilight ends at -12°
             (nautical) and -18° (astronomical). Where the sun never sinks this
-            low, as at -12° above about 54.5° latitude in midsummer, nothing is
-            reported.
-          default: -12
+            low, nothing is reported: in midsummer that is above about 48.5°
+            latitude at -18°, and above about 54.5° at -12°.
+          default: -18
           selector:
             number:
               min: -18
@@ -114,10 +114,9 @@ blueprint:
           name: Time left before dawn, at least
           description: >
             An ending closer to dawn than this is not reported. Keep it longer
-            than the gap between your sequence's planned end and dawn: a
-            sequence that stops at astronomical dawn ends 30 minutes to an hour
-            before the sun reaches -12°.
-          default: 90
+            than the gap between your sequence's planned end and dawn. Target
+            Scheduler can end up to a target's minimum time before it.
+          default: 60
           selector:
             number:
               min: 0
@@ -162,11 +161,15 @@ variables:
   dark_altitude: !input dark_altitude
   dawn_margin_minutes: !input dawn_margin_minutes
   hold_minutes: !input hold_minutes
-  # Minutes until the sun rises past `dark_altitude`: 0 when it is not dark or
-  # nothing says where the rig is, and a day where the sun stays below it. The
-  # sun is the low-precision solar position, placed at the rig when its site
-  # sensors read numbers, else at Home Assistant.
-  minutes_to_dawn: >
+  # Target Scheduler ended its own loop, rather than being stopped or skipped.
+  finished: >
+    {{ trigger.to_state.attributes.get('scheduler_finished') is sameas true }}
+  # Whether it is dark, and the minutes until the sun next rises past
+  # `dark_altitude`: 0 on a day it never sinks below it or with no location,
+  # 1440 on one it never rises past it. `evening` is from solar noon to dark.
+  # The sun is the low-precision solar position, placed at the rig when its
+  # site sensors read numbers, else at Home Assistant.
+  night: >
     {% set rig_lat = expand(site_latitude) | map(attribute='state')
        | first | default(none) | float(none) %}
     {% set rig_lon = expand(site_longitude) | map(attribute='state')
@@ -190,17 +193,15 @@ variables:
       {% set hour_angle = (gmst + lon - ra + 180) % 360 - 180 %}
       {# The cosine of the hour angle at which the sun crosses the altitude:
          past 1 it never climbs that high, past -1 it never sinks that low. #}
-      {% set crossing = (sin(dark_altitude | float(-12) * rad)
+      {% set crossing = (sin(dark_altitude | float(-18) * rad)
            - sin(lat * rad) * sin(dec)) / (cos(lat * rad) * cos(dec)) %}
-      {% if crossing >= 1 %}
-        1440
-      {% elif crossing <= -1 or cos(hour_angle * rad) >= crossing %}
-        0
-      {% else %}
-        {{ ((-acos(crossing) / rad - hour_angle) % 360 * 4) | round(0) | int }}
-      {% endif %}
+      {% set dark = crossing > -1 and cos(hour_angle * rad) < crossing %}
+      {% set minutes = 1440 if crossing >= 1 else 0 if crossing <= -1
+         else ((-acos(crossing) / rad - hour_angle) % 360 * 4) | round(0) | int %}
+      {{ {'dark': dark, 'evening': not dark and hour_angle > 0,
+          'minutes': minutes} }}
     {% else %}
-      0
+      {{ {'dark': false, 'evening': false, 'minutes': 0} }}
     {% endif %}
   lights: >
     {{ expand(session_image_count) | map(attribute='attributes.light_count')
@@ -228,19 +229,17 @@ conditions:
       {% if trigger.id == 'end_area' %}
         {{ before is not none and before.state in ['on', 'off'] }}
       {% else %}
-        {# With the finish event missed, the sensor stays on with no area after
-           the End area. This run of the sequencer was then reported already. #}
-        {% set reported = as_timestamp(this.attributes.last_triggered, 0) %}
-        {{ before.attributes.get('area') != 'end'
-           and not (before.attributes.get('area') is none
-                    and reported >= as_timestamp(before.last_changed)) }}
+        {{ before.attributes.get('area') in ['start', 'targets'] }}
       {% endif %}
 
-  - alias: "It is dark, and dawn is further off than the margin"
+  # Target Scheduler with nothing to image all night can end the sequence before
+  # dark; any other ending by day is a test or a flat run.
+  - alias: "It is dark, or never got to be, and dawn is further off than the margin"
     condition: template
     value_template: >
-      {{ minutes_to_dawn > 0
-         and minutes_to_dawn >= dawn_margin_minutes | float(90) }}
+      {{ (night.dark or night.evening and finished)
+         and night.minutes > 0
+         and night.minutes >= dawn_margin_minutes | float(60) }}
 
   # Widened to a monitor that turned safe in the last five minutes: N.I.N.A.
   # may end the night for weather that then clears, and the End area can be
@@ -279,20 +278,20 @@ actions:
     data:
       title: "🌙 Sequence ended before dawn"
       message: >
-        {% set finished =
-           trigger.to_state.attributes.get('scheduler_finished') is sameas true %}
-        {% set hours = minutes_to_dawn // 60 %}
-        {% set minutes = minutes_to_dawn % 60 %}
+        {% set hours = night.minutes // 60 %}
+        {% set minutes = night.minutes % 60 %}
         {% set left = (hours ~ ' h ' if hours else '') ~ minutes ~ ' min' %}
         The sequence ended
-        {{- ', and the sun stays down all day.' if minutes_to_dawn >= 1440
+        {{- ' before dark.' if not night.dark
+           else ', and it stays dark all day.' if night.minutes >= 1440
            else ' with ' ~ left ~ ' left until dawn.' }}
-        {%- if finished %} Target Scheduler had nothing left to image.
+        {%- if finished %} Target Scheduler ended its loop: it found nothing
+        more to image tonight, or its planner failed (see the N.I.N.A. log).
         {%- endif %}
         {%- if lights is number %}
-          {{- ' No lights were taken tonight.' if lights == 0
-             else ' 1 light was taken tonight.' if lights == 1
-             else ' ' ~ lights ~ ' lights were taken tonight.' }}
+          {{- ' No lights were taken this session.' if lights == 0
+             else ' 1 light was taken this session.' if lights == 1
+             else ' ' ~ lights ~ ' lights were taken this session.' }}
         {%- endif %}
         {%- if finished and lights is number and lights == 0 %} Check that its
         projects and targets are active and can be imaged tonight.
