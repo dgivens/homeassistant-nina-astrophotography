@@ -30,8 +30,8 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
-- **The stall alert reports "imaging resumed" only when a frame lands.**
-  When the sequencer stops first, the message is titled "sequencer
+- **The stall alert reports "imaging resumed" only when a frame lands**
+  (#459). When the sequencer stops first, the message is titled "sequencer
   stopped" and takes the alert's place in Home Assistant's notifications, so a
   night that ended in a stall leaves a trace without a notify entity. If
   N.I.N.A. came back from an outage with no sequence running, it says so, and
