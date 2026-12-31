@@ -311,6 +311,13 @@
   list([
     dict({
       'enabled_default': True,
+      'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+      'entity_id': 'sensor.n_i_n_a_application_started',
+      'original_name': 'Application started',
+      'unique_id': '01JTESTENTRY0000000000000_application_started',
+    }),
+    dict({
+      'enabled_default': True,
       'entity_category': None,
       'entity_id': 'sensor.n_i_n_a_focuser_autofocus_duration',
       'original_name': 'Autofocus duration',
