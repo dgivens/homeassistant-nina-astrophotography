@@ -592,9 +592,9 @@
     dict({
       'enabled_default': True,
       'entity_category': None,
-      'entity_id': 'sensor.n_i_n_a_integration_time_statistics',
-      'original_name': 'Integration time statistics',
-      'unique_id': '01JTESTENTRY0000000000000_integration_time_statistics',
+      'entity_id': 'sensor.n_i_n_a_integration_time_for_statistics',
+      'original_name': 'Integration time for statistics',
+      'unique_id': '01JTESTENTRY0000000000000_integration_time_for_statistics',
     }),
     dict({
       'enabled_default': True,

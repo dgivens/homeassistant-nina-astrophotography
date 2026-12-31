@@ -64,7 +64,7 @@ sensor.n_i_n_a_guider_rms_declination
 sensor.n_i_n_a_guider_rms_ra
 sensor.n_i_n_a_guider_rms_total
 sensor.n_i_n_a_guider_status
-sensor.n_i_n_a_integration_time_statistics
+sensor.n_i_n_a_integration_time_for_statistics
 sensor.n_i_n_a_last_frame_at
 sensor.n_i_n_a_last_image_exposure
 sensor.n_i_n_a_last_image_filter
