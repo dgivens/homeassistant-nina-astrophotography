@@ -28,6 +28,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   A guider still running is a warning. Pick the *At home* sensor and the
   guider's switch in an automation built before these inputs to use them.
 
+### Fixed
+
+- **The stall alert reports "imaging resumed" only when a frame lands.**
+  When the sequencer stops first, the message is titled "sequencer
+  stopped" and takes the alert's place in Home Assistant's notifications, so a
+  night that ended in a stall leaves a trace without a notify entity. If
+  N.I.N.A. came back from an outage with no sequence running, it says so, and
+  that N.I.N.A. may have restarted. An old frame's time read again after an
+  outage does not count as a frame landing.
+
 ## [2.16.0] - 2026-12-19
 
 ### Added

@@ -710,10 +710,19 @@ choose. It includes how long it has been quiet, the last frame's target and
 filter, the camera state, temperature and cooler power, the guider, whether the
 mount is parked or at home, autofocus, and the latest error if it came after
 the sequence started. It repeats every 60 minutes, at most twice (set reminders
-to 0 to turn this off). When a frame arrives or the sequencer stops, it
-dismisses the notification and says which happened. A sequence that finishes
-looks the same as one stopped by hand, so the message doesn't claim the night
-completed.
+to 0 to turn this off).
+
+The alert closes in one of two ways, and the notify entity gets the same words:
+
+- **A frame lands.** The persistent notification is dismissed and the message
+  is titled "imaging resumed". The last frame's time coming back after an
+  outage doesn't count; the next frame does.
+- **The sequencer stops.** The persistent notification is replaced by one
+  titled "sequencer stopped", which stays until you dismiss it or the next
+  alert replaces it. A sequence that finishes looks the same as one stopped by
+  hand, so the message doesn't claim the night completed. If N.I.N.A. came back
+  from an outage with no sequence running, the message says that, and that it
+  may have restarted.
 
 Limitations:
 

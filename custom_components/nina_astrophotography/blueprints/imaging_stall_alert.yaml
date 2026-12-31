@@ -1,8 +1,8 @@
 blueprint:
   name: "N.I.N.A. – Imaging Stall Alert"
   description: >
-    Notifies when the rig has stopped producing frames for a bad reason, and
-    clears itself when frames resume. Notify only — it never stops a sequence,
+    Notifies when the rig has stopped producing frames for a bad reason, clears
+    itself when frames resume, and says so if the sequencer stops first. Notify only — it never stops a sequence,
     parks a mount or moves a roof, because a false positive must cost a phone
     buzz and never a night.
 
@@ -1146,9 +1146,11 @@ actions:
         - wait_for_trigger:
             # `not_to`, not a bare state trigger: `last_frame_at` going
             # unavailable is a state change too, and it means the opposite of
-            # a frame landing.
+            # a frame landing. Coming back from it is not one either: N.I.N.A.
+            # answers with the newest frame it holds, however old.
             - trigger: state
               entity_id: !input last_frame_at
+              not_from: "unavailable"
               not_to:
                 - "unknown"
                 - "unavailable"
@@ -1191,15 +1193,43 @@ actions:
         - condition: template
           value_template: "{{ wait.completed }}"
 
-  # Only ever reached by a run that raised an alert, so a cleared message can
+  # Only ever reached by a run that raised an alert, so a closing message can
   # never arrive on its own. SEQUENCE-FINISHED fires on a manual stop as well
   # as at the end of the night and the two are indistinguishable, so this says
   # what it observed rather than claiming the night completed.
-  - alias: "Dismiss the alert"
-    action: persistent_notification.dismiss
-    data:
-      notification_id: "{{ alert_id }}"
-    continue_on_error: true
+  - variables:
+      resumed: "{{ wait.trigger.id == 'frame' }}"
+      closing_title: >-
+        {{ '✅ ' ~ rig_name ~ ' imaging resumed' if resumed
+           else '⏹️ ' ~ rig_name ~ ' sequencer stopped' }}
+      closing: >-
+        {%- if resumed %}
+        A frame has landed — the rig is producing again.
+        {%- elif wait.trigger.from_state.state in ['unavailable', 'unknown'] %}
+        N.I.N.A. is back in reach with no sequence running. It may have
+        restarted, or the sequence may have ended while it was out of reach.
+        {%- else %}
+        The sequencer stopped before Home Assistant saw another frame. That is
+        the end of the night, a manual stop or a restart of N.I.N.A.; nothing
+        distinguishes them.
+        {%- endif %}
+
+  # A stopped sequencer replaces the alert instead of dismissing it: with no
+  # notify target, it is the only trace of a night that ended in a stall.
+  - alias: "Dismiss the alert, or replace it with how the stall ended"
+    if: "{{ resumed }}"
+    then:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: "{{ alert_id }}"
+        continue_on_error: true
+    else:
+      - action: persistent_notification.create
+        data:
+          notification_id: "{{ alert_id }}"
+          title: "{{ closing_title }}"
+          message: "{{ closing }}"
+        continue_on_error: true
 
   - alias: "Say what ended it"
     if: "{{ notify_target | count > 0 }}"
@@ -1208,12 +1238,6 @@ actions:
         target:
           entity_id: !input notify_target
         data:
-          title: "✅ {{ rig_name }} imaging resumed"
-          message: >-
-            {%- if wait.trigger.id == 'frame' %}
-            A frame has landed — the rig is producing again.
-            {%- else %}
-            The sequencer stopped. That is either the end of the night or a manual
-            stop; nothing distinguishes them.
-            {%- endif %}
+          title: "{{ closing_title }}"
+          message: "{{ closing }}"
         continue_on_error: true

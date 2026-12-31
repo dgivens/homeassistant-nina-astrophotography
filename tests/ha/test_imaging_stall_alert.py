@@ -656,6 +656,81 @@ async def test_an_alert_with_no_notify_target_still_clears(
     assert alert(hass) is None
 
 
+LAST_FRAME = "sensor.rig_last_frame_at"
+
+
+@pytest.fixture
+async def open_alert(hass: HomeAssistant, watching):
+    """A stall alert waiting for its ending, and the messages sent for it."""
+    sent = async_mock_service(hass, "notify", "send_message")
+    clock = await watching(notify=False, notify_target=["notify.phone"])
+    await start_sequence(hass, clock)
+    clock.move_to(T0 + STALLED)
+    await tick(hass, T0 + STALLED)
+    assert alert(hass) is not None
+    # The run starts its wait only after the first message is sent.
+    for _ in range(200):
+        await asyncio.sleep(0)
+    return sent
+
+
+async def test_a_landed_frame_reports_imaging_resumed(
+    hass: HomeAssistant, open_alert
+) -> None:
+    hass.states.async_set(LAST_FRAME, (T0 + STALLED).isoformat())
+    await hass.async_block_till_done()
+
+    assert "✅" in open_alert[-1].data["title"]
+    assert "imaging resumed" in open_alert[-1].data["title"]
+    assert alert(hass) is None
+
+
+@pytest.mark.parametrize(
+    ("states", "says"),
+    [
+        (["off"], "The sequencer stopped"),
+        (["unavailable", "off"], "back in reach with no sequence running"),
+        (["unknown", "off"], "back in reach with no sequence running"),
+    ],
+    ids=["stopped", "back from unavailable", "back from unknown"],
+)
+async def test_a_stopped_sequencer_is_not_reported_as_resumed(
+    hass: HomeAssistant, open_alert, states: list[str], says: str
+) -> None:
+    """The persistent notification says it too, being the only trace on an
+    install with no notify target.
+    """
+    for state in states:
+        hass.states.async_set(SEQUENCER, state)
+    await hass.async_block_till_done()
+
+    closing = open_alert[-1].data
+    assert "sequencer stopped" in closing["title"]
+    assert "✅" not in closing["title"]
+    assert says in closing["message"]
+    raised = alert(hass)
+    assert raised is not None
+    assert (raised["title"], raised["message"]) == (
+        closing["title"],
+        closing["message"],
+    )
+
+
+async def test_an_old_frame_read_again_after_an_outage_is_not_a_landed_one(
+    hass: HomeAssistant, open_alert
+) -> None:
+    """N.I.N.A. answers with the newest frame it holds, however old."""
+    hass.states.async_set(LAST_FRAME, "unavailable")
+    hass.states.async_set(LAST_FRAME, RIG[LAST_FRAME])
+    for _ in range(200):
+        await asyncio.sleep(0)
+
+    assert "stalled" in open_alert[-1].data["title"]
+    raised = alert(hass)
+    assert raised is not None
+    assert "stalled" in raised["title"]
+
+
 @pytest.mark.parametrize("escalations", [0, 1])
 async def test_reminders_stop_at_the_configured_count(
     hass: HomeAssistant, watching, escalations: int
