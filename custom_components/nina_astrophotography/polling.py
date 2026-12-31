@@ -847,16 +847,34 @@ class RestartDetector:
 
 
 @dataclass(frozen=True, slots=True)
-class Interruption:
-    """A N.I.N.A. restart that cut a running sequence short."""
+class RestartCut:
+    """A running sequence area that a N.I.N.A. restart cut short."""
 
-    at: datetime
-    """When it was published, on Home Assistant's clock."""
+    seen_at: datetime
+    """When N.I.N.A. was first seen back, on Home Assistant's clock."""
     area: SequenceArea
-    """The sequence area running before it."""
-    unsafe: bool
-    """Whether the safety monitor read unsafe before it. A new process has
-    connected no equipment yet, so its own reading cannot say."""
+    unsafe: bool | None
+    """The safety monitor's last reading before the restart. The new process
+    may not have connected the monitor yet, so its own cannot say."""
+
+
+def restart_cut(
+    held: RestartCut | None,
+    *,
+    published: str | None,
+    generation: str | None,
+    area: SequenceArea | None,
+    unsafe: bool | None,
+    now: datetime,
+) -> RestartCut | None:
+    """What the last restart cut short, or None if nothing was running.
+
+    `published` is the generation last published, None before the first or
+    while its start was unreadable, and `area` and `unsafe` went out with it.
+    """
+    if published is None or published == generation:
+        return held
+    return None if area is None else RestartCut(now, area, unsafe)
 
 
 class ReseedGuard:

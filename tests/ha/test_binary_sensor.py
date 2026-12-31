@@ -19,6 +19,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.nina_astrophotography.api.errors import NinaRequestError
 from custom_components.nina_astrophotography.api.v2.client import NinaClientV2
+from custom_components.nina_astrophotography.polling import TierSchedule
 from ha.registry import registered
 from helpers import image_saved, state_of
 
@@ -421,12 +422,17 @@ async def test_a_sequence_leaves_its_end_area_and_stops_in_one_change(
     assert [(s.state, s.attributes["area"]) for s in seen if s] == [("off", None)]
 
 
-def _interruption(hass: HomeAssistant) -> dict[str, object]:
+def _restart_cut(hass: HomeAssistant) -> dict[str, object]:
     attributes = state_of(hass, SEQUENCER_RUNNING).attributes
-    return {key: attributes[f"interrupted_{key}"] for key in ("at", "area", "unsafe")}
+    keys = ("restart_seen_at", "restart_cut_area", "restart_cut_unsafe")
+    return {key: attributes[key] for key in keys}
 
 
-NOT_INTERRUPTED = {"at": None, "area": None, "unsafe": None}
+NOTHING_CUT = {
+    "restart_seen_at": None,
+    "restart_cut_area": None,
+    "restart_cut_unsafe": None,
+}
 
 
 @pytest.mark.parametrize("long_outage", [False, True], ids=["at once", "after outage"])
@@ -445,63 +451,89 @@ async def test_a_restart_stops_the_sequencer_and_says_what_it_cut_short(
         await outage()
     await advance_to("nina_restarted")
     assert state_of(hass, SEQUENCER_RUNNING).state == "off"
-    assert _interruption(hass) == {
-        "at": dt_util.utcnow(),
-        "area": "targets",
-        "unsafe": False,
+    assert _restart_cut(hass) == {
+        "restart_seen_at": dt_util.utcnow(),
+        "restart_cut_area": "targets",
+        "restart_cut_unsafe": False,
     }
 
 
 @pytest.mark.synthetic
-async def test_a_restart_says_conditions_were_unsafe_before_it(
-    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
+@pytest.mark.parametrize(
+    ("monitor", "unsafe"),
+    [({"IsSafe": False}, True), (None, None)],
+    ids=["unsafe", "no reading"],
+)
+async def test_a_restart_keeps_the_safety_monitors_last_reading(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    set_up_at,
+    advance_to,
+    monitor: dict | None,
+    unsafe: bool | None,
 ) -> None:
     rig.goto("imaging_guiding")
-    rig.serve_device("SafetyMonitor", {"IsSafe": False})
+    rig.serve_device("SafetyMonitor", monitor)
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
     await advance_to("nina_restarted")
-    assert _interruption(hass)["unsafe"] is True
+    assert _restart_cut(hass)["restart_cut_unsafe"] is unsafe
 
 
-@pytest.mark.synthetic
-async def test_a_restart_during_the_end_area_names_it(
+@pytest.mark.parametrize(
+    ("before", "area"),
+    [
+        pytest.param("parked_in_end_area", "end", marks=pytest.mark.synthetic),
+        ("sequence_stopped", None),
+    ],
+    ids=["in its end area", "nothing running"],
+)
+async def test_a_restart_names_the_area_it_cut_short(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    set_up_at,
+    advance_to,
+    before: str,
+    area: str | None,
+) -> None:
+    await set_up_at(hass, config_entry, rig, before)
+    await advance_to("nina_restarted")
+    assert _restart_cut(hass)["restart_cut_area"] == area
+
+
+async def test_a_restart_reads_the_new_sequence_without_waiting_for_its_tier(
     hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
 ) -> None:
-    await set_up_at(hass, config_entry, rig, "parked_in_end_area")
-    await advance_to("nina_restarted")
-    assert _interruption(hass)["area"] == "end"
+    """An idle rig's sequence is otherwise read every five minutes."""
+    await set_up_at(hass, config_entry, rig, "scheduler_waiting")
+    freezer.tick(TierSchedule.SEQUENCE_DEBOUNCE)
+    await advance_to("wait_for_time")
+    assert state_of(hass, SEQUENCER_RUNNING).attributes["area"] == "start"
 
 
-async def test_a_restart_with_nothing_running_interrupts_nothing(
-    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
-) -> None:
-    await set_up_at(hass, config_entry, rig, "sequence_stopped")
-    await advance_to("nina_restarted")
-    assert _interruption(hass) == NOT_INTERRUPTED
-
-
-async def test_an_outage_without_a_restart_keeps_the_last_interruption(
-    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to, outage
+async def test_an_outage_without_a_restart_keeps_the_last_one(
+    hass: HomeAssistant, config_entry, rig, set_up_at, advance_to, outage
 ) -> None:
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
     await advance_to("nina_restarted")
-    before = _interruption(hass)
+    before = _restart_cut(hass)
     await outage()
     await advance_to("nina_restarted")
-    assert _interruption(hass) == before
+    assert _restart_cut(hass) == before
 
 
 async def test_reloading_the_entry_is_not_a_restart(
-    hass: HomeAssistant, config_entry, rig, freezer, set_up_at
+    hass: HomeAssistant, config_entry, rig, set_up_at
 ) -> None:
     await set_up_at(hass, config_entry, rig, "imaging_guiding")
     assert await hass.config_entries.async_reload(config_entry.entry_id)
     await hass.async_block_till_done()
-    assert _interruption(hass) == NOT_INTERRUPTED
+    assert _restart_cut(hass) == NOTHING_CUT
 
 
 @pytest.mark.synthetic
-async def test_a_restart_whose_start_reads_null_at_first_is_one_interruption(
+async def test_a_restart_whose_start_reads_null_at_first_is_one_restart(
     hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
 ) -> None:
     """The emptied history gives it away before `/application-start` does."""
@@ -510,11 +542,11 @@ async def test_a_restart_whose_start_reads_null_at_first_is_one_interruption(
     rig.goto("nina_restarted")
     rig.respond("/application-start", {**start, "Response": None})
     await advance_to("nina_restarted")
-    seen = _interruption(hass)
+    seen = _restart_cut(hass)
     rig.respond("/application-start", start)
     freezer.tick(10)
     await advance_to("nina_restarted")
-    assert (seen["area"], _interruption(hass)) == ("targets", seen)
+    assert (seen["restart_cut_area"], _restart_cut(hass)) == ("targets", seen)
 
 
 @pytest.mark.parametrize(

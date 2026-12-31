@@ -28,6 +28,7 @@ from nina_astrophotography.polling import (
     FreezeWindows,
     GuiderStopLatch,
     ReseedGuard,
+    RestartCut,
     RestartDetector,
     StaleLostLockLatch,
     StarLosses,
@@ -35,6 +36,7 @@ from nina_astrophotography.polling import (
     WaitLedger,
     WeatherFreeze,
     imaging,
+    restart_cut,
 )
 from nina_astrophotography.session import CoverMove
 import pytest
@@ -83,6 +85,39 @@ def test_an_unreadable_application_start_does_not_erase_the_baseline() -> None:
     detector.update("2026-09-04T10:58:59", 122)
     detector.update(None, 122)
     assert detector.observe("2026-09-04T13:54:50.907", 122) is True
+
+
+_EARLIER = RestartCut(datetime.fromisoformat(T1), "start", True)
+_CUT = RestartCut(datetime.fromisoformat(T2), "targets", False)
+
+
+@pytest.mark.parametrize(
+    ("held", "published", "area", "expected"),
+    [
+        (None, None, None, None),
+        (_EARLIER, "new", "targets", _EARLIER),
+        (_EARLIER, None, "targets", _EARLIER),
+        (_EARLIER, "old", None, None),
+        (_EARLIER, "old", "targets", _CUT),
+    ],
+    ids=[
+        "no earlier data",
+        "same generation",
+        "first known start time",
+        "nothing running",
+        "cut short",
+    ],
+)
+def test_what_a_restart_cut_short(held, published, area, expected) -> None:
+    cut = restart_cut(
+        held,
+        published=published,
+        generation="new",
+        area=area,
+        unsafe=False,
+        now=datetime.fromisoformat(T2),
+    )
+    assert cut == expected
 
 
 @pytest.mark.parametrize(

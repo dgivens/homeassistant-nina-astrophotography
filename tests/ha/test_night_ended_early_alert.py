@@ -21,6 +21,8 @@ SAN_DIEGO = (32.87336, -117.22743)
 HOSTED = (37.5, 30.0)
 
 SEQUENCER = "binary_sensor.rig_sequencer_running"
+# The same sensor of the fake rig's own entry.
+NINA_SEQUENCER = "binary_sensor.n_i_n_a_sequencer_running"
 COUNT = "sensor.rig_session_image_count"
 UNSAFE = "binary_sensor.rig_safety_monitor_unsafe"
 FROZEN = "binary_sensor.rig_weather_readings_frozen"
@@ -37,11 +39,11 @@ INPUTS = {
 
 
 class Cut(NamedTuple):
-    """The interruption the sequencer reports after a N.I.N.A. restart."""
+    """What the sequencer says a N.I.N.A. restart cut short."""
 
-    at: datetime = T0
+    seen_at: datetime = T0
     area: str = "targets"
-    unsafe: bool = False
+    unsafe: bool | None = False
 
 
 LEFT = "The sequence ended with 4 h 11 min left until dawn."
@@ -49,10 +51,6 @@ LOOP_ENDED = (
     "Target Scheduler ended its loop: it found nothing more to image tonight, or"
     " its planner failed (see the N.I.N.A. log)."
 )
-
-
-# The entity ids of the fake rig's own entry.
-NINA_SEQUENCER = "binary_sensor.n_i_n_a_sequencer_running"
 
 
 async def settle() -> None:
@@ -92,9 +90,9 @@ def sequencer(hass: HomeAssistant):
         attributes = {"area": area, "scheduler_finished": finished}
         if cut is not None:
             attributes |= {
-                "interrupted_at": cut.at,
-                "interrupted_area": cut.area,
-                "interrupted_unsafe": cut.unsafe,
+                "restart_seen_at": cut.seen_at,
+                "restart_cut_area": cut.area,
+                "restart_cut_unsafe": cut.unsafe,
             }
         hass.states.async_set(
             SEQUENCER, state, {} if state == "unavailable" else attributes
@@ -439,32 +437,20 @@ async def test_a_nina_restart_is_reported_once(
 
     await later(6)
 
-    assert [call.data["message"] for call in notified] == [
-        (
-            "N.I.N.A. restarted while the sequence was running with 4 h 11 min left"
-            " until dawn. The sequence has not started again."
-        )
+    assert [call.data["title"] for call in notified] == [
+        "🌙 N.I.N.A. restarted before dawn"
     ]
 
 
-async def test_a_restart_during_the_end_area_is_not_reported(
-    imaging, notified, later, sequencer
+@pytest.mark.parametrize(
+    "cut", [Cut(area="end"), None], ids=["in its end area", "nothing running"]
+)
+async def test_a_restart_that_cut_no_night_short_is_not_reported(
+    imaging, notified, later, sequencer, cut: Cut | None
 ) -> None:
     await imaging()
     await sequencer("unavailable")
-    await sequencer("off", cut=Cut(area="end"))
-
-    await later(6)
-
-    assert not notified
-
-
-async def test_a_restart_with_nothing_running_is_not_reported(
-    imaging, notified, later, sequencer
-) -> None:
-    await imaging()
-    await sequencer("unavailable")
-    await sequencer("off")
+    await sequencer("off", cut=cut)
 
     await later(6)
 
@@ -503,7 +489,7 @@ async def test_a_stop_after_an_earlier_nina_restart_is_an_ordinary_ending(
     imaging, notified, later, sequencer
 ) -> None:
     await imaging()
-    earlier = Cut(at=T0 - timedelta(minutes=30))
+    earlier = Cut(seen_at=T0 - timedelta(minutes=30))
     await sequencer("on", "targets", cut=earlier)
     await sequencer("off", cut=earlier)
 
@@ -519,36 +505,47 @@ async def test_a_nina_restart_near_dawn_is_not_reported(
 ) -> None:
     ended = datetime.fromisoformat("2026-09-17T11:25:00+00:00")
     await imaging(ended)
-    await sequencer("off", cut=Cut(at=ended))
+    await sequencer("off", cut=Cut(seen_at=ended))
 
     await later(6)
 
     assert not notified
 
 
-@pytest.mark.parametrize(
-    ("unsafe", "overrides", "alerts"),
-    [(True, {}, False), (False, {}, True), (True, {"safety_unsafe": []}, True)],
-    ids=["unsafe before", "safe before", "monitor not picked"],
-)
-async def test_the_verdict_before_a_nina_restart_decides(
-    hass: HomeAssistant,
-    imaging,
-    notified,
-    later,
-    sequencer,
-    unsafe: bool,
-    overrides: dict,
-    alerts: bool,
+async def test_a_nina_restart_while_unsafe_is_reported(
+    hass: HomeAssistant, imaging, notified, later, sequencer
 ) -> None:
-    """The restart has taken the monitor's own reading away."""
-    await imaging(**overrides)
-    hass.states.async_set(UNSAFE, "unavailable")
+    """An unsafe hold keeps the sequence running, so nothing has shut the rig
+    down.
+    """
+    await imaging()
+    hass.states.async_set(UNSAFE, "on")
+    await sequencer("off", cut=Cut(unsafe=True))
+
+    await later(6)
+
+    assert notified
+
+
+@pytest.mark.parametrize(
+    ("unsafe", "reading"),
+    [(True, " The safety monitor last read unsafe."), (False, ""), (None, "")],
+    ids=["unsafe", "safe", "no reading"],
+)
+async def test_the_message_after_a_nina_restart_says_what_to_check(
+    imaging, notified, later, sequencer, unsafe: bool | None, reading: str
+) -> None:
+    await imaging()
     await sequencer("off", cut=Cut(unsafe=unsafe))
 
     await later(6)
 
-    assert bool(notified) is alerts
+    assert notified[0].data["message"] == (
+        f"N.I.N.A. restarted mid-sequence with 4 h 11 min left until dawn.{reading}"
+        " The sequence has not started again, and its shutdown steps have probably"
+        " not run. The mount may still be tracking and a roof may be open. Check"
+        " them and the camera cooler before starting the sequence again."
+    )
 
 
 @pytest.mark.parametrize("long_outage", [False, True], ids=["at once", "after outage"])
