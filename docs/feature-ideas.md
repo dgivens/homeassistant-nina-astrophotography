@@ -20,7 +20,7 @@ model or session-fold work, and **L** adds a card plus new requests.
 | Idea | Kind | Effort | Value |
 |---|---|---|---|
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
-| [Alert when the night ends early](#alert-when-the-night-ends-early) | blueprint, entity | S–M | High |
+| [Alert when N.I.N.A. restarts mid-night](#alert-when-nina-restarts-mid-night) | blueprint, entity | S–M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
 | [Long-term integration statistics](#long-term-integration-statistics) | entity | S | Medium-high |
 | [Surface sequence-authored messages and the log](#surface-sequence-authored-messages-and-the-log) | event, action | M | Medium-high |
@@ -56,9 +56,8 @@ model or session-fold work, and **L** adds a card plus new requests.
   as the stall alert does, rather than a fixed number of minutes.
 - **Data (already fetched):** the `MOUNT-AFTER-FLIP` event (it carries no
   payload, so there is no success flag to read), `mount_side_of_pier`,
-  `guider_status` and `last_frame_at`. `MountModel.tracking_enabled` is mapped
-  but no entity exposes it; a binary sensor for it would be cleaner than
-  reading the tracking-rate select.
+  `guider_status`, `last_frame_at`, and the `tracking` attribute of the
+  mount's tracking-rate select.
 - **Watch out for:**
   - Record the pier side at `MOUNT-BEFORE-FLIP` (the `committed` branch) to
     compare against. The blueprint runs `mode: queued`, so each trigger is a
@@ -68,30 +67,25 @@ model or session-fold work, and **L** adds a card plus new requests.
   - *Verify* on the simulator that a cancelled flip raises AFTER-FLIP; this is
     read from N.I.N.A.'s source, not seen on a rig.
 
-### Alert when the night ends early
+### Alert when N.I.N.A. restarts mid-night
 
-- **Problem:** a sequence error, Target Scheduler running out of targets, a
-  N.I.N.A. crash or a Windows reboot ends the night hours before dawn. The
-  stall alert's no-frames check is silent while the sequencer is stopped, and a
-  quick restart beats the unreachable check.
+- **Problem:** a N.I.N.A. crash or a Windows reboot ends the night hours before
+  dawn. The Night Ended Early blueprint sees only a sequence that ends while
+  N.I.N.A. stays up, and a quick restart beats the stall alert's unreachable
+  check.
 - **Proposal:**
   - A timestamp sensor for when N.I.N.A. started, from `/application-start`,
     which is already polled every tick. A change in its value means N.I.N.A.
     restarted; `polling.RestartDetector` already detects this.
-  - A blueprint that fires when the sequencer stops, or N.I.N.A. restarts,
-    more than a chosen time before dawn at the site. The message gives
-    context: mount parked or tracking, camera cooling, the last error.
+  - A trigger on it in the Night Ended Early blueprint, behind the same dawn,
+    restart and safety checks.
 - **Watch out for:**
-  - Gate on time before dawn, not on a sun elevation: a sequence that ends at
-    astronomical dawn on purpose stops while the sun is still well below the
-    horizon, and would page every morning.
-  - Across a restart `sequencer_running` goes on → unavailable → off, so a
-    `from: "on"` / `to: "off"` trigger misses it.
-  - A deliberate stop looks the same, so offer a mute window or skip stops
-    that Home Assistant made.
-  - Target Scheduler legitimately stops when nothing is left to image, so the
-    wording must not claim a failure.
-  - Stay quiet while unsafe: a safety hold ends a night on purpose.
+  - Through an outage longer than the 30-second grace period,
+    `sequencer_running` goes on → unavailable → off, so a `from: "on"` /
+    `to: "off"` trigger misses it.
+  - A N.I.N.A. closed and reopened on purpose looks the same, so the wording
+    must not claim a crash.
+  - *Verify* on the simulator what a crash and a reboot look like to the poll.
 
 ### Dew-margin alert
 
@@ -275,13 +269,12 @@ model or session-fold work, and **L** adds a card plus new requests.
 
 - **Problem:** telling wind gusts from periodic error or cloud needs the RA and
   Dec trace, not one RMS number.
-- **Proposal:** a card over `/equipment/guider/graph` (*new request*; the
-  `GuideStepsHistory` type is already in `api/v2/schema.py`), fetched only while
-  the card is open. Peak RA and Dec entities from `PeakRA` and `PeakDec` under
-  `Guider.RMSError`, which `/equipment/info` already returns; use the
-  arcsecond values, not the pixel ones.
-- **Watch out for:** the payload grows with N.I.N.A.'s graph history setting,
-  so capture a fixture first. The card needs a `views.py`-style proxy or a
+- **Proposal:** a card over `/equipment/guider/graph`, which the integration
+  already fetches for the guide RMS. Peak RA and Dec entities from `PeakRA` and
+  `PeakDec` under `Guider.RMSError`, which `/equipment/info` already returns;
+  use the arcsecond values, not the pixel ones.
+- **Watch out for:** the payload grows with N.I.N.A.'s graph history setting.
+  The card needs a `views.py`-style proxy or a
   websocket command, since it can't reach N.I.N.A. directly.
 
 ### Sun and twilight at the site

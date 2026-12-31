@@ -8,7 +8,8 @@ from datetime import datetime, timedelta
 
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN  # pyright: ignore[reportPrivateImportUsage]
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -383,6 +384,41 @@ async def test_the_sequencer_dates_the_area_from_the_read_that_first_showed_it(
     await config_entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
     assert state_of(hass, SEQUENCER_RUNNING).attributes["area_since"] == entered
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [("imaging", True), ("sequence_stopped", False), ("wait_for_time", False)],
+    ids=["ran to its end", "stopped by hand", "before its targets"],
+)
+async def test_the_sequencer_says_whether_target_scheduler_finished(
+    hass: HomeAssistant, config_entry, rig, set_up_at, state: str, expected: bool
+) -> None:
+    await set_up_at(hass, config_entry, rig, state)
+    attributes = state_of(hass, SEQUENCER_RUNNING).attributes
+    assert attributes["scheduler_finished"] is expected
+
+
+@pytest.mark.synthetic
+async def test_a_sequence_leaves_its_end_area_and_stops_in_one_change(
+    hass: HomeAssistant, config_entry, rig, set_up_at, push, freezer
+) -> None:
+    """The night ended early alert tells the stop after an End area by the
+    area the sensor held just before it.
+    """
+    await set_up_at(hass, config_entry, rig, "parked_in_end_area")
+    seen: list[State | None] = []
+    async_track_state_change_event(
+        hass,
+        SEQUENCER_RUNNING,
+        callback(lambda event: seen.append(event.data["new_state"])),
+    )
+    rig.goto("sequence_stopped")
+    push(_SEQUENCE_FINISHED)
+    freezer.tick(timedelta(minutes=6))
+    await config_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [(s.state, s.attributes["area"]) for s in seen if s] == [("off", None)]
 
 
 @pytest.mark.parametrize(

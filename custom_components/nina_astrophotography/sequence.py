@@ -26,6 +26,8 @@ _SEQUENCE_STARTED = "SEQUENCE-STARTING"
 _SEQUENCE_BRACKET = frozenset({_SEQUENCE_STARTED, "SEQUENCE-FINISHED"})
 type SequenceArea = Literal["start", "targets", "end"]
 _AREAS: tuple[SequenceArea, ...] = ("start", "targets", "end")
+# As the wire names it: the display name, then the kind of node.
+_SCHEDULER_CONDITION = "Target Scheduler Condition_Condition"
 
 
 def _walk(root: SequenceNode | None) -> Iterator[SequenceNode]:
@@ -82,6 +84,36 @@ def running_area(root: SequenceNode | None) -> SequenceArea | None:
         ),
         None,
     )
+
+
+def _outermost(node: SequenceNode, name: str) -> Iterator[SequenceNode]:
+    """The nodes called `name` with no other beside or above them."""
+    own = [child for child in node.children if child.name == name]
+    if own:
+        yield from own
+        return
+    for child in node.children:
+        yield from _outermost(child, name)
+
+
+def scheduler_finished(root: SequenceNode | None) -> bool | None:
+    """Whether Target Scheduler ended its own loop, with nothing left to image
+    or on a planner error; None for a sequence whose targets area holds no
+    Target Scheduler Condition.
+
+    N.I.N.A. marks a loop's condition `FINISHED` once its check fails, and
+    resets the ones inside a loop as it repeats, so only the outermost speak
+    for the night. They keep it into a run started again without a reset, so
+    the area has to have finished too: a skip leaves it `SKIPPED` and a stop
+    `CREATED`.
+    """
+    if root is None or len(root.children) < len(_AREAS):
+        return None
+    targets = root.children[-len(_AREAS) :][_AREAS.index("targets")]
+    conditions = list(_outermost(targets, _SCHEDULER_CONDITION))
+    if not conditions:
+        return None
+    return all(node.status == "FINISHED" for node in (targets, *conditions))
 
 
 def current_wait(

@@ -810,7 +810,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": true
     },
     "state": "off"
    },
@@ -3210,7 +3211,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "off"
    },
@@ -4211,7 +4213,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
@@ -7518,7 +7521,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
@@ -9267,7 +9271,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "on"
    },
@@ -11075,7 +11080,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "off"
    },
@@ -12883,7 +12889,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "off"
    },
@@ -16449,7 +16456,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "off"
    },
@@ -18257,7 +18265,8 @@
      "area": null,
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": null
     },
     "state": "off"
    },
@@ -19877,7 +19886,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
@@ -21770,7 +21780,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
@@ -23723,7 +23734,8 @@
      "area": "start",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
@@ -25345,7 +25357,8 @@
      "area": "targets",
      "area_since": "<per run>",
      "device_class": "running",
-     "friendly_name": "N.I.N.A. Sequencer running"
+     "friendly_name": "N.I.N.A. Sequencer running",
+     "scheduler_finished": false
     },
     "state": "on"
    },
