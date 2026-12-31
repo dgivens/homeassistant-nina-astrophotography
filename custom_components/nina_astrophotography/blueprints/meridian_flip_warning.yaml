@@ -1,12 +1,23 @@
 blueprint:
   name: "N.I.N.A. – Meridian Flip Warning"
   description: >
-    Warns ahead of a meridian flip, again when N.I.N.A. commits to it, and once
-    more when it completes.
+    Warns ahead of a meridian flip and again when N.I.N.A. commits to it, then
+    checks that the rig went back to work after it.
 
-    The flip itself is reported by N.I.N.A.'s own MOUNT-BEFORE-FLIP and
-    MOUNT-AFTER-FLIP events, so those two notifications need no threshold at
-    all. The early warning does, and a bare number is not portable: N.I.N.A.
+    N.I.N.A. reports a flip over whether it worked, failed or was cancelled. So
+    pick the entities under "Checks after the flip": once the flip is over,
+    this checks that the mount is tracking, the side of pier changed, the
+    guider is guiding and a new light was saved, and names each check that
+    failed. A check with no entity picked is skipped, and the message says so.
+    A mount that failed is reported within about two minutes; the guider and
+    the light get one exposure plus a grace.
+
+    The checks stop with no message when the sequence ends, reaches its End
+    area, waits or changes target, or conditions turn unsafe, as far as those
+    entities are picked. A Home Assistant restart loses a check under way.
+
+    The start and the end of a flip are N.I.N.A.'s own MOUNT-BEFORE-FLIP and
+    MOUNT-AFTER-FLIP events, so they need no threshold at all. The early warning does, and a bare number is not portable: N.I.N.A.
     flips somewhere in the window between the reading reaching (Max − Min)
     minutes — from the profile's meridian settings — and reaching zero. The
     warning window below is added to that offset, which the flip sensor
@@ -36,6 +47,120 @@ blueprint:
               domain: sensor
               device_class: duration
 
+    checks:
+      name: Checks after the flip
+      icon: mdi:clipboard-check-outline
+      input:
+        mount_tracking:
+          name: Mount tracking rate
+          description: >
+            The mount's "Tracking rate" select. Its `tracking` attribute says
+            whether the mount tracks.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: select
+        side_of_pier:
+          name: Side of pier
+          description: >
+            The mount's "Side of pier" sensor. Skipped when it reads unknown
+            before or after the flip. Leave it empty for a mount whose driver
+            always reports the same side.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        guider_status:
+          name: Guider status
+          description: >
+            The guider's "Guider status" sensor. Leave it empty on a rig that
+            images unguided. Skipped while the guider is disconnected.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        last_image_hfr:
+          name: Last image HFR
+          description: >
+            The rig's "Last image HFR" sensor. Its recent lights say when a light
+            was saved; flats, darks and snapshots are not among them.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        longest_exposure_seconds:
+          name: Longest exposure
+          description: The longest sub your sequence takes.
+          default: 600
+          selector:
+            number:
+              min: 1
+              max: 3600
+              unit_of_measurement: s
+        grace_minutes:
+          name: Grace on top of one exposure
+          description: >
+            For what the sequence does between the flip and the end of its next
+            light: an autofocus run, a filter change, the download. The guider
+            and the light are reported after the longest exposure plus this.
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 120
+              unit_of_measurement: min
+
+    quiet:
+      name: When not to check
+      icon: mdi:bell-sleep-outline
+      input:
+        sequencer_running:
+          name: Sequencer running
+          description: >
+            Recommended. Stops the checks when the sequence ends or reaches its
+            End area.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: running
+        sequence_waiting:
+          name: Sequence waiting
+          description: >
+            Recommended. Stops the checks when the sequence waits, as for Target
+            Scheduler's next target.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+        sequence_target:
+          name: Sequence target
+          description: >
+            Recommended. Stops the checks when the sequence moves to another
+            target, which can put the mount back on the side it came from.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        safety_unsafe:
+          name: Unsafe conditions
+          description: >
+            Recommended with a safety monitor. Stops the checks when conditions
+            turn unsafe, which N.I.N.A. handles itself.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: safety
+
     settings:
       name: Settings
       icon: mdi:cog
@@ -58,7 +183,8 @@ blueprint:
               domain: notify
               multiple: true
 
-mode: queued
+# A run can last through a flip and its checks, and must not hold up a warning.
+mode: parallel
 max_exceeded: silent
 
 # A template TRIGGER sees `trigger_variables` only, never `variables`.
@@ -68,6 +194,23 @@ trigger_variables:
 
 variables:
   flip_sensor: !input flip_sensor
+  mount_tracking: !input mount_tracking
+  side_of_pier: !input side_of_pier
+  guider_status: !input guider_status
+  last_image_hfr: !input last_image_hfr
+  longest_exposure_seconds: !input longest_exposure_seconds
+  grace_minutes: !input grace_minutes
+  sequencer_running: !input sequencer_running
+  sequence_waiting: !input sequence_waiting
+  sequence_target: !input sequence_target
+  safety_unsafe: !input safety_unsafe
+  entry: "{{ config_entry_id(flip_sensor) }}"
+  # The side of pier as the flip begins, or `none` where it is not known.
+  side_before: >
+    {% set side = expand(side_of_pier) | map(attribute='state')
+       | first | default(none) %}
+    {{ side if trigger.id == 'committed' and side in ['pierEast', 'pierWest']
+       else none }}
 
 triggers:
   # The early warning. `flip_fires_at_minutes` is absent until the profile has
@@ -100,6 +243,12 @@ conditions:
       {{ trigger.id == 'approaching'
          or (config_entry_id(flip_sensor) is not none
              and trigger.event.data.entry_id == config_entry_id(flip_sensor)) }}
+  # A run that saw the flip begin holds the side of pier and checks the flip
+  # itself. The flip's end starts a run only when none is alive, as after a
+  # Home Assistant restart mid-flip.
+  - condition: template
+    value_template: >
+      {{ trigger.id != 'complete' or this.attributes.current | int(0) == 0 }}
 
 actions:
   - variables:
@@ -135,13 +284,197 @@ actions:
                 N.I.N.A. has begun the meridian flip, with the countdown
                 reading {{ reading | float | round(1) }} minutes.
 
-      - conditions:
-          - condition: trigger
-            id: complete
-        sequence:
-          - action: notify.send_message
-            target:
-              entity_id: !input notify_target
-            data:
-              title: "✅ Meridian flip complete"
-              message: "The flip finished. Guiding and imaging resume."
+  # Only a run holding the side of pier waits here. A flip whose end never
+  # arrives is given up when the next begins, or after the longest one can take.
+  - wait_for_trigger:
+      - trigger: event
+        event_type: nina_mount_after_flip
+        event_data:
+          entry_id: "{{ entry }}"
+        id: complete
+      - trigger: event
+        event_type: nina_mount_before_flip
+        event_data:
+          entry_id: "{{ entry }}"
+        id: committed
+    timeout: "{{ 3 * 3600 if side_before is not none else 0 }}"
+    continue_on_timeout: true
+  - alias: "The flip is over"
+    condition: template
+    value_template: >
+      {{ trigger.id == 'complete'
+         or (wait.trigger is not none and wait.trigger.id == 'complete') }}
+
+  - variables:
+      over_at: "{{ as_timestamp(now()) }}"
+      target_before: >
+        {{ expand(sequence_target) | map(attribute='state')
+           | first | default('unknown') }}
+      # A disconnected guider reads unavailable: the rig images unguided.
+      watch_guider: >
+        {{ expand(guider_status)
+           | rejectattr('state', 'in', ['unknown', 'unavailable'])
+           | list | count > 0 }}
+      watch_light: >
+        {{ expand(last_image_hfr) | rejectattr('state', 'eq', 'unavailable')
+           | list | count > 0 }}
+      # When the newest light was saved, on the rig's clock; 0 with none.
+      light_before: >
+        {% set lights = expand(last_image_hfr)
+           | map(attribute='attributes.recent_lights', default=none)
+           | first | default(none) or [] %}
+        {% set newest = as_timestamp((lights | last).date, 0) if lights else 0 %}
+        {{ newest }}
+
+  # The mount, soon: a reading can be a poll behind the flip, and a later change
+  # of target can put the mount back on its first side.
+  - wait_template: >
+      {% set side = expand(side_of_pier) | map(attribute='state')
+         | first | default(none) %}
+      {{ side_before is not none and side in ['pierEast', 'pierWest']
+         and side != side_before }}
+    timeout: "{{ 60 if side_before is not none else 0 }}"
+    continue_on_timeout: true
+  - variables:
+      flipped: "{{ wait.completed }}"
+  - delay:
+      seconds: >
+        {{ 60 if expand(mount_tracking, side_of_pier) | list | count > 0
+           or watch_guider or watch_light else 0 }}
+  - alias: "The sequence is still working on the same target"
+    condition: template
+    value_template: >
+      {% set sequencer = expand(sequencer_running) | first | default(none) %}
+      {% set target = expand(sequence_target) | map(attribute='state')
+         | first | default('unknown') %}
+      {% set unread = ['unknown', 'unavailable'] %}
+      {% set quiet = (sequencer is not none
+                      and (sequencer.state == 'off'
+                           or sequencer.attributes.get('area') == 'end'))
+         or expand(sequence_waiting, safety_unsafe)
+            | selectattr('state', 'eq', 'on') | list | count > 0
+         or (target_before not in unread and target not in unread
+             and target != target_before) %}
+      {{ not quiet }}
+  - variables:
+      side_after: >
+        {{ expand(side_of_pier) | map(attribute='state')
+           | first | default(none) }}
+      # The select's `tracking` attribute, else its state; `none` where neither
+      # says.
+      tracking: >
+        {% set rate = expand(mount_tracking) | first | default(none) %}
+        {% set flag = rate.attributes.get('tracking')
+           if rate is not none else none %}
+        {{ flag if flag is sameas true or flag is sameas false
+           else none if rate is none or rate.state in ['unknown', 'unavailable']
+           else rate.state != 'Stopped' }}
+  - variables:
+      mount_failed: >
+        {{ (['The mount is not tracking.'] if tracking is sameas false else [])
+           + (['The side of pier is still ' ~ side_before
+               ~ ', so the mount may not have flipped.']
+              if not flipped and side_before is not none
+                 and side_after == side_before else []) }}
+  - if:
+      - condition: template
+        value_template: "{{ mount_failed | count > 0 }}"
+    then:
+      - action: notify.send_message
+        target:
+          entity_id: !input notify_target
+        data:
+          title: "🚨 Meridian flip: check the mount"
+          message: "{{ mount_failed | join(' ') }}"
+
+  # The guider and the light together: an autofocus run after the light stops
+  # guiding on purpose, so guiding has until the end of the window to resume.
+  - wait_template: >
+      {% set sequencer = expand(sequencer_running) | first | default(none) %}
+      {% set target = expand(sequence_target) | map(attribute='state')
+         | first | default('unknown') %}
+      {% set unread = ['unknown', 'unavailable'] %}
+      {% set quiet = (sequencer is not none
+                      and (sequencer.state == 'off'
+                           or sequencer.attributes.get('area') == 'end'))
+         or expand(sequence_waiting, safety_unsafe)
+            | selectattr('state', 'eq', 'on') | list | count > 0
+         or (target_before not in unread and target not in unread
+             and target != target_before) %}
+      {% set lights = expand(last_image_hfr)
+         | map(attribute='attributes.recent_lights', default=none)
+         | first | default(none) or [] %}
+      {% set newest = as_timestamp((lights | last).date, 0) if lights else 0 %}
+      {{ quiet
+         or ((not watch_guider
+              or expand(guider_status) | selectattr('state', 'eq', 'Guiding')
+                 | list | count > 0)
+             and (not watch_light or newest > light_before)) }}
+    timeout: >
+      {{ longest_exposure_seconds | float(600) + grace_minutes | float(20) * 60
+         - (as_timestamp(now()) - over_at) }}
+    continue_on_timeout: true
+  - variables:
+      guider: >
+        {{ expand(guider_status) | map(attribute='state')
+           | first | default('unavailable') }}
+      light_landed: >
+        {% set lights = expand(last_image_hfr)
+           | map(attribute='attributes.recent_lights', default=none)
+           | first | default(none) or [] %}
+        {% set newest = as_timestamp((lights | last).date, 0) if lights else 0 %}
+        {{ watch_light and newest > light_before }}
+      light_readable: >
+        {{ watch_light
+           and expand(last_image_hfr) | rejectattr('state', 'eq', 'unavailable')
+               | list | count > 0 }}
+  - variables:
+      work_failed: >
+        {{ (['The guider reads ' ~ guider ~ ', not Guiding.']
+            if watch_guider
+               and guider not in ['Guiding', 'unknown', 'unavailable'] else [])
+           + (['No new light was saved in the '
+               ~ ((as_timestamp(now()) - over_at) / 60) | round | int
+               ~ ' minutes after the flip.']
+              if light_readable and not light_landed else []) }}
+  # The wait ends early only on both checks passing or the sequence stopping
+  # work, and only the second leaves a failure here.
+  - alias: "The checks ran to their end"
+    condition: template
+    value_template: "{{ work_failed | count == 0 or not wait.completed }}"
+  - if:
+      - condition: template
+        value_template: "{{ work_failed | count > 0 }}"
+    then:
+      - action: notify.send_message
+        target:
+          entity_id: !input notify_target
+        data:
+          title: "⚠️ Not back to imaging after the meridian flip"
+          message: "{{ work_failed | join(' ') }}"
+  - alias: "No check failed"
+    condition: template
+    value_template: "{{ mount_failed | count + work_failed | count == 0 }}"
+  - variables:
+      passed: >
+        {{ (['the mount was tracking'] if tracking is sameas true else [])
+           + (['the side of pier changed from ' ~ side_before]
+              if flipped else [])
+           + (['the guider was guiding'] if guider == 'Guiding' else [])
+           + (['a new light was saved'] if light_landed else []) }}
+      unchecked: >
+        {{ ([] if tracking is sameas true else ['tracking'])
+           + ([] if flipped else ['side of pier'])
+           + ([] if guider == 'Guiding' else ['guiding'])
+           + ([] if light_landed else ['a new light']) }}
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: >
+        {{ '✅ Meridian flip checked' if passed else '🔄 Meridian flip over' }}
+      message: >
+        {{ 'After the flip ' ~ passed | join(', ') ~ '.' if passed
+           else 'N.I.N.A. reports the flip over, as it does for one that failed'
+                ~ ' or was cancelled.' }}
+        {{- ' Not checked: ' ~ unchecked | join(', ') ~ '.' if unchecked }}

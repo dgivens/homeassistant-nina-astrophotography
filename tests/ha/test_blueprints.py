@@ -177,7 +177,19 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "escalate_minutes": 90,
         "escalations": 3,
     },
-    "meridian_flip_warning.yaml": {},
+    "meridian_flip_warning.yaml": {
+        "warning_minutes": 20,
+        "mount_tracking": "select.rig_mount_tracking_rate",
+        "side_of_pier": "sensor.rig_mount_side_of_pier",
+        "guider_status": "sensor.rig_guider_status",
+        "last_image_hfr": "sensor.rig_last_image_hfr",
+        "longest_exposure_seconds": 300,
+        "grace_minutes": 30,
+        "sequencer_running": "binary_sensor.rig_sequencer_running",
+        "sequence_waiting": "binary_sensor.rig_sequence_waiting",
+        "sequence_target": "sensor.rig_sequence_target",
+        "safety_unsafe": "binary_sensor.rig_safety_monitor_unsafe",
+    },
     "night_ended_early_alert.yaml": {
         "session_image_count": "sensor.rig_session_image_count",
         "safety_unsafe": "binary_sensor.rig_safety_monitor_unsafe",
@@ -337,7 +349,21 @@ RELEASED: dict[str, frozenset[str]] = {
         }
     ),
     "meridian_flip_warning.yaml": frozenset(
-        {"flip_sensor", "notify_target", "warning_minutes"}
+        {
+            "flip_sensor",
+            "grace_minutes",
+            "guider_status",
+            "last_image_hfr",
+            "longest_exposure_seconds",
+            "mount_tracking",
+            "notify_target",
+            "safety_unsafe",
+            "sequence_target",
+            "sequence_waiting",
+            "sequencer_running",
+            "side_of_pier",
+            "warning_minutes",
+        }
     ),
     "night_ended_early_alert.yaml": frozenset(
         {

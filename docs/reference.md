@@ -1109,18 +1109,51 @@ after two minutes.
 
 ## The meridian flip warning blueprint
 
-`meridian_flip_warning.yaml` notifies three times: ahead of a meridian flip,
-when N.I.N.A. commits to it (`MOUNT-BEFORE-FLIP`), and when it completes
-(`MOUNT-AFTER-FLIP`). Pick the rig's *Time to meridian flip* sensor and leave
-its display unit as minutes.
+`meridian_flip_warning.yaml` notifies ahead of a meridian flip and when
+N.I.N.A. commits to it (`MOUNT-BEFORE-FLIP`). Once it is over
+(`MOUNT-AFTER-FLIP`), it checks that the rig went back to work. Pick the rig's
+*Time to meridian flip* sensor and leave its display unit as minutes.
 
 The early warning comes *Warning before the flip* minutes (default 10, 1 to 60)
 before the earliest flip, read from the sensor's `flip_fires_at_minutes`, so
 the same setting means the same on every rig whatever its profile's meridian
 settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
-warns whenever the mount tracks toward the meridian. A cancelled flip also sends
-`MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+warns whenever the mount tracks toward the meridian.
+
+`MOUNT-AFTER-FLIP` doesn't say whether the flip worked: N.I.N.A. also sends it
+for a flip that failed or was cancelled. Each check reads an entity, all of
+them optional:
+
+| Input | Passes when | Reported |
+|---|---|---|
+| `mount_tracking` | the tracking rate select's `tracking` attribute is `true` | within about two minutes |
+| `side_of_pier` | the side differs from the one read when the flip began | within about two minutes |
+| `guider_status` | the guider reads `Guiding` | after the longest exposure plus the grace |
+| `last_image_hfr` | its `recent_lights` hold a light saved since the flip ended | after the longest exposure plus the grace |
+
+- The mount's checks and the later ones each send one notification, naming
+  every check that failed. If none fails, one notification says what was seen
+  and what was not checked, as soon as the guider is guiding and a new light
+  is in. An automation with none of these inputs says the flip is over and that
+  nothing was checked.
+- *Longest exposure* defaults to 600 s and *Grace on top of one exposure* to 20
+  minutes. The grace covers what the sequence does after the flip, such as an
+  autofocus run. One that follows the new light stops guiding on purpose, so
+  guiding has until the end of the same time to resume.
+- A check with nothing to read is skipped, as for a driver that reports the
+  side of pier as unknown or a disconnected guider. Leave `guider_status`
+  empty on a rig that images unguided, and `side_of_pier` for a mount whose
+  driver always reports the same side.
+- `last_frame_at` isn't used because it moves for a frame of any type.
+- *Sequencer running*, *Sequence waiting*, *Sequence target* and *Unsafe
+  conditions* are optional and recommended. The checks stop with no message
+  when the sequence stops, reaches its End area, waits or moves to another
+  target, or when conditions turn unsafe.
+- The side of pier is held from the flip's start by the automation's own run. If
+  Home Assistant restarts or the automation reloads during the flip, the other
+  checks still run and the message lists the side of pier as not checked. A
+  restart after the flip loses its checks.
 
 ## The equipment disconnected alert blueprint
 
