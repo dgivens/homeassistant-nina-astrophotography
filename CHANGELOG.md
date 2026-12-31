@@ -27,7 +27,7 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Changed
 
-- **The Meridian Flip Warning blueprint checks the rig after the flip**.
+- **The Meridian Flip Warning blueprint checks the rig after the flip** (#462).
   Given the mount's *Tracking rate* and *Side of pier*, the *Guider status* and
   *Last image HFR*, it checks that the mount is tracking, the side of pier
   changed, the guider is guiding and a new light was saved within the longest
