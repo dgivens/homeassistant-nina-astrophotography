@@ -28,14 +28,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 ### Changed
 
 - **The Meridian Flip Warning blueprint checks the rig after the flip** (#462).
-  Given the mount's *Tracking rate* and *Side of pier*, the *Guider status* and
-  *Last image HFR*, it checks that the mount is tracking, the side of pier
-  changed, the guider is guiding and a new light was saved within the longest
-  exposure plus a grace, and names each check that failed. Pick the sequencer,
-  wait, target and safety entities too, and it stays quiet when the sequence
-  ends, waits or changes target, or conditions turn unsafe. All the inputs are
-  optional, and the message lists what was not checked: an automation built
-  before them says only that the flip is over, and that nothing was checked.
+  It checks that the mount is tracking and the side of pier changed within
+  about two minutes of the flip ending, and that the guider is guiding and a
+  new light was saved within the longest exposure plus a grace, and names each
+  check that failed. During the flip, it alerts when the mount has tracked for
+  5 minutes without changing sides, as it does while N.I.N.A. retries a failed
+  slew.
+  It stays quiet when the sequence ends, waits or changes target, or conditions
+  turn unsafe. Each check reads an optional entity: pick them in an automation
+  built before these inputs, or its message says that the flip is over and that
+  nothing was checked.
 - **The Rig Not Put to Bed blueprint accepts a mount resting at home and
   checks the guider** (#458). *The mount should rest* takes parked, at home or
   either, the default, judged by the mount's *At park* and *At home* sensors.

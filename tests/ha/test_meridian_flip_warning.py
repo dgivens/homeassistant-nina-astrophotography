@@ -3,7 +3,8 @@
 import asyncio
 from datetime import datetime, timedelta
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
@@ -14,7 +15,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.nina_astrophotography.const import DOMAIN
-from helpers import state_of
+from helpers import settle, state_of
 
 BLUEPRINT = "meridian_flip_warning.yaml"
 T0 = datetime.fromisoformat("2026-11-22T05:00:00+00:00")
@@ -44,12 +45,13 @@ INPUTS = OLD_INPUTS | {
 }
 
 FAR_FROM_A_FLIP = ("300", {"flip_fires_at_minutes": 10})
+ON = ("Sidereal", {"tracking": True})
 NOT_TRACKING = ("Stopped", {"tracking": False})
 EARLIER_LIGHT = {"date": (T0 - timedelta(minutes=5)).isoformat(), "exposure": 300.0}
 # A sequence imaging, just before a flip.
 RIG = {
     COUNTDOWN: FAR_FROM_A_FLIP,
-    TRACKING: ("Sidereal", {"tracking": True}),
+    TRACKING: ON,
     SIDE: "pierWest",
     GUIDER: "Guiding",
     LIGHTS: ("1.43", {"recent_lights": [EARLIER_LIGHT]}),
@@ -60,23 +62,28 @@ RIG = {
 }
 
 VERIFIED = (
-    "After the flip the mount was tracking, the side of pier changed from"
+    "After the flip: the mount was tracking, the side of pier changed from"
     " pierWest, the guider was guiding, a new light was saved."
 )
 UNVERIFIED = (
-    "N.I.N.A. reports the flip over, as it does for one that failed or was"
-    " cancelled. Not checked: tracking, side of pier, guiding, a new light."
+    "N.I.N.A. reports the flip over, but not whether it worked."
+    " Not checked: tracking, side of pier, guiding, a new light."
 )
-NO_LIGHT = "No new light was saved in the 15 minutes after the flip."
-
-
-async def settle() -> None:
-    """Let a run take its next steps.
-
-    Not `async_block_till_done`: a run waiting is a task it would wait on.
-    """
-    for _ in range(30):
-        await asyncio.sleep(0)
+CHECK_MOUNT = "Check the mount and the sequence in N.I.N.A."
+CHECK_SEQUENCE = "Check the sequence in N.I.N.A."
+NO_TRACKING = "The mount is not tracking."
+SAME_SIDE = "The side of pier still reads pierWest, as before the flip"
+STILL_TRACKING = (
+    f"{SAME_SIDE}, and the mount is tracking. It may be tracking toward the pier."
+    " Stop the sequence, then park the mount."
+)
+MOUNT_GONE = f"The mount stopped reporting and may still be tracking. {CHECK_MOUNT}"
+STUCK = (
+    "The flip has begun and the mount has been tracking for 5 minutes, but the"
+    " side of pier still reads pierWest. It may be tracking toward the pier. Stop"
+    " the sequence, then park the mount. N.I.N.A. may still be retrying the slew."
+)
+LATE = "15 minutes after the flip,"
 
 
 def put(hass: HomeAssistant, changes: dict) -> None:
@@ -143,14 +150,17 @@ def fire(hass: HomeAssistant, entry):
 
 @pytest.fixture
 def flip(hass: HomeAssistant, notified, fire, later):
-    """A flip of ten minutes that leaves the rig flipped, with `outcome`
-    applied. The notification that it began is dropped.
+    """A flip that waits eight minutes at the meridian, tracking off, then takes
+    two to slew. It leaves the rig flipped, with `outcome` applied. The
+    notification that it began is dropped.
     """
 
     async def _flip(outcome: dict | None = None) -> None:
         await fire("before")
-        put(hass, {GUIDER: "Stopped"})
-        await later(10)
+        put(hass, {GUIDER: "Stopped", TRACKING: NOT_TRACKING})
+        await later(8)
+        put(hass, {TRACKING: ON})
+        await later(2)
         put(hass, {SIDE: "pierEast", GUIDER: "Guiding"} | (outcome or {}))
         await fire("after")
         notified.clear()
@@ -185,32 +195,55 @@ async def test_a_flip_that_passes_every_check_says_what_was_seen(
 @pytest.mark.parametrize(
     ("outcome", "lights", "expected"),
     [
-        ({TRACKING: NOT_TRACKING}, True, ["The mount is not tracking."]),
-        ({TRACKING: "Stopped"}, True, ["The mount is not tracking."]),
+        ({TRACKING: NOT_TRACKING}, True, [f"{NO_TRACKING} {CHECK_MOUNT}"]),
         (
             {SIDE: "pierWest"},
             True,
-            ["The side of pier is still pierWest, so the mount may not have flipped."],
+            [STILL_TRACKING],
         ),
-        ({GUIDER: "LostLock"}, True, ["The guider reads LostLock, not Guiding."]),
-        ({}, False, [NO_LIGHT]),
+        (
+            {SIDE: "pierWest", TRACKING: "unknown"},
+            True,
+            [
+                (
+                    f"{SAME_SIDE}. If the mount is tracking, it may be heading for the"
+                    " pier. Check it in N.I.N.A."
+                )
+            ],
+        ),
+        ({TRACKING: "unavailable"}, True, [MOUNT_GONE]),
+        ({SIDE: "unavailable"}, True, [MOUNT_GONE]),
+        (
+            {GUIDER: "LostLock"},
+            True,
+            [f"{LATE} the guider reads LostLock, not Guiding. {CHECK_SEQUENCE}"],
+        ),
+        (
+            {GUIDER: "unavailable"},
+            True,
+            [f"{LATE} the guider stopped reporting. {CHECK_SEQUENCE}"],
+        ),
+        ({}, False, [f"{LATE} no new light has been saved. {CHECK_SEQUENCE}"]),
         (
             {TRACKING: NOT_TRACKING, SIDE: "pierWest", GUIDER: "Stopped"},
             False,
             [
+                f"{NO_TRACKING} {SAME_SIDE}. {CHECK_MOUNT}",
                 (
-                    "The mount is not tracking. The side of pier is still pierWest,"
-                    " so the mount may not have flipped."
+                    f"{LATE} the guider reads Stopped, not Guiding, and no new light"
+                    f" has been saved. {CHECK_SEQUENCE}"
                 ),
-                f"The guider reads Stopped, not Guiding. {NO_LIGHT}",
             ],
         ),
     ],
     ids=[
         "tracking off",
-        "tracking off, no attribute",
         "side of pier unchanged",
+        "side of pier unchanged, tracking unknown",
+        "tracking gone",
+        "side of pier gone",
         "guider lost",
+        "guider gone",
         "no light",
         "cancelled",
     ],
@@ -254,24 +287,57 @@ async def test_a_side_of_pier_read_a_poll_late_passes(
     assert messages(notified) == [VERIFIED]
 
 
+@pytest.mark.parametrize("dropped", ["during the flip", "during the checks"])
+async def test_a_light_sensor_that_stopped_reporting_is_a_failed_check(
+    hass: HomeAssistant, watching, flip, later, notified, dropped
+) -> None:
+    gone = {LIGHTS: "unavailable"}
+    await watching()
+    await flip(gone if dropped == "during the flip" else None)
+    await later(3)
+    put(hass, gone)
+
+    await later(20)
+
+    assert messages(notified) == [
+        f"{LATE} the last image sensor stopped reporting. {CHECK_SEQUENCE}"
+    ]
+
+
+async def test_an_earlier_light_read_again_after_a_drop_out_is_not_new(
+    hass: HomeAssistant, watching, flip, later, notified
+) -> None:
+    await watching()
+    await flip({LIGHTS: "unavailable"})
+    await later(3)
+    put(hass, {LIGHTS: RIG[LIGHTS]})
+
+    await later(20)
+
+    assert messages(notified) == [
+        f"{LATE} no new light has been saved. {CHECK_SEQUENCE}"
+    ]
+
+
 @pytest.mark.parametrize(
     ("before", "outcome", "inputs", "unchecked"),
     [
         ({SIDE: "pierUnknown"}, {}, {}, "side of pier"),
         ({}, {SIDE: "unknown"}, {}, "side of pier"),
-        ({}, {GUIDER: "unavailable"}, {}, "guiding"),
+        ({GUIDER: "unavailable"}, {GUIDER: "unavailable"}, {}, "guiding"),
         ({}, {GUIDER: "LostLock"}, {"guider_status": []}, "guiding"),
-        ({}, {TRACKING: "unavailable"}, {}, "tracking"),
+        # N.I.N.A.'s Direct Guider never reads `Guiding`.
+        ({GUIDER: "Idle"}, {GUIDER: "Idle"}, {}, "guiding"),
     ],
     ids=[
         "side unknown before",
         "side unknown after",
-        "guider disconnected",
+        "guider never connected",
         "no guider picked",
-        "tracking unreadable",
+        "guider with other states",
     ],
 )
-async def test_a_check_with_nothing_to_read_is_skipped_and_said_to_be(
+async def test_a_check_that_cannot_be_made_does_not_wait_or_read_as_all_clear(
     hass: HomeAssistant,
     watching,
     flip,
@@ -285,11 +351,37 @@ async def test_a_check_with_nothing_to_read_is_skipped_and_said_to_be(
     await watching(before, INPUTS | inputs)
     await flip(outcome)
     await later(7)
-    await save_light(hass)
-    await later(20)
 
-    [message] = messages(notified)
-    assert message.endswith(f"was saved. Not checked: {unchecked}.")
+    await save_light(hass)
+
+    [sent] = notified
+    assert sent.data["title"] == "🔄 Meridian flip over"
+    assert sent.data["message"].endswith(f"was saved. Not checked: {unchecked}.")
+
+
+@pytest.mark.parametrize(
+    ("status", "passes"),
+    [
+        ("Guiding", True),
+        ("Locked and Guiding", True),
+        ("LostLock", False),
+        ("Looping", False),
+        ("Selected", False),
+        ("Paused", False),
+        ("Calibrating", False),
+        ("Stopped", False),
+    ],
+)
+async def test_the_guider_passes_only_on_a_guiding_state(
+    hass: HomeAssistant, watching, flip, later, notified, status, passes
+) -> None:
+    await watching()
+    await flip({GUIDER: status})
+    await later(7)
+
+    await save_light(hass)
+
+    assert messages(notified) == ([VERIFIED] if passes else [])
 
 
 async def test_guiding_stopped_for_an_autofocus_passes_once_it_resumes(
@@ -324,7 +416,7 @@ async def test_guiding_stopped_for_an_autofocus_passes_once_it_resumes(
 async def test_a_rig_with_a_reason_not_to_image_is_not_reported(
     hass: HomeAssistant, watching, flip, later, notified, change, minutes
 ) -> None:
-    """A wait turns tracking off, and each of them stops guiding."""
+    """Tracking off and guiding stopped are what these leave behind."""
     await watching()
     await flip()
     await later(minutes)
@@ -336,7 +428,7 @@ async def test_a_rig_with_a_reason_not_to_image_is_not_reported(
 
 
 async def test_an_automation_with_only_the_old_inputs_says_nothing_was_checked(
-    watching, flip, fire, notified
+    watching, fire, notified
 ) -> None:
     await watching(inputs=OLD_INPUTS)
     await fire("before")
@@ -350,7 +442,7 @@ async def test_an_automation_with_only_the_old_inputs_says_nothing_was_checked(
 async def test_a_flip_whose_start_was_missed_checks_all_but_the_side_of_pier(
     hass: HomeAssistant, watching, fire, later, notified
 ) -> None:
-    """Home Assistant restarting mid-flip loses the run that held it."""
+    """A Home Assistant restart mid-flip loses the run holding the side."""
     await watching()
     await fire("after")
     await later(7)
@@ -359,7 +451,7 @@ async def test_a_flip_whose_start_was_missed_checks_all_but_the_side_of_pier(
 
     assert messages(notified) == [
         (
-            "After the flip the mount was tracking, the guider was guiding, a new"
+            "After the flip: the mount was tracking, the guider was guiding, a new"
             " light was saved. Not checked: side of pier."
         )
     ]
@@ -392,11 +484,182 @@ async def test_a_flip_whose_end_never_came_is_not_checked_with_the_next(
     assert messages(notified) == [VERIFIED]
 
 
+@pytest.mark.parametrize(
+    ("span", "alerts"), [(60, 1), (1200, 0), (None, 0)], ids=["short", "long", "none"]
+)
+async def test_only_a_wait_as_long_as_the_grace_stops_the_checks(
+    hass: HomeAssistant, watching, flip, later, notified, span, alerts
+) -> None:
+    """A Wait for Time Span can pace a retry loop."""
+    await watching()
+    await flip()
+    await later(3)
+    put(hass, {WAITING: ("on", {"span_seconds": span})})
+
+    await later(20)
+
+    assert len(notified) == alerts
+
+
+async def test_a_second_flip_during_the_first_ones_checks_is_checked(
+    hass: HomeAssistant, watching, flip, later, notified
+) -> None:
+    await watching({SIDE: "pierUnknown"})
+    await flip({SIDE: "pierUnknown"})
+    await later(3)
+
+    await flip({SIDE: "pierUnknown", TRACKING: NOT_TRACKING})
+    await later(2)
+
+    assert f"{NO_TRACKING} {CHECK_MOUNT}" in messages(notified)
+
+
+async def test_a_mount_tracking_on_its_first_side_alerts_once_during_the_flip(
+    hass: HomeAssistant, watching, fire, later, notified
+) -> None:
+    """Tracking never reads off when the flip has no wait."""
+    await watching({UNSAFE: "on"})
+    await later(10)
+    await fire("before")
+    notified.clear()
+    await later(4.5)
+    quiet = len(notified)
+
+    await later(15)
+
+    assert (quiet, messages(notified)) == (0, [STUCK])
+
+
+async def test_a_mount_that_changed_sides_does_not_alert_during_the_flip(
+    hass: HomeAssistant, watching, fire, later, notified
+) -> None:
+    """Recentring and an autofocus keep a good flip going after its slew."""
+    await watching()
+    await fire("before")
+    notified.clear()
+    await later(3)
+    put(hass, {SIDE: "pierEast"})
+
+    await later(15)
+
+    assert notified == []
+
+
+async def test_the_five_minutes_run_from_when_tracking_last_came_on(
+    hass: HomeAssistant, watching, fire, later, notified
+) -> None:
+    await watching()
+    await fire("before")
+    notified.clear()
+    put(hass, {TRACKING: NOT_TRACKING})
+    await later(8)
+    put(hass, {TRACKING: ON})
+    await later(4.5)
+    quiet = len(notified)
+
+    await later(2)
+
+    assert (quiet, messages(notified)) == (0, [STUCK])
+
+
+@pytest.mark.parametrize("missing", ["mount_tracking", "side_of_pier"])
+async def test_the_alert_during_the_flip_needs_both_mount_entities(
+    watching, fire, later, notified, missing
+) -> None:
+    await watching(inputs=INPUTS | {missing: []})
+    await fire("before")
+    notified.clear()
+
+    await later(20)
+
+    assert notified == []
+
+
+@pytest.mark.parametrize("ended", [False, True], ids=["during the flip", "as it ends"])
+async def test_a_mount_that_changes_sides_after_the_alert_is_reported_at_once(
+    hass: HomeAssistant, watching, fire, later, notified, ended
+) -> None:
+    await watching()
+    await fire("before")
+    await later(7)
+    if ended:
+        await fire("after")
+    notified.clear()
+
+    put(hass, {SIDE: "pierEast"})
+    await settle()
+
+    assert messages(notified) == ["The side of pier now reads pierEast."]
+
+
+async def test_a_mount_reported_during_the_flip_is_reported_again_after_it(
+    watching, fire, later, notified
+) -> None:
+    await watching()
+    await fire("before")
+    await later(7)
+    notified.clear()
+    await fire("after")
+
+    await later(2)
+
+    assert messages(notified) == [STILL_TRACKING]
+
+
+@pytest.fixture
+def failing_push(hass: HomeAssistant):
+    """`notify.send_message`, raising or never returning for one title; the
+    messages the other titles sent.
+    """
+
+    def _register(title: str, how: str) -> list[str]:
+        sent: list[str] = []
+
+        async def send(call: ServiceCall) -> None:
+            if title not in call.data["title"]:
+                sent.append(call.data["message"])
+            elif how == "raises":
+                raise HomeAssistantError("push refused")
+            else:
+                await asyncio.Event().wait()
+
+        hass.services.async_register("notify", "send_message", send)
+        return sent
+
+    return _register
+
+
+@pytest.mark.parametrize(
+    ("title", "how"),
+    [
+        ("starting", "raises"),
+        ("starting", "hangs"),
+        ("has not changed sides", "raises"),
+        ("has not changed sides", "hangs"),
+        ("check the mount", "raises"),
+    ],
+)
+async def test_a_push_that_fails_does_not_stop_the_checks(
+    hass: HomeAssistant, watching, fire, later, failing_push, title, how
+) -> None:
+    await watching()
+    sent = failing_push(title, how)
+    await fire("before")
+    await later(7)
+    put(hass, {GUIDER: "LostLock"})
+    await fire("after")
+
+    await later(16)
+
+    assert sent[-1].startswith(f"{LATE} the guider reads LostLock")
+
+
 async def test_another_rigs_flip_is_not_checked(
     hass: HomeAssistant, watching, fire, later, notified
 ) -> None:
     await watching()
     await fire("before")
+    put(hass, {TRACKING: NOT_TRACKING})
     notified.clear()
 
     hass.bus.async_fire("nina_mount_after_flip", {"entry_id": "other", "data": {}})
