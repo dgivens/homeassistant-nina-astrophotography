@@ -4,6 +4,22 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **The Night Ended Early blueprint** (#456). It notifies when the sequence
+  reaches its End area, or stops without one, while it is dark at the site and
+  dawn is an hour or more away, a tidy shutdown included, and before dark when
+  Target Scheduler ended its own loop. The message says how long was left until
+  dawn, how many lights were taken, and whether Target Scheduler ended its
+  loop. It stays quiet for an ending seen in unsafe conditions and for a
+  sequence that starts again within 5 minutes.
+- **`binary_sensor.<instance>_sequencer_running` has a `scheduler_finished`
+  attribute** (#456): whether Target Scheduler ended its own loop, with nothing
+  left to image or on a planner error, or none for a sequence without a Target
+  Scheduler Condition.
+
 ## [2.16.0] - 2026-12-19
 
 ### Added

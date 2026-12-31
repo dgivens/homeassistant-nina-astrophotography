@@ -1,0 +1,298 @@
+blueprint:
+  name: "N.I.N.A. – Night Ended Early"
+  description: >
+    Notifies when the sequence ends while it is dark at the site and dawn is
+    still a long way off: it reaches its End area, or stops without one. A
+    tidy shutdown is reported too, since the hours after it are lost all the
+    same. So is an ending before dark when Target Scheduler ended its own loop.
+
+    The message says how long was left until dawn, how many lights were taken,
+    and whether Target Scheduler ended its own loop. It does not claim a fault: a sequence stopped by hand, or one that shot everything it was
+    given, ends the same way.
+
+    Each ending is reported once, after a few minutes in which the sequence can
+    start again. An ending seen while conditions are unsafe is not reported;
+    one seen only once the shutdown has disconnected the safety monitor is.
+
+    A sequence that ends while Home Assistant cannot reach N.I.N.A. is not
+    reported, which covers most crashes and Windows restarts; the Imaging Stall
+    Alert reports a rig that stays unreachable. A Home Assistant restart in the
+    minutes after an ending loses that report.
+  domain: automation
+  author: dgivens
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    rig:
+      name: Rig
+      icon: mdi:telescope
+      input:
+        sequencer_running:
+          name: Sequencer running
+          description: The rig's "Sequencer running" sensor.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: running
+        session_image_count:
+          name: Session image count
+          description: >
+            Optional. The rig's "Session image count" sensor, for the number of
+            lights in the message.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        safety_unsafe:
+          name: Unsafe conditions
+          description: >
+            The rig's "Unsafe" sensor. Pick it if the rig has a safety monitor:
+            without it, a night that weather ended is reported.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: safety
+        weather_frozen:
+          name: Weather readings frozen
+          description: >
+            Optional, and recommended with a safety monitor. The weather
+            source's "Readings frozen" sensor. While it is on, an unsafe
+            verdict does not mute this alert: a monitor fed by a station that
+            stopped updating keeps the verdict it froze on.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+              device_class: problem
+              multiple: true
+        site_latitude:
+          name: Site latitude
+          description: >
+            Optional; recommended for a hosted rig. The rig's "Site latitude"
+            sensor, and its "Site longitude" below. With both, night is where
+            the rig is rather than where Home Assistant is. Until N.I.N.A.
+            reports a site, Home Assistant's location stands in.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        site_longitude:
+          name: Site longitude
+          description: The rig's "Site longitude" sensor.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+
+    timing:
+      name: What counts as early
+      icon: mdi:weather-night
+      input:
+        dark_altitude:
+          name: Dark is the sun below
+          description: >
+            Night runs from the sun sinking below this to its rising past it,
+            which is the dawn the time below counts to. Twilight ends at -12°
+            (nautical) and -18° (astronomical). Where the sun never sinks this
+            low, nothing is reported: in midsummer that is above about 48.5°
+            latitude at -18°, and above about 54.5° at -12°.
+          default: -18
+          selector:
+            number:
+              min: -18
+              max: 0
+              step: 1
+              unit_of_measurement: "°"
+        dawn_margin_minutes:
+          name: Time left before dawn, at least
+          description: >
+            An ending closer to dawn than this is not reported. Keep it longer
+            than the gap between your sequence's planned end and dawn. Target
+            Scheduler can end up to a target's minimum time before it.
+          default: 60
+          selector:
+            number:
+              min: 0
+              max: 600
+              mode: box
+              unit_of_measurement: min
+        hold_minutes:
+          name: Wait for a restart
+          description: >
+            How long after the ending to notify. The sequence going back to
+            imaging in that time cancels it.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 60
+              mode: box
+              unit_of_measurement: min
+
+    settings:
+      name: Settings
+      icon: mdi:cog
+      input:
+        notify_target:
+          name: Notify
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+
+# A stop while an End area is held is the same ending, so it is dropped.
+mode: single
+max_exceeded: silent
+
+variables:
+  sequencer_running: !input sequencer_running
+  session_image_count: !input session_image_count
+  safety_unsafe: !input safety_unsafe
+  weather_frozen: !input weather_frozen
+  site_latitude: !input site_latitude
+  site_longitude: !input site_longitude
+  dark_altitude: !input dark_altitude
+  dawn_margin_minutes: !input dawn_margin_minutes
+  hold_minutes: !input hold_minutes
+  # Target Scheduler ended its own loop, rather than being stopped or skipped.
+  finished: >
+    {{ trigger.to_state.attributes.get('scheduler_finished') is sameas true }}
+  # Whether it is dark, and the minutes until the sun next rises past
+  # `dark_altitude`: 0 on a day it never sinks below it or with no location,
+  # 1440 on one it never rises past it. `evening` is from solar noon to dark.
+  # The sun is the low-precision solar position, placed at the rig when its
+  # site sensors read numbers, else at Home Assistant.
+  night: >
+    {% set rig_lat = expand(site_latitude) | map(attribute='state')
+       | first | default(none) | float(none) %}
+    {% set rig_lon = expand(site_longitude) | map(attribute='state')
+       | first | default(none) | float(none) %}
+    {% set at_rig = rig_lat is number and rig_lon is number %}
+    {% set lat = rig_lat if at_rig
+       else state_attr('zone.home', 'latitude') | float(none) %}
+    {% set lon = rig_lon if at_rig
+       else state_attr('zone.home', 'longitude') | float(none) %}
+    {% if lat is number and lon is number
+          and -90 < lat < 90 and -360 <= lon <= 360 %}
+      {% set rad = pi / 180 %}
+      {% set n = now().timestamp() / 86400 + 2440587.5 - 2451545.0 %}
+      {% set g = ((357.528 + 0.9856003 * n) % 360) * rad %}
+      {% set l = (280.460 + 0.9856474 * n) % 360 %}
+      {% set sun_lon = (l + 1.915 * sin(g) + 0.020 * sin(2 * g)) * rad %}
+      {% set eps = (23.439 - 0.0000004 * n) * rad %}
+      {% set dec = asin(sin(eps) * sin(sun_lon)) %}
+      {% set ra = atan2(cos(eps) * sin(sun_lon), cos(sun_lon)) / rad %}
+      {% set gmst = ((18.697374558 + 24.06570982441908 * n) % 24) * 15 %}
+      {% set hour_angle = (gmst + lon - ra + 180) % 360 - 180 %}
+      {# The cosine of the hour angle at which the sun crosses the altitude:
+         past 1 it never climbs that high, past -1 it never sinks that low. #}
+      {% set crossing = (sin(dark_altitude | float(-18) * rad)
+           - sin(lat * rad) * sin(dec)) / (cos(lat * rad) * cos(dec)) %}
+      {% set dark = crossing > -1 and cos(hour_angle * rad) < crossing %}
+      {% set minutes = 1440 if crossing >= 1 else 0 if crossing <= -1
+         else ((-acos(crossing) / rad - hour_angle) % 360 * 4) | round(0) | int %}
+      {{ {'dark': dark, 'evening': not dark and hour_angle > 0,
+          'minutes': minutes} }}
+    {% else %}
+      {{ {'dark': false, 'evening': false, 'minutes': 0} }}
+    {% endif %}
+  lights: >
+    {{ expand(session_image_count) | map(attribute='attributes.light_count')
+       | first | default(none) }}
+
+triggers:
+  - trigger: state
+    id: end_area
+    entity_id: !input sequencer_running
+    attribute: area
+    to: "end"
+  - trigger: state
+    id: stopped
+    entity_id: !input sequencer_running
+    from: "on"
+    to: "off"
+
+conditions:
+  # An outage ending, or Home Assistant starting, inside the End area shows the
+  # same area again.
+  - alias: "The sequence reached its End area just now, or stopped outside it"
+    condition: template
+    value_template: >
+      {% set before = trigger.from_state %}
+      {% if trigger.id == 'end_area' %}
+        {{ before is not none and before.state in ['on', 'off'] }}
+      {% else %}
+        {{ before.attributes.get('area') in ['start', 'targets'] }}
+      {% endif %}
+
+  # Target Scheduler with nothing to image all night can end the sequence before
+  # dark; any other ending by day is a test or a flat run.
+  - alias: "It is dark, or never got to be, and dawn is further off than the margin"
+    condition: template
+    value_template: >
+      {{ (night.dark or night.evening and finished)
+         and night.minutes > 0
+         and night.minutes >= dawn_margin_minutes | float(60) }}
+
+  # Widened to a monitor that turned safe in the last five minutes: N.I.N.A.
+  # may end the night for weather that then clears, and the End area can be
+  # seen that late. `unknown`, a monitor that dropped out, never mutes. An
+  # unsafe verdict over frozen weather readings may be as stale as they are.
+  # Not checked again after the hold: a shutdown that closes the roof can turn
+  # the monitor unsafe.
+  - alias: "Conditions were not what ended it"
+    condition: template
+    value_template: >
+      {% set monitor = expand(safety_unsafe) | first | default(none) %}
+      {{ monitor is none
+         or not (monitor.state == 'on'
+                 or monitor.state == 'off'
+                    and now() - monitor.last_changed < timedelta(minutes=5))
+         or expand(weather_frozen) | selectattr('state', 'eq', 'on')
+            | list | count > 0 }}
+
+actions:
+  # Only an area ahead of the End one says the sequence went back to work: the
+  # sensor can stay on with no area for a while after the End area finishes. A
+  # stopped sequence that starts again has no area at first.
+  - wait_template: >
+      {% set area = state_attr(sequencer_running, 'area') %}
+      {{ is_state(sequencer_running, 'on')
+         and (area in ['start', 'targets']
+              or trigger.id == 'stopped' and area != 'end') }}
+    timeout: "{{ hold_minutes | float(5) * 60 }}"
+    continue_on_timeout: true
+  - alias: "The sequence did not start again"
+    condition: template
+    value_template: "{{ not wait.completed }}"
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: "🌙 Sequence ended before dawn"
+      message: >
+        {% set hours = night.minutes // 60 %}
+        {% set minutes = night.minutes % 60 %}
+        {% set left = (hours ~ ' h ' if hours else '') ~ minutes ~ ' min' %}
+        The sequence ended
+        {{- ' before dark.' if not night.dark
+           else ', and it stays dark all day.' if night.minutes >= 1440
+           else ' with ' ~ left ~ ' left until dawn.' }}
+        {%- if finished %} Target Scheduler ended its loop: it found nothing
+        more to image tonight, or its planner failed (see the N.I.N.A. log).
+        {%- endif %}
+        {%- if lights is number %}
+          {{- ' No lights were taken this session.' if lights == 0
+             else ' 1 light was taken this session.' if lights == 1
+             else ' ' ~ lights ~ ' lights were taken this session.' }}
+        {%- endif %}
+        {%- if finished and lights is number and lights == 0 %} Check that its
+        projects and targets are active and can be imaged tonight.
+        {%- endif %}
