@@ -824,9 +824,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": true
     },
     "state": "off"
@@ -3250,9 +3250,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -4284,9 +4284,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -7653,9 +7653,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -9435,9 +9435,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "on"
@@ -11276,9 +11276,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -13117,9 +13117,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -16745,9 +16745,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -18586,9 +18586,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -20239,9 +20239,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -22165,9 +22165,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -24151,9 +24151,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -25806,9 +25806,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
-     "interrupted_area": null,
-     "interrupted_at": null,
-     "interrupted_unsafe": null,
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
