@@ -15,6 +15,7 @@ keeps its last value for the grace period and then goes unavailable.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -82,6 +83,16 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
         else report.r_squared,
         "r_squared_threshold": data.profile.r_squared_threshold,
         "refocus_temperature_delta": refocus_temperature(data.sequence),
+    }
+
+
+def _interruption(data: NinaData) -> Mapping[str, datetime | str | bool | None]:
+    """The sequence the last N.I.N.A. restart cut short, if it did."""
+    cut = data.interruption
+    return {
+        "interrupted_at": None if cut is None else cut.at,
+        "interrupted_area": None if cut is None else cut.area,
+        "interrupted_unsafe": None if cut is None else cut.unsafe,
     }
 
 
@@ -259,11 +270,13 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         value=lambda data: data.running,
         # `end` through the shutdown a sequence's End area runs, where a park
         # and a camera warming up are the plan rather than a stall, for as
-        # long as `area_since` says is reasonable.
+        # long as `area_since` says is reasonable. The interruption is here
+        # so that one state change carries both the stop and its cause.
         attributes=lambda data: {
             "area": data.area,
             "area_since": data.area_since,
             "scheduler_finished": scheduler_finished(data.sequence),
+            **_interruption(data),
         },
     ),
     NinaBinarySensorDescription(

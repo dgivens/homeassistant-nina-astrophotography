@@ -846,6 +846,19 @@ class RestartDetector:
         self.last_count = count
 
 
+@dataclass(frozen=True, slots=True)
+class Interruption:
+    """A N.I.N.A. restart that cut a running sequence short."""
+
+    at: datetime
+    """When it was published, on Home Assistant's clock."""
+    area: SequenceArea
+    """The sequence area running before it."""
+    unsafe: bool
+    """Whether the safety monitor read unsafe before it. A new process has
+    connected no equipment yet, so its own reading cannot say."""
+
+
 class ReseedGuard:
     """Refetch `?all=true` when the fold's size differs from `?count=true`.
 

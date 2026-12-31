@@ -421,6 +421,102 @@ async def test_a_sequence_leaves_its_end_area_and_stops_in_one_change(
     assert [(s.state, s.attributes["area"]) for s in seen if s] == [("off", None)]
 
 
+def _interruption(hass: HomeAssistant) -> dict[str, object]:
+    attributes = state_of(hass, SEQUENCER_RUNNING).attributes
+    return {key: attributes[f"interrupted_{key}"] for key in ("at", "area", "unsafe")}
+
+
+NOT_INTERRUPTED = {"at": None, "area": None, "unsafe": None}
+
+
+@pytest.mark.parametrize("long_outage", [False, True], ids=["at once", "after outage"])
+async def test_a_restart_stops_the_sequencer_and_says_what_it_cut_short(
+    hass: HomeAssistant,
+    config_entry,
+    rig,
+    freezer,
+    set_up_at,
+    advance_to,
+    outage,
+    long_outage: bool,
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    if long_outage:
+        await outage()
+    await advance_to("nina_restarted")
+    assert state_of(hass, SEQUENCER_RUNNING).state == "off"
+    assert _interruption(hass) == {
+        "at": dt_util.utcnow(),
+        "area": "targets",
+        "unsafe": False,
+    }
+
+
+@pytest.mark.synthetic
+async def test_a_restart_says_conditions_were_unsafe_before_it(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
+) -> None:
+    rig.goto("imaging_guiding")
+    rig.serve_device("SafetyMonitor", {"IsSafe": False})
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    await advance_to("nina_restarted")
+    assert _interruption(hass)["unsafe"] is True
+
+
+@pytest.mark.synthetic
+async def test_a_restart_during_the_end_area_names_it(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
+) -> None:
+    await set_up_at(hass, config_entry, rig, "parked_in_end_area")
+    await advance_to("nina_restarted")
+    assert _interruption(hass)["area"] == "end"
+
+
+async def test_a_restart_with_nothing_running_interrupts_nothing(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
+) -> None:
+    await set_up_at(hass, config_entry, rig, "sequence_stopped")
+    await advance_to("nina_restarted")
+    assert _interruption(hass) == NOT_INTERRUPTED
+
+
+async def test_an_outage_without_a_restart_keeps_the_last_interruption(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to, outage
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    await advance_to("nina_restarted")
+    before = _interruption(hass)
+    await outage()
+    await advance_to("nina_restarted")
+    assert _interruption(hass) == before
+
+
+async def test_reloading_the_entry_is_not_a_restart(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _interruption(hass) == NOT_INTERRUPTED
+
+
+@pytest.mark.synthetic
+async def test_a_restart_whose_start_reads_null_at_first_is_one_interruption(
+    hass: HomeAssistant, config_entry, rig, freezer, set_up_at, advance_to
+) -> None:
+    """The emptied history gives it away before `/application-start` does."""
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    start = rig.states["nina_restarted"]["/application-start"]
+    rig.goto("nina_restarted")
+    rig.respond("/application-start", {**start, "Response": None})
+    await advance_to("nina_restarted")
+    seen = _interruption(hass)
+    rig.respond("/application-start", start)
+    freezer.tick(10)
+    await advance_to("nina_restarted")
+    assert (seen["area"], _interruption(hass)) == ("targets", seen)
+
+
 @pytest.mark.parametrize(
     "suffix", ["focuser_is_moving", "filterwheel_is_moving", "rotator_is_moving"]
 )

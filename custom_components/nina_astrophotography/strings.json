@@ -356,6 +356,9 @@
       "rain_rate": {
         "name": "Rain rate"
       },
+      "application_started": {
+        "name": "Application started"
+      },
       "last_frame_at": {
         "name": "Last frame at"
       },

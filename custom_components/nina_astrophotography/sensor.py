@@ -49,6 +49,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import derive
 from .api.models import Frame, ShutterState, TargetBreakdown, WeatherModel
@@ -425,6 +426,16 @@ SESSION: tuple[NinaSensorDescription, ...] = (
         # The latest rollover in the rig's time zone. Any hour but
         # `rollover_hour` means the rig's clock offset is not being honoured.
         value=lambda data: data.session.session_start,
+    ),
+    NinaSensorDescription(
+        key="application_started",
+        translation_key="application_started",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        kind=None,
+        value=lambda data: (
+            None if data.generation is None else dt_util.parse_datetime(data.generation)
+        ),
     ),
     NinaSensorDescription(
         key="last_image_hfr",

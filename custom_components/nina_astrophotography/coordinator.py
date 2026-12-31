@@ -60,6 +60,7 @@ from .polling import (
     GuideRms,
     GuiderStopLatch,
     GuideRun,
+    Interruption,
     OutageGrace,
     ReseedGuard,
     RestartDetector,
@@ -228,6 +229,9 @@ class NinaData:
     """When a read first showed `area`; see `AreaClock`."""
     meridian_flip_ended: datetime | None = None
     """When the newest flip ended; see `session.flip_ended`."""
+    interruption: Interruption | None = None
+    """What the last N.I.N.A. restart cut short; `None` when no sequence area
+    was running, or Home Assistant has seen no restart since it started."""
 
     @property
     def newest_frame(self) -> Frame | None:
@@ -820,10 +824,15 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         """Set the process tag the fold filters on.
 
         A change unseeds the frame set: every frame held carries the old tag,
-        so the session would read zero until the reseed guard caught up.
+        so the session would read zero until the reseed guard caught up. A new
+        process also has a sequence of its own, and `/sequence/json` answers an
+        error until one is loaded, so the old tree is dropped here.
         """
         if generation != self.generation:
             self._seeded = False
+            if self.generation is not None:
+                self._sequence = None
+                self._schedule.add_pending("/sequence/json")
         self.generation = generation
 
     def _generation_frames(self) -> int:
@@ -937,6 +946,25 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             area=self._area.area,
             area_since=self._area.since,
             meridian_flip_ended=flip_ended(self.events, self.generation),
+            interruption=self._interruption(moment),
+        )
+
+    def _interruption(self, moment: datetime) -> Interruption | None:
+        """What the last restart cut short, judged against the last published
+        data, which an outage of any length keeps.
+        """
+        last: NinaData | None = self.data
+        if last is None:
+            return None
+        if last.generation in (None, self.generation):
+            return last.interruption
+        if last.area is None:
+            return None
+        monitor = last.snapshot.safety_monitor
+        return Interruption(
+            at=moment,
+            area=last.area,
+            unsafe=monitor is not None and monitor.is_safe is False,
         )
 
     def _guider_stopped(self) -> bool:

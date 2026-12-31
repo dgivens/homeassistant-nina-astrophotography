@@ -2,22 +2,25 @@ blueprint:
   name: "N.I.N.A. – Night Ended Early"
   description: >
     Notifies when the sequence ends while it is dark at the site and dawn is
-    still a long way off: it reaches its End area, or stops without one. A
-    tidy shutdown is reported too, since the hours after it are lost all the
-    same. So is an ending before dark when Target Scheduler ended its own loop.
+    still a long way off: it reaches its End area, stops without one, or
+    N.I.N.A. restarts under it. A tidy shutdown is reported too, since the
+    hours after it are lost all the same. So is an ending before dark when
+    Target Scheduler ended its own loop.
 
     The message says how long was left until dawn, how many lights were taken,
-    and whether Target Scheduler ended its own loop. It does not claim a fault: a sequence stopped by hand, or one that shot everything it was
-    given, ends the same way.
+    and whether Target Scheduler ended its own loop, or that N.I.N.A. restarted.
+    It does not claim a fault: a sequence stopped by hand, one that shot
+    everything it was given, or a N.I.N.A. closed and reopened on purpose looks
+    the same.
 
     Each ending is reported once, after a few minutes in which the sequence can
     start again. An ending seen while conditions are unsafe is not reported;
     one seen only once the shutdown has disconnected the safety monitor is.
 
-    A sequence that ends while Home Assistant cannot reach N.I.N.A. is not
-    reported, which covers most crashes and Windows restarts; the Imaging Stall
-    Alert reports a rig that stays unreachable. A Home Assistant restart in the
-    minutes after an ending loses that report.
+    A restart is reported once N.I.N.A. answers again; the Imaging Stall Alert
+    reports a rig that stays unreachable. A N.I.N.A. restart while Home
+    Assistant is down is not seen, and a Home Assistant restart in the minutes
+    after an ending loses that report.
   domain: automation
   author: dgivens
   homeassistant:
@@ -163,7 +166,8 @@ variables:
   hold_minutes: !input hold_minutes
   # Target Scheduler ended its own loop, rather than being stopped or skipped.
   finished: >
-    {{ trigger.to_state.attributes.get('scheduler_finished') is sameas true }}
+    {{ trigger.id != 'restarted'
+       and trigger.to_state.attributes.get('scheduler_finished') is sameas true }}
   # Whether it is dark, and the minutes until the sun next rises past
   # `dark_altitude`: 0 on a day it never sinks below it or with no location,
   # 1440 on one it never rises past it. `evening` is from solar noon to dark.
@@ -218,18 +222,32 @@ triggers:
     entity_id: !input sequencer_running
     from: "on"
     to: "off"
+  # Changes whether the outage was short, or long enough that the sensor comes
+  # back from `unavailable`.
+  - trigger: state
+    id: restarted
+    entity_id: !input sequencer_running
+    attribute: interrupted_at
 
 conditions:
   # An outage ending, or Home Assistant starting, inside the End area shows the
-  # same area again.
-  - alias: "The sequence reached its End area just now, or stopped outside it"
+  # same area again. Any outage ending shows the last interruption again too, so
+  # only a fresh one counts. A stop that a restart caused is left to `restarted`.
+  - alias: "The sequence reached its End area just now, or was cut short outside it"
     condition: template
     value_template: >
       {% set before = trigger.from_state %}
       {% if trigger.id == 'end_area' %}
         {{ before is not none and before.state in ['on', 'off'] }}
+      {% elif trigger.id == 'stopped' %}
+        {{ before.attributes.get('area') in ['start', 'targets']
+           and trigger.to_state.attributes.get('interrupted_at')
+               == before.attributes.get('interrupted_at') }}
       {% else %}
-        {{ before.attributes.get('area') in ['start', 'targets'] }}
+        {% set after = trigger.to_state.attributes if trigger.to_state else {} %}
+        {% set at = as_timestamp(after.get('interrupted_at'), none) %}
+        {{ at is number and as_timestamp(now()) - at < 30
+           and after.get('interrupted_area') in ['start', 'targets'] }}
       {% endif %}
 
   # Target Scheduler with nothing to image all night can end the sequence before
@@ -246,13 +264,17 @@ conditions:
   # seen that late. `unknown`, a monitor that dropped out, never mutes. An
   # unsafe verdict over frozen weather readings may be as stale as they are.
   # Not checked again after the hold: a shutdown that closes the roof can turn
-  # the monitor unsafe.
+  # the monitor unsafe. A restart disconnects the monitor, so there the verdict
+  # from before it decides.
   - alias: "Conditions were not what ended it"
     condition: template
     value_template: >
       {% set monitor = expand(safety_unsafe) | first | default(none) %}
       {{ monitor is none
-         or not (monitor.state == 'on'
+         or trigger.id == 'restarted'
+            and not trigger.to_state.attributes.interrupted_unsafe
+         or trigger.id != 'restarted'
+            and not (monitor.state == 'on'
                  or monitor.state == 'off'
                     and now() - monitor.last_changed < timedelta(minutes=5))
          or expand(weather_frozen) | selectattr('state', 'eq', 'on')
@@ -261,12 +283,12 @@ conditions:
 actions:
   # Only an area ahead of the End one says the sequence went back to work: the
   # sensor can stay on with no area for a while after the End area finishes. A
-  # stopped sequence that starts again has no area at first.
+  # stopped or interrupted sequence that starts again has no area at first.
   - wait_template: >
       {% set area = state_attr(sequencer_running, 'area') %}
       {{ is_state(sequencer_running, 'on')
          and (area in ['start', 'targets']
-              or trigger.id == 'stopped' and area != 'end') }}
+              or trigger.id != 'end_area' and area != 'end') }}
     timeout: "{{ hold_minutes | float(5) * 60 }}"
     continue_on_timeout: true
   - alias: "The sequence did not start again"
@@ -276,19 +298,25 @@ actions:
     target:
       entity_id: !input notify_target
     data:
-      title: "🌙 Sequence ended before dawn"
+      title: >
+        🌙 {{ 'N.I.N.A. restarted' if trigger.id == 'restarted'
+              else 'Sequence ended' }} before dawn
       message: >
         {% set hours = night.minutes // 60 %}
         {% set minutes = night.minutes % 60 %}
         {% set left = (hours ~ ' h ' if hours else '') ~ minutes ~ ' min' %}
-        The sequence ended
+        {{ 'N.I.N.A. restarted while the sequence was running'
+           if trigger.id == 'restarted' else 'The sequence ended' }}
         {{- ' before dark.' if not night.dark
            else ', and it stays dark all day.' if night.minutes >= 1440
            else ' with ' ~ left ~ ' left until dawn.' }}
         {%- if finished %} Target Scheduler ended its loop: it found nothing
         more to image tonight, or its planner failed (see the N.I.N.A. log).
         {%- endif %}
-        {%- if lights is number %}
+        {%- if trigger.id == 'restarted' %} The sequence has not started again.
+        {%- endif %}
+        {#- The light count starts over with N.I.N.A. #}
+        {%- if lights is number and trigger.id != 'restarted' %}
           {{- ' No lights were taken this session.' if lights == 0
              else ' 1 light was taken this session.' if lights == 1
              else ' ' ~ lights ~ ' lights were taken this session.' }}
