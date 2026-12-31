@@ -19,6 +19,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   attribute** (#456): whether Target Scheduler ended its own loop, with nothing
   left to image or on a planner error, or none for a sequence without a Target
   Scheduler Condition.
+- **`sensor.<instance>_integration_time_statistics` charts integration hours per
+  week, month or year in a statistics graph card.** It reads the same as
+  `sensor.<instance>_session_integration_time`, with the `total_increasing`
+  state class, so Home Assistant's long-term statistics add up the hours across
+  sessions and N.I.N.A. restarts. The reference has an example card.
 
 ### Changed
 

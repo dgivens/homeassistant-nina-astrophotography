@@ -355,6 +355,20 @@ SESSION: tuple[NinaSensorDescription, ...] = (
         value=lambda data: data.session.integration_seconds / _SECONDS_PER_HOUR,
     ),
     NinaSensorDescription(
+        key="integration_time_statistics",
+        translation_key="integration_time_statistics",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        # The recorder adds up the growth, and takes a drop to under 90% of the
+        # last number for a new cycle: the rollover, or a N.I.N.A. restart.
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=2,
+        kind=None,
+        # 0 before the first light, not unknown: the recorder skips unknown,
+        # and the 0 is what shows it the new cycle.
+        value=lambda data: data.session.integration_seconds / _SECONDS_PER_HOUR,
+    ),
+    NinaSensorDescription(
         key="session_avg_hfr",
         translation_key="session_avg_hfr",
         unique_id_suffix="frame_session_avg_hfr",

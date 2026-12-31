@@ -12,11 +12,15 @@ window.
 
 from datetime import datetime, timedelta, timezone
 
-from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorStateClass
+from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+)
 
 from ha.registry import registered
 from helpers import state_of
@@ -26,6 +30,7 @@ pytestmark = pytest.mark.usefixtures("inside_the_dawn_session")
 LAST_IMAGE_HFR = "sensor.n_i_n_a_last_image_hfr"
 LAST_IMAGE_MEAN_ADU = "sensor.n_i_n_a_last_image_mean_adu"
 SESSION_AVG_HFR = "sensor.n_i_n_a_session_avg_hfr"
+INTEGRATION_TIME_STATISTICS = "sensor.n_i_n_a_integration_time_statistics"
 SESSION_INTEGRATION_TIME = "sensor.n_i_n_a_session_integration_time"
 SESSION_START = "sensor.n_i_n_a_session_start"
 
@@ -55,6 +60,68 @@ async def test_integration_time_sums_actual_exposures(
     assert float(state_of(hass, SESSION_INTEGRATION_TIME).state) == pytest.approx(
         6.20, abs=0.02
     )
+
+
+@pytest.mark.parametrize(
+    ("sensor", "state_class"),
+    [
+        (SESSION_INTEGRATION_TIME, SensorStateClass.MEASUREMENT),
+        (INTEGRATION_TIME_STATISTICS, SensorStateClass.TOTAL_INCREASING),
+    ],
+)
+async def test_only_the_statistics_sensor_is_a_running_total(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    sensor: str,
+    state_class: SensorStateClass,
+) -> None:
+    """Changing a recorded sensor's state class raises a recorder repair."""
+    assert state_of(hass, sensor).attributes["state_class"] == state_class
+
+
+@pytest.mark.parametrize(
+    ("now", "state"),
+    [
+        ("2026-09-04T17:00:10+00:00", "dawn_flats"),
+        ("2026-09-04T16:00:00+00:00", "nina_restarted"),
+    ],
+    ids=["rollover", "nina_restart"],
+)
+async def test_integration_time_statistics_start_each_cycle_at_zero(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    advance,
+    freezer,
+    now: str,
+    state: str,
+) -> None:
+    """The recorder skips an unknown reading, and would miss the new cycle if
+    its first light brought the sensor near its last number.
+    """
+    await advance("dawn_flats")
+    before = float(state_of(hass, INTEGRATION_TIME_STATISTICS).state)
+    freezer.move_to(now)
+    await advance(state)
+    after = float(state_of(hass, INTEGRATION_TIME_STATISTICS).state)
+    assert (before, after) == (pytest.approx(6.20, abs=0.02), 0)
+
+
+async def test_integration_time_statistics_never_dip_as_the_entry_reloads(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, advance
+) -> None:
+    """A partial reading on the way up would book the whole session again."""
+    await advance("dawn_flats")
+    before = state_of(hass, INTEGRATION_TIME_STATISTICS).state
+    changes = async_capture_events(hass, EVENT_STATE_CHANGED)
+    await hass.config_entries.async_reload(loaded_entry.entry_id)
+    await hass.async_block_till_done()
+    readings = [
+        change.data["new_state"].state
+        for change in changes
+        if change.data["entity_id"] == INTEGRATION_TIME_STATISTICS
+        and change.data["new_state"] is not None
+    ]
+    assert [r for r in readings if r != STATE_UNAVAILABLE] == [before]
 
 
 @pytest.mark.parametrize(

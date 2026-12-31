@@ -31,6 +31,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
   - [Sky Map card](#sky-map-card)
   - [Dashboard resources in YAML](#dashboard-resources-in-yaml)
 - [Sessions](#sessions)
+  - [Hours per month](#hours-per-month)
 - [Is the rig working?](#is-the-rig-working)
   - [Writing your own stall check](#writing-your-own-stall-check)
 - [The imaging stall alert blueprint](#the-imaging-stall-alert-blueprint)
@@ -144,7 +145,7 @@ the readings your source actually provides.
 | Safety Monitor | unsafe, connected (`binary_sensor`) |
 | Dome | shutter status; azimuth (`number`); following (`switch`); at park, at home, slewing, synchronized (`binary_sensor`); open, close, park, home (`button`) |
 | Switch | one entity per channel the driver reports: a read-only channel is a `sensor`, an on/off channel a `switch`, a range a `number` |
-| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
+| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; integration time statistics; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
 
 The switch device's channels are named by its driver, so their entity ids are
 `<domain>.<instance>_switch_<channel name>`: a channel called `OTA` is
@@ -524,6 +525,43 @@ rig's time zone and uses noon in Home Assistant's time zone instead.
 statistics are counting from. It is not when N.I.N.A. started, and it doesn't
 move when N.I.N.A. or the PC restarts. If it shows an hour other than your
 rollover hour, the rig's clock offset isn't being picked up.
+
+### Hours per month
+
+Two sensors show the session's integration time in hours, and read the same:
+
+- **`sensor.<instance>_session_integration_time`** is for showing tonight's
+  hours. Its long-term statistics are the mean, minimum and maximum of the
+  reading, which can't be added up.
+- **`sensor.<instance>_integration_time_statistics`** is for charting hours over
+  weeks, months and years. Home Assistant's long-term statistics add up its
+  growth across sessions. The reading is not a lifetime total: it goes back to
+  0 at each rollover and when N.I.N.A. restarts, and the statistics carry on
+  from there.
+
+A statistics graph card with `change` charts the hours added in each period:
+
+```yaml
+type: statistics-graph
+title: Integration time per month
+entities:
+  - sensor.n_i_n_a_integration_time_statistics
+stat_types:
+  - change
+period: month
+chart_type: bar
+days_to_show: 365
+```
+
+`period` also takes `day`, `week` and `year`. A day runs from midnight to
+midnight in Home Assistant's time zone, so with `day` a night that spans
+midnight is split between two bars.
+
+The statistics begin when the sensor is first recorded: lights already taken in
+that session are not counted. If Home Assistant misses a return to 0, because
+it was off or couldn't reach N.I.N.A., it still sees a new session when the
+next reading is under 90% of the last one. Otherwise it takes the reading as a
+continuation, and the total falls short by the hours of the last reading.
 
 ## Is the rig working?
 

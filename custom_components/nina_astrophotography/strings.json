@@ -305,6 +305,9 @@
       "humidity": {
         "name": "Humidity"
       },
+      "integration_time_statistics": {
+        "name": "Integration time statistics"
+      },
       "last_image_exposure": {
         "name": "Last image exposure"
       },
