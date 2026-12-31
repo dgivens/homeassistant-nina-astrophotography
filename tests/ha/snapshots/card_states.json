@@ -420,6 +420,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "focuser_temperature"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -1173,6 +1180,15 @@
      "unit_of_measurement": "\u00b0C"
     },
     "state": "27.9"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "6.2"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -3039,6 +3055,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "last_frame"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -3247,6 +3270,15 @@
      "friendly_name": "N.I.N.A. Last frame"
     },
     "state": "unknown"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -3829,6 +3861,13 @@
     "entity_id": "sensor.n_i_n_a_guider_status",
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
@@ -4644,6 +4683,15 @@
      "star_losses_30m": 0
     },
     "state": "Guiding"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -5724,6 +5772,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -6390,6 +6445,15 @@
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider Status"
+    },
+    "state": "unavailable"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
     },
     "state": "unavailable"
    },
@@ -7137,6 +7201,13 @@
     "entity_id": "sensor.n_i_n_a_guider_status",
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
@@ -7941,6 +8012,15 @@
      "star_losses_30m": 0
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -8793,6 +8873,13 @@
     "entity_id": "sensor.n_i_n_a_guider_status",
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
@@ -9672,6 +9759,15 @@
      "star_losses_30m": 0
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -10603,6 +10699,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -11481,6 +11584,15 @@
      "star_losses_30m": 0
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -12412,6 +12524,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -13290,6 +13409,15 @@
      "star_losses_30m": 0
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -14221,6 +14349,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -15053,6 +15188,15 @@
    "sensor.n_i_n_a_guider_status": {
     "attributes": {
      "friendly_name": "N.I.N.A. Guider Status"
+    },
+    "state": "unavailable"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
     },
     "state": "unavailable"
    },
@@ -15979,6 +16123,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -16857,6 +17008,15 @@
      "star_losses_30m": 0
     },
     "state": "Looping"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -17788,6 +17948,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -18667,6 +18834,15 @@
     },
     "state": "Paused"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
@@ -19503,6 +19679,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -20317,6 +20500,15 @@
      "star_losses_30m": 0
     },
     "state": "Guiding"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -21397,6 +21589,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -22211,6 +22410,15 @@
      "star_losses_30m": 0
     },
     "state": "Guiding"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -23320,6 +23528,13 @@
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -24183,6 +24398,15 @@
     },
     "state": "Stopped"
    },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.0"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
      "device_class": "timestamp",
@@ -24966,6 +25190,13 @@
     "entity_id": "sensor.n_i_n_a_guider_status",
     "platform": "nina_astrophotography",
     "translation_key": "guider_status"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "device_id": "hub",
+    "display_precision": 2,
+    "entity_id": "sensor.n_i_n_a_integration_time_statistics",
+    "platform": "nina_astrophotography",
+    "translation_key": "integration_time_statistics"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
@@ -25804,6 +26035,15 @@
      "star_losses_30m": 0
     },
     "state": "LostLock"
+   },
+   "sensor.n_i_n_a_integration_time_statistics": {
+    "attributes": {
+     "device_class": "duration",
+     "friendly_name": "N.I.N.A. Integration time statistics",
+     "state_class": "total_increasing",
+     "unit_of_measurement": "h"
+    },
+    "state": "0.666666666666667"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {

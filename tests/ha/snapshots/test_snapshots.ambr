@@ -592,6 +592,13 @@
     dict({
       'enabled_default': True,
       'entity_category': None,
+      'entity_id': 'sensor.n_i_n_a_integration_time_statistics',
+      'original_name': 'Integration time statistics',
+      'unique_id': '01JTESTENTRY0000000000000_integration_time_statistics',
+    }),
+    dict({
+      'enabled_default': True,
+      'entity_category': None,
       'entity_id': 'sensor.n_i_n_a_last_frame_at',
       'original_name': 'Last frame at',
       'unique_id': '01JTESTENTRY0000000000000_last_frame_at',
