@@ -92,6 +92,11 @@ def _frame(field: str) -> Callable[[NinaData], Any]:
     return value
 
 
+def _integration_hours(data: NinaData) -> float:
+    """Summed exposures, not count × nominal: a night mixes exposure lengths."""
+    return data.session.integration_seconds / _SECONDS_PER_HOUR
+
+
 def _breakdown(field: str) -> Callable[[NinaData], Mapping[str, Any]]:
     """One breakdown as a name-keyed dict, for attributes.
 
@@ -351,22 +356,21 @@ SESSION: tuple[NinaSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
         kind=None,
-        # Summed exposures, not count × nominal: a night mixes exposure lengths.
-        value=lambda data: data.session.integration_seconds / _SECONDS_PER_HOUR,
+        value=_integration_hours,
     ),
     NinaSensorDescription(
-        key="integration_time_statistics",
-        translation_key="integration_time_statistics",
+        key="integration_time_for_statistics",
+        translation_key="integration_time_for_statistics",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.HOURS,
         # The recorder adds up the growth, and takes a drop to under 90% of the
-        # last number for a new cycle: the rollover, or a N.I.N.A. restart.
+        # last reading for a new cycle: the rollover, or a N.I.N.A. restart.
         state_class=SensorStateClass.TOTAL_INCREASING,
         suggested_display_precision=2,
         kind=None,
-        # 0 before the first light, not unknown: the recorder skips unknown,
-        # and the 0 is what shows it the new cycle.
-        value=lambda data: data.session.integration_seconds / _SECONDS_PER_HOUR,
+        # Reads 0 before the first light: the recorder skips an unknown state,
+        # and the 0 shows it the new cycle.
+        value=_integration_hours,
     ),
     NinaSensorDescription(
         key="session_avg_hfr",

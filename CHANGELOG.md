@@ -19,11 +19,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   attribute** (#456): whether Target Scheduler ended its own loop, with nothing
   left to image or on a planner error, or none for a sequence without a Target
   Scheduler Condition.
-- **`sensor.<instance>_integration_time_statistics` charts integration hours per
-  week, month or year in a statistics graph card** (#460). It reads the same as
-  `sensor.<instance>_session_integration_time`, with the `total_increasing`
-  state class, so Home Assistant's long-term statistics add up the hours across
-  sessions and N.I.N.A. restarts. The reference has an example card.
+- **`sensor.<instance>_integration_time_for_statistics` lets Home Assistant add
+  up integration hours over weeks, months and years** (#460). It reads the same
+  as `sensor.<instance>_session_integration_time` and goes back to 0 with it,
+  but Home Assistant's long-term statistics add up its hours across sessions
+  and N.I.N.A. restarts. The reference has an example statistics graph card.
 
 ### Changed
 
@@ -32,6 +32,12 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   either, the default, judged by the mount's *At park* and *At home* sensors.
   A guider still running is a warning. Pick the *At home* sensor and the
   guider's switch in an automation built before these inputs to use them.
+
+### Fixed
+
+- **The session rolls over at the rig's own noon when Home Assistant starts
+  with the mount disconnected** (#460). The rig's time zone comes from its
+  newest frame until the mount's clock gives it.
 
 ## [2.16.0] - 2026-12-19
 

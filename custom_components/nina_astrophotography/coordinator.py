@@ -870,9 +870,13 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
     def _now(self) -> datetime:
         """Now, in the rig's zone, which frame dates and the rollover use.
 
-        Home Assistant's zone stands in until the rig's offset is known.
+        The newest frame's offset stands in until the mount's clock gives one,
+        and Home Assistant's zone until there is a frame.
         """
         offset = self.client.rig_offset
+        if offset is None and self.frames:
+            newest, _ = max(self.frames)
+            offset = newest.utcoffset()
         if offset is None:
             return dt_util.now()
         return dt_util.utcnow().astimezone(timezone(offset))
