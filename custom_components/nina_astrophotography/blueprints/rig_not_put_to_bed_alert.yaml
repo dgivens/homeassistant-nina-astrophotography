@@ -4,8 +4,8 @@ blueprint:
     Checks the rig's end state a set time after the sequencer stops, and again
     at dawn at the site, and notifies when something was left running. A mount
     still tracking is the alarm: left alone it tracks into the pier. A mount
-    not parked, a camera cooler still on and a dome shutter not closed are
-    warnings. Each check has its own switch, and one with no entity picked is
+    away from where it should rest, a guider still running, a camera cooler
+    still on and a dome shutter not closed are warnings. Each check has its own switch, and one with no entity picked is
     skipped.
 
     Every stop is checked, a sequence stopped by hand mid-night included: a
@@ -61,6 +61,27 @@ blueprint:
             entity:
               integration: nina_astrophotography
               domain: binary_sensor
+        mount_at_home:
+          name: Mount at home
+          description: >
+            Optional. The mount's "At home" sensor, for a rig that ends the
+            night at home.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: binary_sensor
+        guider:
+          name: Guider
+          description: >
+            Optional, for PHD2. The guider's switch, the one named after the
+            guider. Leave it empty for N.I.N.A.'s Direct Guider, which reads
+            as running whenever it is connected.
+          default: []
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: switch
         camera_cooler:
           name: Camera cooler
           description: Optional. The camera's "Cooler" switch.
@@ -109,10 +130,33 @@ blueprint:
           selector:
             boolean:
         check_parked:
-          name: Mount not parked
+          name: Mount not at rest
           description: >
-            Also reports a mount that reads parked but still tracking. Turn it
-            off for a rig whose sequence ends at home rather than park.
+            The mount is not where the choice below says it should rest. Also
+            reports a mount that reads parked but still tracking.
+          default: true
+          selector:
+            boolean:
+        mount_rest:
+          name: The mount should rest
+          description: >
+            Judged by the "At park" and "At home" sensors picked above; one not
+            picked is left out.
+          default: either
+          selector:
+            select:
+              options:
+                - label: Parked or at home
+                  value: either
+                - label: Parked
+                  value: park
+                - label: At home
+                  value: home
+        check_guiding:
+          name: Guider still running
+          description: >
+            Guiding, calibrating, looping or paused. Guiding stopped in PHD2
+            itself, not by N.I.N.A., can read as running for ten minutes.
           default: true
           selector:
             boolean:
@@ -199,10 +243,14 @@ variables:
   sequencer_running: !input sequencer_running
   mount_tracking: !input mount_tracking
   mount_at_park: !input mount_at_park
+  mount_at_home: !input mount_at_home
+  mount_rest: !input mount_rest
+  guider: !input guider
   camera_cooler: !input camera_cooler
   dome_shutter: !input dome_shutter
   check_tracking: !input check_tracking
   check_parked: !input check_parked
+  check_guiding: !input check_guiding
   check_cooler: !input check_cooler
   check_dome: !input check_dome
   stopped_minutes: !input stopped_minutes
@@ -283,6 +331,12 @@ actions:
         {{ '' if rate in ['Stopped', 'unknown', 'unavailable']
            else ' (' ~ rate ~ ')' }}
       alarm: "{{ check_tracking and tracking and not parked }}"
+      # The sensors of the positions the mount may rest in.
+      rest_sensors: >
+        {{ (expand(mount_at_park) if mount_rest != 'home' else [])
+             | map(attribute='entity_id') | list
+           + (expand(mount_at_home) if mount_rest != 'park' else [])
+             | map(attribute='entity_id') | list }}
       findings: >
         {% set found = [] %}
         {% if alarm %}
@@ -293,10 +347,19 @@ actions:
           {% set found = found + ['The mount reports parked but still tracking'
              ~ rate ~ '.'] %}
         {% endif %}
-        {% if check_parked
-              and expand(mount_at_park) | selectattr('state', 'eq', 'off')
+        {% set rest = expand(rest_sensors) | map(attribute='state') | list %}
+        {% if check_parked and 'off' in rest and 'on' not in rest %}
+          {% set found = found + ['The mount is neither parked nor at home.'
+             if rest | count > 1
+             else 'The mount is not at home.'
+             if expand(mount_at_home) | map(attribute='entity_id') | list
+                == rest_sensors
+             else 'The mount is not parked.'] %}
+        {% endif %}
+        {% if check_guiding
+              and expand(guider) | selectattr('state', 'eq', 'on')
                   | list | count > 0 %}
-          {% set found = found + ['The mount is not parked.'] %}
+          {% set found = found + ['The guider is still running.'] %}
         {% endif %}
         {% if check_cooler
               and expand(camera_cooler) | selectattr('state', 'eq', 'on')

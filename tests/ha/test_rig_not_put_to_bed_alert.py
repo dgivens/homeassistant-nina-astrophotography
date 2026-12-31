@@ -23,6 +23,8 @@ HOSTED = (31.5, -99.4)
 SEQUENCER = "binary_sensor.rig_sequencer_running"
 TRACKING = "select.rig_mount_tracking_rate"
 PARKED = "binary_sensor.rig_mount_at_park"
+HOME = "binary_sensor.rig_mount_at_home"
+GUIDER = "switch.rig_guider"
 COOLER = "switch.rig_camera_cooler"
 SHUTTER = "sensor.rig_dome_shutter_status"
 LATITUDE = "sensor.rig_site_latitude"
@@ -32,6 +34,7 @@ INPUTS = {
     "sequencer_running": SEQUENCER,
     "mount_tracking": TRACKING,
     "mount_at_park": PARKED,
+    "guider": GUIDER,
     "camera_cooler": COOLER,
     "dome_shutter": SHUTTER,
     "notify_target": ["notify.phone"],
@@ -41,6 +44,8 @@ PUT_TO_BED = {
     SEQUENCER: "on",
     TRACKING: "Stopped",
     PARKED: "on",
+    HOME: "off",
+    GUIDER: "off",
     COOLER: "off",
     SHUTTER: "closed",
 }
@@ -108,6 +113,9 @@ async def stop(hass: HomeAssistant) -> None:
         ({TRACKING: ("Sidereal", {"tracking": False})}, {"mount_at_park": []}, False),
         ({PARKED: "off"}, {}, True),
         ({PARKED: "off"}, {"check_parked": False}, False),
+        ({GUIDER: "on"}, {}, True),
+        ({GUIDER: "on"}, {"check_guiding": False}, False),
+        ({GUIDER: "unavailable"}, {}, False),
         ({COOLER: "on"}, {}, True),
         ({COOLER: "on"}, {"check_cooler": False}, False),
         ({SHUTTER: "open"}, {}, True),
@@ -126,6 +134,9 @@ async def stop(hass: HomeAssistant) -> None:
         "rate reported while not tracking",
         "not parked",
         "not parked, check off",
+        "guider running",
+        "guider running, check off",
+        "guider disconnected",
         "cooler on",
         "cooler on, check off",
         "shutter open",
@@ -157,8 +168,9 @@ async def test_each_check_reports_what_was_left_running(
         ({TRACKING: "Sidereal", PARKED: "off"}, "🚨 Mount still tracking"),
         ({PARKED: "off"}, "🛏️ Rig not put to bed"),
         ({TRACKING: "Sidereal"}, "🛏️ Rig not put to bed"),
+        ({GUIDER: "on"}, "🛏️ Rig not put to bed"),
     ],
-    ids=["tracking", "not parked", "tracking at park"],
+    ids=["tracking", "not parked", "tracking at park", "guider running"],
 )
 async def test_only_a_mount_still_tracking_raises_the_alarm(
     hass: HomeAssistant, watching, notified, later, changes: dict, title: str
@@ -169,6 +181,51 @@ async def test_only_a_mount_still_tracking_raises_the_alarm(
     await later(11)
 
     assert notified[0].data["title"] == title
+
+
+@pytest.mark.parametrize(
+    ("rest", "parked", "home", "finding"),
+    [
+        ("either", "on", "off", None),
+        ("either", "off", "on", None),
+        ("either", "off", "off", "The mount is neither parked nor at home."),
+        ("park", "off", "on", "The mount is not parked."),
+        ("home", "off", "on", None),
+        ("home", "on", "off", "The mount is not at home."),
+        ("either", "unavailable", "unavailable", None),
+    ],
+)
+async def test_the_mount_rests_where_the_choice_says(
+    hass: HomeAssistant,
+    watching,
+    notified,
+    later,
+    rest: str,
+    parked: str,
+    home: str,
+    finding: str | None,
+) -> None:
+    await watching({PARKED: parked, HOME: home}, mount_at_home=HOME, mount_rest=rest)
+    await stop(hass)
+
+    await later(11)
+
+    messages = [call.data["message"] for call in notified]
+    assert len(messages) == (finding is not None)
+    assert finding is None or finding in messages[0]
+
+
+async def test_a_mount_tracking_at_home_raises_the_alarm(
+    hass: HomeAssistant, watching, notified, later
+) -> None:
+    await watching(
+        {TRACKING: "Sidereal", PARKED: "off", HOME: "on"}, mount_at_home=HOME
+    )
+    await stop(hass)
+
+    await later(11)
+
+    assert notified[0].data["title"] == "🚨 Mount still tracking"
 
 
 @pytest.mark.parametrize(("minutes", "alerts"), [(9, 0), (11, 1)])
