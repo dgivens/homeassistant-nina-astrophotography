@@ -1,10 +1,11 @@
 blueprint:
   name: "N.I.N.A. – Imaging Stall Alert"
   description: >
-    Notifies when the rig has stopped producing frames for a bad reason, clears
-    itself when frames resume, and says so if the sequencer stops first. Notify only — it never stops a sequence,
-    parks a mount or moves a roof, because a false positive must cost a phone
-    buzz and never a night.
+    Notifies when the rig has stopped producing frames for a bad reason, and
+    again when the alert closes: a frame landed, the sequencer stopped, or
+    N.I.N.A. came back in reach. Notify only — it never stops a sequence, parks
+    a mount or moves a roof, because a false positive must cost a phone buzz
+    and never a night.
 
     Three arms, because a stall has three shapes. N.I.N.A. itself unreachable
     leaves nothing current to read, so no template over the rig's own state can
@@ -1140,7 +1141,7 @@ actions:
   # alert, which is the 3am loop the reminder cap exists to prevent — and it
   # would leave the persistent notification standing with nothing left to
   # dismiss it.
-  - alias: "Wait for frames to resume, reminding while anyone can still act"
+  - alias: "Wait for the stall to end, reminding while anyone can still act"
     repeat:
       sequence:
         - wait_for_trigger:
@@ -1159,15 +1160,70 @@ actions:
               entity_id: !input sequencer_running
               to: "off"
               id: sequence_ended
+            # Ends only an alert raised for N.I.N.A. being unreachable. Held a
+            # minute so a link that flaps does not close it.
+            - trigger: state
+              entity_id: !input rig_reachable
+              to: "on"
+              for: "00:01:00"
+              enabled: "{{ arm == 'unreachable' }}"
+              id: back
+            - trigger: state
+              entity_id: !input sequencer_running
+              to: "on"
+              for: "00:01:00"
+              enabled: "{{ arm == 'unreachable' and rig_reachable | count == 0 }}"
+              id: back
           timeout:
             minutes: !input escalate_minutes
           continue_on_timeout: true
+
+        # The timeout drops a hold in progress, and a return while a message
+        # was being sent never reached the wait, so a rig that is back at the
+        # timeout is given its minute here.
+        - alias: "Give a rig that is back its minute"
+          if:
+            - condition: template
+              value_template: >
+                {{ not wait.completed and arm == 'unreachable'
+                   and (expand(rig_reachable) | selectattr('state', 'eq', 'on')
+                        | list | count > 0 if rig_reachable
+                        else states(sequencer_running) in ['on', 'off']) }}
+          then:
+            - delay: "00:01:00"
+
+        # Empty while the stall goes on. A rig that is back closes the alert
+        # only once the sequencer can be read. A frame saved since the return
+        # may have landed while nothing was waiting for it.
+        - variables:
+            ending: >
+              {% set hit = wait.trigger.id if wait.completed else none %}
+              {% set row = expand(rig_reachable) | first | default(none)
+                 if rig_reachable else states[sequencer_running] %}
+              {% set up = ['on'] if rig_reachable else ['on', 'off'] %}
+              {% set back = arm == 'unreachable' and row is not none
+                 and row.state in up
+                 and (hit == 'back'
+                      or (now() - row.last_changed).total_seconds() >= 60) %}
+              {% if hit == 'frame' %}
+                frame
+              {% elif hit == 'sequence_ended' %}
+                {{ 'back_idle' if arm == 'unreachable'
+                   or wait.trigger.from_state.state in ['unavailable', 'unknown']
+                   else 'stopped' }}
+              {% elif back and is_state(sequencer_running, 'off') %}
+                back_idle
+              {% elif back and is_state(sequencer_running, 'on') %}
+                {{ 'frame' if as_timestamp(states(last_frame_at), 0)
+                              > as_timestamp(row.last_changed)
+                   else 'back_running' }}
+              {% endif %}
 
         - alias: "Remind, up to the configured number of times"
           if:
             - condition: template
               value_template: >
-                {{ not wait.completed and repeat.index <= escalations | int(2)
+                {{ not wait.completed and not ending and repeat.index <= escalations | int(2)
                    and notify_target | count > 0 }}
           then:
             - action: notify.send_message
@@ -1191,33 +1247,41 @@ actions:
               continue_on_error: true
       until:
         - condition: template
-          value_template: "{{ wait.completed }}"
+          value_template: "{{ ending | length > 0 }}"
 
   # Only ever reached by a run that raised an alert, so a closing message can
-  # never arrive on its own. SEQUENCE-FINISHED fires on a manual stop as well
-  # as at the end of the night and the two are indistinguishable, so this says
-  # what it observed rather than claiming the night completed.
+  # never arrive on its own. `sequencer_running` turns off alike for a finished
+  # sequence, a manual stop and a restart of N.I.N.A., so the message names no
+  # cause as fact.
   - variables:
-      resumed: "{{ wait.trigger.id == 'frame' }}"
       closing_title: >-
-        {{ '✅ ' ~ rig_name ~ ' imaging resumed' if resumed
-           else '⏹️ ' ~ rig_name ~ ' sequencer stopped' }}
+        {%- if ending == 'frame' %} ✅ {{ rig_name }} imaging resumed
+        {%- elif ending == 'back_running' %} 🔌 {{ rig_name }} back in reach
+        {%- elif ending == 'back_idle' %} 🔌 {{ rig_name }} back, no sequence running
+        {%- else %} ⏹️ {{ rig_name }} sequencer stopped
+        {%- endif %}
       closing: >-
-        {%- if resumed %}
+        {%- if ending == 'frame' %}
         A frame has landed — the rig is producing again.
-        {%- elif wait.trigger.from_state.state in ['unavailable', 'unknown'] %}
-        N.I.N.A. is back in reach with no sequence running. It may have
-        restarted, or the sequence may have ended while it was out of reach.
+        {%- elif ending == 'back_running' %}
+        N.I.N.A. is answering again and the sequence is running. No new frame
+        has been seen since it came back. This alert has closed; a new one is
+        raised if the rig is found stalled.
+        {%- elif ending == 'back_idle' %}
+        N.I.N.A. is back in reach with no sequence running. If it restarted
+        mid-sequence, the shutdown steps may not have run: check the mount, roof
+        and cooler.
         {%- else %}
-        The sequencer stopped before Home Assistant saw another frame. That is
-        the end of the night, a manual stop or a restart of N.I.N.A.; nothing
-        distinguishes them.
+        The sequencer stopped before imaging was seen to resume. The sequence may
+        have finished, been stopped by hand, been aborted by a failed
+        instruction, or been cut off by a restart of N.I.N.A. If you didn't
+        expect it, check the mount, roof and cooler.
         {%- endif %}
 
-  # A stopped sequencer replaces the alert instead of dismissing it: with no
-  # notify target, it is the only trace of a night that ended in a stall.
-  - alias: "Dismiss the alert, or replace it with how the stall ended"
-    if: "{{ resumed }}"
+  # With no sequence running, the closing message takes the alert's place: with
+  # no notify target, it is the only trace of a night that ended in a stall.
+  - alias: "Dismiss the alert, or replace it if no sequence is running"
+    if: "{{ ending in ['frame', 'back_running'] }}"
     then:
       - action: persistent_notification.dismiss
         data:
