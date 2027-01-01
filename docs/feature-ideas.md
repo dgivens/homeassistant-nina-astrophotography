@@ -19,7 +19,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 
 | Idea | Kind | Effort | Value |
 |---|---|---|---|
-| [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when N.I.N.A. restarts mid-night](#alert-when-nina-restarts-mid-night) | blueprint, entity | S–M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
 | [Surface sequence-authored messages and the log](#surface-sequence-authored-messages-and-the-log) | event, action | M | Medium-high |
@@ -38,33 +37,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 ---
 
 ## Alerts that save a night
-
-### Verify the meridian flip
-
-- **Problem:** a cancelled flip still raises `MOUNT-AFTER-FLIP`, but leaves
-  tracking off and the guider stopped, and a slew that fails without throwing
-  carries on as if it worked. The meridian flip blueprint's `complete` branch
-  reports "The flip finished. Guiding and imaging resume." whatever happened,
-  and every sub after it trails.
-- **Proposal:** a new input on `meridian_flip_warning.yaml`, with a default.
-  After AFTER-FLIP, require tracking on, a changed pier side, the guider
-  `Guiding` and a new light frame. The message names the check that failed.
-  Autofocus, recentring and settling inside the flip all happen before
-  AFTER-FLIP; the window has to cover the sequence's own after-flip triggers
-  plus one full exposure. So default it to the longest exposure plus a grace,
-  as the stall alert does, rather than a fixed number of minutes.
-- **Data (already fetched):** the `MOUNT-AFTER-FLIP` event (it carries no
-  payload, so there is no success flag to read), `mount_side_of_pier`,
-  `guider_status`, `last_frame_at`, and the `tracking` attribute of the
-  mount's tracking-rate select.
-- **Watch out for:**
-  - Record the pier side at `MOUNT-BEFORE-FLIP` (the `committed` branch) to
-    compare against. The blueprint runs `mode: queued`, so each trigger is a
-    separate run and nothing carries over between them by itself.
-  - Some drivers report pier side as unknown; skip that check for them.
-  - An unsafe flip is N.I.N.A.'s safety handling to deal with.
-  - *Verify* on the simulator that a cancelled flip raises AFTER-FLIP; this is
-    read from N.I.N.A.'s source, not seen on a rig.
 
 ### Alert when N.I.N.A. restarts mid-night
 

@@ -1109,18 +1109,74 @@ after two minutes.
 
 ## The meridian flip warning blueprint
 
-`meridian_flip_warning.yaml` notifies three times: ahead of a meridian flip,
-when N.I.N.A. commits to it (`MOUNT-BEFORE-FLIP`), and when it completes
-(`MOUNT-AFTER-FLIP`). Pick the rig's *Time to meridian flip* sensor and leave
-its display unit as minutes.
+`meridian_flip_warning.yaml` notifies ahead of a meridian flip and when
+N.I.N.A. commits to it (`MOUNT-BEFORE-FLIP`). Once it is over
+(`MOUNT-AFTER-FLIP`), it checks that the rig went back to work. Pick the rig's
+*Time to meridian flip* sensor and leave its display unit as minutes.
 
 The early warning comes *Warning before the flip* minutes (default 10, 1 to 60)
 before the earliest flip, read from the sensor's `flip_fires_at_minutes`, so
 the same setting means the same on every rig whatever its profile's meridian
 settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
-warns whenever the mount tracks toward the meridian. A cancelled flip also sends
-`MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+warns whenever the mount tracks toward the meridian.
+
+`MOUNT-AFTER-FLIP` doesn't say whether the flip worked: N.I.N.A. also sends it
+for a flip that failed or was cancelled. Each check reads an entity you pick,
+and one with no entity picked is skipped:
+
+| Input | Passes when | A failure is reported |
+|---|---|---|
+| `mount_tracking` | the tracking rate select's `tracking` attribute is `true` | within about two minutes of the flip ending |
+| `side_of_pier` | the side differs from the one read when the flip began | within about two minutes of the flip ending |
+| `guider_status` | the guider reads `Guiding` or `Locked and Guiding` | after the longest exposure plus the grace |
+| `last_image_hfr` | its `recent_lights` hold a light saved since the flip ended | after the longest exposure plus the grace |
+
+- N.I.N.A. can retry a failed flip slew for about 20 minutes, with the mount
+  tracking, before it reports the flip over. So with `mount_tracking` and
+  `side_of_pier` both picked, an alert is sent during the flip once the mount
+  has tracked for 5 minutes on the side it started from. Another says so if the
+  mount then changes sides before the flip ends, or within a minute of it. The
+  entities under *When not to check* don't silence either.
+- The two mount checks share one notification and the two later ones another,
+  each naming every check that failed. If none fails, one notification says
+  what passed and what was not checked, as soon as the guider is guiding and a
+  new light is saved.
+- An automation with none of these inputs checks nothing. Its message says that
+  the flip is over, not that it worked, and lists all four as not checked.
+- *Longest exposure* defaults to 600 s and *Grace on top of one exposure* to 20
+  minutes, so the later checks report after 30 minutes. The grace covers what
+  else the sequence does before its next light is saved, such as an autofocus
+  run. An autofocus run after the new light can stop guiding on purpose, so
+  guiding has the whole time to resume.
+- A check whose entity could not be read when the flip began, such as a
+  disconnected guider's, and still can't be is skipped too. One that stops
+  reporting after that is a failed check. A side of pier that reads unknown
+  before or after the flip is skipped.
+- Leave `guider_status` empty on a rig that images unguided. PHD2 and MetaGuide
+  are checked; the Direct Guider, which never reads `Guiding`, is listed as not
+  checked.
+- Leave `side_of_pier` empty if the driver always reports the same side, or if
+  *Use Telescope Side of Pier* is off in N.I.N.A.'s meridian flip settings: a
+  good flip could be reported as failed.
+- Centring isn't checked. N.I.N.A. carries on when the recentre after a flip
+  fails, so every check can pass with the target off-centre.
+- Only a light counts as a new light, not a flat, a dark or a snapshot.
+- *Sequencer running*, *Sequence waiting*, *Sequence target* and *Unsafe
+  conditions* are optional and recommended. With them, the checks stop with no
+  further message when the sequence ends, reaches its End area, waits or
+  changes target, or when conditions turn unsafe. Without them, each of those
+  can be reported as a failed check. A brief unsafe reading ends the checks, as
+  a longer one does. A Wait for Time Span shorter than the grace doesn't.
+- If the sequence stops within about two minutes of the flip ending, the mount
+  isn't checked. The [Rig Not Put to Bed](#the-rig-not-put-to-bed-blueprint)
+  blueprint reports one left tracking.
+- The checks need **Enable polling for changes** on under the entry's system
+  options: with it off, they can act on stale readings.
+- A Home Assistant restart after the flip loses that flip's checks, and so does
+  reloading the automation, as saving an edit to it does. After either one
+  during the flip, the other checks still run when it ends, and the message
+  lists the side of pier as not checked.
 
 ## The equipment disconnected alert blueprint
 

@@ -64,7 +64,7 @@ def _shipped(name: str) -> str:
 
 def _stale(name: str) -> str:
     """An earlier version of a blueprint: the same inputs, another mode."""
-    return _shipped(name).replace("mode: queued", "mode: single")
+    return _shipped(name).replace("mode: parallel", "mode: single")
 
 
 def _imported(source_url: str) -> str:
@@ -201,7 +201,7 @@ async def test_an_untouched_copy_is_updated_under_a_loaded_automation(
 
     await _set_up(hass, config_entry)
 
-    assert state_of(hass, "automation.flip_warning").attributes["mode"] == "queued"
+    assert state_of(hass, "automation.flip_warning").attributes["mode"] == "parallel"
 
 
 async def test_a_copy_from_a_release_that_stored_no_hash_is_updated(
