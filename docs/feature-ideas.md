@@ -22,7 +22,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
 | [Alert when N.I.N.A. restarts mid-night](#alert-when-nina-restarts-mid-night) | blueprint, entity | S–M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
-| [Long-term integration statistics](#long-term-integration-statistics) | entity | S | Medium-high |
 | [Surface sequence-authored messages and the log](#surface-sequence-authored-messages-and-the-log) | event, action | M | Medium-high |
 | [Rich phone notifications](#rich-phone-notifications) | blueprint | M | Medium-high |
 | [Skip an instruction and choose a sequence](#skip-an-instruction-and-choose-a-sequence) | action, select | S–M | Medium |
@@ -126,22 +125,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 - **Watch out for:** send it before the session rolls over. The session keeps
   only frames from the current N.I.N.A. process, so if N.I.N.A. restarts
   overnight the report counts only frames since the restart.
-
-### Long-term integration statistics
-
-- **Problem:** hours per night, month or season belong in a statistics-graph
-  card, but `session_integration_time` uses the `MEASUREMENT` state class, so
-  Home Assistant's long-term statistics can't add it up.
-- **Proposal:** a new sensor with `state_class: total_increasing`, for
-  integration time and perhaps the light count.
-- **Watch out for:**
-  - A N.I.N.A. restart mid-session drops the value, since the session keeps
-    only the current process's frames. `total_increasing` treats a drop as a
-    new cycle; `total` with a fixed `last_reset` would book it as negative
-    growth.
-  - Changing the state class of the existing sensor raises a recorder
-    statistics repair, which is why this proposes a new one.
-  - Lifetime totals per target belong to the Target Scheduler database.
 
 ### The night in the logbook
 

@@ -19,6 +19,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   attribute** (#456): whether Target Scheduler ended its own loop, with nothing
   left to image or on a planner error, or none for a sequence without a Target
   Scheduler Condition.
+- **`sensor.<instance>_integration_time_for_statistics` lets Home Assistant add
+  up integration hours over weeks, months and years** (#460). It reads the same
+  as `sensor.<instance>_session_integration_time` and goes back to 0 with it,
+  but Home Assistant's long-term statistics add up its hours across sessions
+  and N.I.N.A. restarts. The reference has an example statistics graph card.
 
 ### Changed
 
@@ -30,6 +35,9 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 
 ### Fixed
 
+- **The session rolls over at the rig's own noon when Home Assistant starts
+  with the mount disconnected** (#460). The rig's time zone comes from its
+  newest frame until the mount's clock gives it.
 - **The stall alert reports "imaging resumed" only when a frame lands**
   (#459). When the sequencer stops first, the message is titled "sequencer
   stopped". An alert for N.I.N.A. being unreachable closes about a minute after
