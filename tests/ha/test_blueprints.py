@@ -89,6 +89,13 @@ REQUIRED: dict[str, dict[str, object]] = {
         "camera_temperature": "sensor.rig_camera_temperature",
         "camera_cooler_power": "sensor.rig_camera_cooler_power",
     },
+    "meridian_flip_missed_alert.yaml": {
+        "right_ascension": "sensor.rig_mount_right_ascension",
+        "sidereal_time": "sensor.rig_mount_sidereal_time",
+        "side_of_pier": "sensor.rig_mount_side_of_pier",
+        "mount_tracking": "select.rig_mount_tracking_rate",
+        "notify_target": ["notify.phone"],
+    },
     "meridian_flip_warning.yaml": {
         "flip_sensor": "sensor.rig_mount_time_to_meridian_flip",
         "notify_target": ["notify.phone"],
@@ -177,6 +184,7 @@ OPTIONAL: dict[str, dict[str, object]] = {
         "escalate_minutes": 90,
         "escalations": 3,
     },
+    "meridian_flip_missed_alert.yaml": {"limit_minutes": 60},
     "meridian_flip_warning.yaml": {},
     "night_ended_early_alert.yaml": {
         "session_image_count": "sensor.rig_session_image_count",
@@ -336,6 +344,16 @@ RELEASED: dict[str, frozenset[str]] = {
             "weather_frozen",
         }
     ),
+    "meridian_flip_missed_alert.yaml": frozenset(
+        {
+            "limit_minutes",
+            "mount_tracking",
+            "notify_target",
+            "right_ascension",
+            "side_of_pier",
+            "sidereal_time",
+        }
+    ),
     "meridian_flip_warning.yaml": frozenset(
         {"flip_sensor", "notify_target", "warning_minutes"}
     ),
@@ -449,6 +467,15 @@ RELEASED_REQUIRED: dict[str, frozenset[str]] = {
             "scheduler_waiting",
             "sequence_target",
             "sequencer_running",
+        }
+    ),
+    "meridian_flip_missed_alert.yaml": frozenset(
+        {
+            "mount_tracking",
+            "notify_target",
+            "right_ascension",
+            "side_of_pier",
+            "sidereal_time",
         }
     ),
     "meridian_flip_warning.yaml": frozenset({"flip_sensor", "notify_target"}),

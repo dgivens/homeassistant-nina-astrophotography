@@ -293,6 +293,7 @@ enable N.I.N.A.'s *Close on unsafe* dome setting.
 | Blueprint | What it does |
 |---|---|
 | [Meridian flip warning](custom_components/nina_astrophotography/blueprints/meridian_flip_warning.yaml) | Notifies before a meridian flip, when it starts, and when it finishes. [Details](docs/reference.md#the-meridian-flip-warning-blueprint). |
+| [Meridian flip missed](custom_components/nina_astrophotography/blueprints/meridian_flip_missed_alert.yaml) | Notifies when the mount has tracked too far past the meridian (20 minutes by default) without flipping, whether or not N.I.N.A. tried to. [Details](docs/reference.md#the-meridian-flip-missed-blueprint). |
 | [Imaging stall alert](custom_components/nina_astrophotography/blueprints/imaging_stall_alert.yaml) | Notifies when frames stop for a bad reason, such as N.I.N.A. unreachable or the mount parked mid-sequence, and how the stall ended. [Details](docs/reference.md#the-imaging-stall-alert-blueprint). |
 | [Guiding alert](custom_components/nina_astrophotography/blueprints/guiding_alert.yaml) | Notifies when guide RMS stays above limits derived from your imaging scale, when the guide star keeps dropping out, and when guide RMS is back to normal. [Details](docs/reference.md#the-guiding-alert-blueprint). |
 | [Equipment disconnected](custom_components/nina_astrophotography/blueprints/equipment_disconnected_alert.yaml) | Notifies when a device drops out of N.I.N.A. while the sequence runs, outside its End area. [Details](docs/reference.md#the-equipment-disconnected-alert-blueprint). |

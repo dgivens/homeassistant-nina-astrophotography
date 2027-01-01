@@ -1,0 +1,192 @@
+blueprint:
+  name: "N.I.N.A. – Meridian Flip Missed"
+  description: >
+    Alerts when the mount has tracked too far past the meridian without
+    flipping, and says so once it has flipped, moved elsewhere or stopped
+    tracking. It only notifies: it never moves or stops the mount.
+
+    It reads where the mount points and which side of the pier it is on, not
+    N.I.N.A.'s flip events. So it also catches a flip that never began: a
+    sequence with no meridian flip trigger, a hung instruction, or a mount left
+    tracking with no sequence running.
+
+    It needs a mount that reports its side of pier as ASCOM defines it, which
+    N.I.N.A.'s "Use Telescope Side of Pier" setting relies on too. To check
+    yours, look at its history over a flip: "Side of pier" should stay pierWest
+    after the target crosses the meridian and change only when the mount flips.
+    With a driver that changes it at the meridian by itself, this never alerts.
+    Don't use it on a mount that never flips.
+
+    A mount that stops itself before the limit raises no alert.
+
+    While N.I.N.A. is unreachable or the mount is disconnected there is nothing
+    to read and no alert. Reloading automations while the mount is already past
+    the limit loses that alert.
+  domain: automation
+  author: dgivens
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    rig:
+      name: Rig
+      icon: mdi:telescope
+      input:
+        right_ascension:
+          name: Right ascension
+          description: The mount's "Right ascension" sensor.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        sidereal_time:
+          name: Sidereal time
+          description: The mount's "Sidereal time" sensor.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        side_of_pier:
+          name: Side of pier
+          description: The mount's "Side of pier" sensor.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: sensor
+        mount_tracking:
+          name: Mount tracking rate
+          description: >
+            The mount's "Tracking rate" select. Its `tracking` attribute says
+            whether the mount tracks.
+          selector:
+            entity:
+              integration: nina_astrophotography
+              domain: select
+
+    settings:
+      name: Settings
+      icon: mdi:cog
+      input:
+        limit_minutes:
+          name: Alert this far past the meridian
+          description: >
+            Set it 5 to 10 minutes above "Max. minutes after meridian" in
+            N.I.N.A.'s meridian flip settings, so a normal flip has time to
+            finish, and well below where your mount stops or the telescope
+            reaches the pier. The alert comes a minute after the mount passes
+            it.
+          default: 20
+          selector:
+            number:
+              min: 1
+              max: 180
+              mode: box
+              unit_of_measurement: min
+        notify_target:
+          name: Notify
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+
+# The run lasts until the mount is out of danger, so one overrun alerts once.
+mode: single
+max_exceeded: silent
+
+# A template TRIGGER sees `trigger_variables` only, never `variables`.
+trigger_variables:
+  right_ascension: !input right_ascension
+  sidereal_time: !input sidereal_time
+  side_of_pier: !input side_of_pier
+  mount_tracking: !input mount_tracking
+  limit_minutes: !input limit_minutes
+
+triggers:
+  # A mount on pierWest looks east and one on pierEast looks west, so past the
+  # meridian (hour angle 0 to 12) an unflipped mount still reads pierWest. Below
+  # the pole the sides swap. Beyond six hours the nearest meridian is the next
+  # one, and the mount is short of it rather than past this one.
+  - trigger: template
+    value_template: >
+      {% set ra = states(right_ascension) | float(none) %}
+      {% set lst = states(sidereal_time) | float(none) %}
+      {% set side = states(side_of_pier) %}
+      {% if state_attr(mount_tracking, 'tracking') is sameas true
+            and ra is number and lst is number
+            and side in ['pierEast', 'pierWest'] %}
+        {% set hour_angle = (lst - ra) % 24 %}
+        {% set past = hour_angle % 12 * 60 %}
+        {{ side != ('pierEast' if hour_angle < 12 else 'pierWest')
+           and limit_minutes | float(20) <= past < 360 }}
+      {% else %}
+        false
+      {% endif %}
+    # Outlasts the moment in a poll when one sensor has updated and another has
+    # not.
+    for:
+      minutes: 1
+
+actions:
+  - variables:
+      side_before: "{{ states(side_of_pier) }}"
+      past_minutes: >
+        {{ ((states(sidereal_time) | float(0) - states(right_ascension) | float(0))
+            % 12 * 60) | round(0) | int }}
+  - action: notify.send_message
+    continue_on_error: true
+    target:
+      entity_id: !input notify_target
+    data:
+      title: "🚨 Meridian flip missed"
+      message: >
+        The mount is tracking {{ past_minutes }} minutes past the meridian and
+        has not flipped (side of pier: {{ side_before }}). The telescope may hit
+        the pier. Stop the N.I.N.A. sequence if one is running, then park the
+        mount.
+  # The mount is clear once it has been for a minute: a flip slew can pass
+  # through positions that look clear, or read as not tracking. An unavailable
+  # reading is never clear.
+  - repeat:
+      sequence:
+        - wait_template: &clear >
+            {% set tracking = state_attr(mount_tracking, 'tracking') %}
+            {% set ra = states(right_ascension) | float(none) %}
+            {% set lst = states(sidereal_time) | float(none) %}
+            {% set side = states(side_of_pier) %}
+            {% if tracking is sameas false %}
+              true
+            {% elif tracking is sameas true and ra is number and lst is number
+                  and side in ['pierEast', 'pierWest'] %}
+              {% set hour_angle = (lst - ra) % 24 %}
+              {{ side == ('pierEast' if hour_angle < 12 else 'pierWest')
+                 or hour_angle % 12 * 60 < limit_minutes | float(20) }}
+            {% else %}
+              false
+            {% endif %}
+          timeout:
+            hours: 12
+          continue_on_timeout: false
+        - delay:
+            minutes: 1
+      until:
+        - condition: template
+          value_template: *clear
+  - variables:
+      stopped: "{{ state_attr(mount_tracking, 'tracking') is sameas false }}"
+      flipped: >
+        {{ states(side_of_pier) in ['pierEast', 'pierWest']
+           and states(side_of_pier) != side_before }}
+  - action: notify.send_message
+    target:
+      entity_id: !input notify_target
+    data:
+      title: >
+        {{ 'ℹ️ Mount stopped tracking' if stopped
+           else '✅ Mount clear of the meridian' }}
+      message: >
+        {{ 'The mount stopped tracking and has not reported a flip. Check where'
+           ~ ' the telescope is before you start it again.'
+           if stopped and not flipped
+           else 'The mount changed sides and is not tracking.' if stopped
+           else 'The mount changed sides and is tracking.' if flipped
+           else 'The mount now points where it can track from its current side.'
+           ~ ' It did not flip.' }}
