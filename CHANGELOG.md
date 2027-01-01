@@ -24,6 +24,11 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   as `sensor.<instance>_session_integration_time` and goes back to 0 with it,
   but Home Assistant's long-term statistics add up its hours across sessions
   and N.I.N.A. restarts. The reference has an example statistics graph card.
+- **The Meridian Flip Missed blueprint.** It notifies when the mount has tracked
+  too far past the meridian, 20 minutes by default, without flipping, and again
+  when it flips, points clear of the meridian or stops tracking. It reads the
+  mount's position and side of pier, so it also catches a flip that N.I.N.A.
+  never began.
 
 ### Changed
 

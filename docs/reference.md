@@ -39,6 +39,7 @@ instance name `N.I.N.A.` the prefix is `n_i_n_a`, so
 - [The guider not guiding blueprint](#the-guider-not-guiding-blueprint)
 - [The camera off its setpoint blueprint](#the-camera-off-its-setpoint-blueprint)
 - [The meridian flip warning blueprint](#the-meridian-flip-warning-blueprint)
+- [The meridian flip missed blueprint](#the-meridian-flip-missed-blueprint)
 - [The equipment disconnected alert blueprint](#the-equipment-disconnected-alert-blueprint)
 - [The rig not put to bed blueprint](#the-rig-not-put-to-bed-blueprint)
 - [The night ended early blueprint](#the-night-ended-early-blueprint)
@@ -1121,6 +1122,45 @@ settings. It waits until the profile has been read rather than fire late. The
 Advanced API doesn't say whether the sequence has a meridian flip trigger, so it
 warns whenever the mount tracks toward the meridian. A cancelled flip also sends
 `MOUNT-AFTER-FLIP`, so the last message doesn't prove the mount flipped.
+
+## The meridian flip missed blueprint
+
+**Meridian Flip Missed** (`meridian_flip_missed_alert.yaml`) notifies when the
+mount has tracked *Alert this far past the meridian* (`limit_minutes`, default
+20, 1 to 180) and a minute more without flipping. It works from where the mount
+points rather than from N.I.N.A.'s flip events, so it also catches a flip that
+never began: a sequence with no meridian flip trigger, a hung instruction, or a
+mount left tracking with no sequence running.
+
+| Input | Entity |
+|---|---|
+| `right_ascension` | `sensor.<instance>_mount_right_ascension` |
+| `sidereal_time` | `sensor.<instance>_mount_sidereal_time` |
+| `side_of_pier` | `sensor.<instance>_mount_side_of_pier` |
+| `mount_tracking` | `select.<instance>_mount_tracking_rate` |
+
+Sidereal time minus right ascension is how far past the meridian the mount
+points. Past it, a mount that has flipped reads `pierEast`, and one still on
+`pierWest` has not. Below the pole the two sides swap.
+
+- Set the limit 5 to 10 minutes above *Max. minutes after meridian* in
+  N.I.N.A.'s meridian flip settings, so a normal flip has time to finish, and
+  well below where the mount stops or the telescope reaches the pier. If the
+  mount stops itself before the limit, there is no alert.
+- It needs a mount that reports its side of pier as ASCOM defines it, which
+  N.I.N.A.'s *Use Telescope Side of Pier* setting relies on too. To check, look
+  at the sensor's history over a flip: it should stay `pierWest` after the
+  target crosses the meridian and change only when the mount flips. A driver
+  that works the side out from the coordinates changes it at the meridian by
+  itself, and the alert never fires. EQMOD has several side of pier modes, so
+  check the one you use. A mount reading `pierUnknown` is never reported.
+  Don't use the blueprint on a mount that never flips.
+- Each overrun alerts once. A second message follows once the mount has for a
+  minute been on the right side for where it points, back within the limit or
+  not tracking, and says which.
+- While N.I.N.A. is unreachable or the mount is disconnected there is nothing
+  to read: no alert is raised, and an open one stays open. Reloading
+  automations while the mount is already past the limit loses that alert.
 
 ## The equipment disconnected alert blueprint
 
