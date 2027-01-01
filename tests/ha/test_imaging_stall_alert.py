@@ -129,6 +129,12 @@ async def tick(hass: HomeAssistant, when) -> None:
             return
 
 
+async def let_the_run_wait(hass: HomeAssistant) -> None:
+    """Let a run that alerted send its messages and reach its next wait."""
+    for _ in range(200):
+        await asyncio.sleep(0)
+
+
 @pytest.fixture
 async def watching(hass: HomeAssistant, installed, freezer):
     """Set the blueprint up over a rig whose sequencer is not running yet.
@@ -656,6 +662,225 @@ async def test_an_alert_with_no_notify_target_still_clears(
     assert alert(hass) is None
 
 
+REACHABLE = "binary_sensor.rig_reachable"
+
+
+@pytest.fixture
+async def sent_for_stall(hass: HomeAssistant, watching):
+    """The messages sent for a quiet alert that is waiting for its ending."""
+    sent = async_mock_service(hass, "notify", "send_message")
+    clock = await watching(notify=False, notify_target=["notify.phone"])
+    await start_sequence(hass, clock)
+    clock.move_to(T0 + STALLED)
+    await tick(hass, T0 + STALLED)
+    await let_the_run_wait(hass)
+    assert alert(hass) is not None
+    return sent
+
+
+@pytest.fixture
+async def sent_for_outage(hass: HomeAssistant, watching):
+    """Raise an unreachable alert at `T0 + 3 min`, over a sequencer in the state
+    given, and return the messages sent and `pass_time`, which moves the clock.
+
+    With no `sequencer` state there is no *Reachable* sensor, and the
+    sequencer's row is what goes down.
+    """
+
+    async def _raise(sequencer: str | None = None, **overrides):
+        sent = async_mock_service(hass, "notify", "send_message")
+        if sequencer:
+            hass.states.async_set(REACHABLE, "on")
+            overrides["rig_reachable"] = [REACHABLE]
+        clock = await watching(
+            notify=False, notify_target=["notify.phone"], **overrides
+        )
+        if sequencer != "off":
+            await start_sequence(hass, clock)
+        hass.states.async_set(
+            REACHABLE if sequencer else SEQUENCER, "off" if sequencer else "unavailable"
+        )
+        await hass.async_block_till_done()
+
+        async def pass_time(**delta) -> None:
+            now = dt_util.utcnow() + timedelta(**delta)
+            clock.move_to(now)
+            async_fire_time_changed(hass, now)
+            await let_the_run_wait(hass)
+
+        await pass_time(minutes=3)
+        raised = alert(hass)
+        assert raised is not None
+        assert "cannot reach N.I.N.A." in raised["message"]
+        return sent, pass_time
+
+    return _raise
+
+
+async def test_a_landed_frame_reports_imaging_resumed(
+    hass: HomeAssistant, sent_for_stall
+) -> None:
+    hass.states.async_set(FRAME, (T0 + STALLED).isoformat())
+    await hass.async_block_till_done()
+
+    assert "✅" in sent_for_stall[-1].data["title"]
+    assert "imaging resumed" in sent_for_stall[-1].data["title"]
+    assert alert(hass) is None
+
+
+@pytest.mark.parametrize(
+    ("states", "title"),
+    [
+        (["off"], "sequencer stopped"),
+        (["unavailable", "off"], "back, no sequence running"),
+        (["unknown", "off"], "back, no sequence running"),
+    ],
+    ids=["stopped", "back from unavailable", "back from unknown"],
+)
+async def test_a_stopped_sequencer_is_not_reported_as_resumed(
+    hass: HomeAssistant, sent_for_stall, states: list[str], title: str
+) -> None:
+    """The persistent notification says it too, being the only trace on an
+    install with no notify target.
+    """
+    for state in states:
+        hass.states.async_set(SEQUENCER, state)
+    await hass.async_block_till_done()
+
+    closing = sent_for_stall[-1].data
+    assert title in closing["title"]
+    assert "✅" not in closing["title"]
+    raised = alert(hass)
+    assert raised is not None
+    assert (raised["title"], raised["message"]) == (
+        closing["title"],
+        closing["message"],
+    )
+
+
+async def test_an_old_frame_read_again_after_an_outage_is_not_a_landed_one(
+    hass: HomeAssistant, sent_for_stall
+) -> None:
+    """N.I.N.A. answers with the newest frame it holds, however old."""
+    hass.states.async_set(FRAME, "unavailable")
+    hass.states.async_set(FRAME, RIG[FRAME])
+    await let_the_run_wait(hass)
+
+    raised = alert(hass)
+    assert raised is not None
+    assert "stalled" in raised["title"]
+
+
+@pytest.mark.parametrize(
+    ("sequencer", "returns", "title", "stays"),
+    [
+        ("on", [(REACHABLE, "on")], "back in reach", False),
+        (
+            "on",
+            [(REACHABLE, "unavailable"), (REACHABLE, "on")],
+            "back in reach",
+            False,
+        ),
+        ("off", [(REACHABLE, "on")], "back, no sequence running", True),
+        (None, [(SEQUENCER, "on")], "back in reach", False),
+        (None, [(SEQUENCER, "off")], "back, no sequence running", True),
+    ],
+    ids=[
+        "running",
+        "running after a reload",
+        "idle",
+        "running, no reachable sensor",
+        "idle, no reachable sensor",
+    ],
+)
+async def test_a_rig_back_in_reach_closes_an_outage_alert(
+    hass: HomeAssistant, sent_for_outage, sequencer, returns, title, stays
+) -> None:
+    sent, pass_time = await sent_for_outage(sequencer)
+    for entity, state in returns:
+        hass.states.async_set(entity, state)
+    await pass_time(seconds=61)
+
+    assert title in sent[-1].data["title"]
+    raised = alert(hass)
+    assert (raised is not None) is stays
+    if raised:
+        assert title in raised["title"]
+
+
+async def test_a_link_that_flaps_does_not_close_an_outage_alert(
+    hass: HomeAssistant, sent_for_outage
+) -> None:
+    sent, pass_time = await sent_for_outage("on")
+    hass.states.async_set(REACHABLE, "on")
+    await pass_time(seconds=30)
+    hass.states.async_set(REACHABLE, "off")
+    await pass_time(seconds=60)
+
+    assert len(sent) == 1
+    assert alert(hass) is not None
+
+
+async def test_a_stall_after_an_outage_raises_its_own_alert(
+    hass: HomeAssistant, sent_for_outage
+) -> None:
+    """The automation is `single`: an alert left open drops every later one."""
+    _, pass_time = await sent_for_outage("on")
+    hass.states.async_set(REACHABLE, "on")
+    await pass_time(seconds=61)
+    assert alert(hass) is None
+
+    await pass_time(minutes=QUIET_MINUTES + 5)
+
+    raised = alert(hass)
+    assert raised is not None
+    assert "No frames" in raised["message"]
+
+
+@pytest.mark.parametrize("escalations", [0, 2])
+async def test_a_return_just_before_a_reminder_still_closes_the_alert(
+    hass: HomeAssistant, sent_for_outage, escalations: int
+) -> None:
+    """The reminder's timeout ends the wait, and the return's hold with it."""
+    sent, pass_time = await sent_for_outage("on", escalations=escalations)
+    await pass_time(minutes=DEFAULTS["escalate_minutes"], seconds=-30)
+    hass.states.async_set(REACHABLE, "on")
+    await pass_time(seconds=31)
+    await pass_time(seconds=61)
+
+    assert ["back in reach" in call.data["title"] for call in sent] == [False, True]
+    assert alert(hass) is None
+
+
+async def test_a_frame_that_lands_during_the_returns_minute_is_reported(
+    hass: HomeAssistant, sent_for_outage
+) -> None:
+    """After a reminder's timeout, nothing is waiting for the frame."""
+    sent, pass_time = await sent_for_outage("on")
+    await pass_time(minutes=DEFAULTS["escalate_minutes"], seconds=-30)
+    hass.states.async_set(REACHABLE, "on")
+    await pass_time(seconds=31)
+    hass.states.async_set(FRAME, dt_util.utcnow().isoformat())
+    await pass_time(seconds=61)
+
+    assert "imaging resumed" in sent[-1].data["title"]
+
+
+async def test_a_quiet_alert_stays_open_across_a_link_drop(
+    hass: HomeAssistant, sent_for_stall, freezer
+) -> None:
+    hass.states.async_set(SEQUENCER, "unavailable")
+    hass.states.async_set(SEQUENCER, "on")
+    await let_the_run_wait(hass)
+    now = T0 + STALLED + timedelta(minutes=2)
+    freezer.move_to(now)
+    async_fire_time_changed(hass, now)
+    await let_the_run_wait(hass)
+
+    assert len(sent_for_stall) == 1
+    assert alert(hass) is not None
+
+
 @pytest.mark.parametrize("escalations", [0, 1])
 async def test_reminders_stop_at_the_configured_count(
     hass: HomeAssistant, watching, escalations: int
@@ -674,8 +899,7 @@ async def test_reminders_stop_at_the_configured_count(
         now += timedelta(minutes=DEFAULTS["escalate_minutes"] + 1)
         clock.move_to(now)
         async_fire_time_changed(hass, now)
-        for _ in range(200):
-            await asyncio.sleep(0)
+        await let_the_run_wait(hass)
 
     reminders = [c for c in sent if "still stalled" in c.data["title"]]
     assert len(reminders) == escalations

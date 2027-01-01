@@ -38,6 +38,16 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
 - **The session rolls over at the rig's own noon when Home Assistant starts
   with the mount disconnected** (#460). The rig's time zone comes from its
   newest frame until the mount's clock gives it.
+- **The stall alert reports "imaging resumed" only when a frame lands**
+  (#459). When the sequencer stops first, the message is titled "sequencer
+  stopped". An alert for N.I.N.A. being unreachable closes about a minute after
+  it returns with the sequence running, titled "back in reach", so a later
+  stall raises its own alert. If N.I.N.A. returns with no sequence running, the
+  title says so. Both messages for a sequence that is not running say to check
+  the mount, roof and cooler, and take the alert's place in Home Assistant's
+  notifications, so a night that ended in a stall leaves a trace without a
+  notify entity. An old frame's time read again after an outage does not count
+  as a frame landing.
 
 ## [2.16.0] - 2026-12-19
 

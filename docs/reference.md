@@ -762,15 +762,38 @@ choose. It includes how long it has been quiet, the last frame's target and
 filter, the camera state, temperature and cooler power, the guider, whether the
 mount is parked or at home, autofocus, and the latest error if it came after
 the sequence started. It repeats every 60 minutes, at most twice (set reminders
-to 0 to turn this off). When a frame arrives or the sequencer stops, it
-dismisses the notification and says which happened. A sequence that finishes
-looks the same as one stopped by hand, so the message doesn't claim the night
-completed.
+to 0 to turn this off).
+
+The alert closes in one of these ways, and the notify entity gets the same words:
+
+- **A frame lands.** The persistent notification is dismissed and the message
+  is titled "imaging resumed". The last frame's time coming back after an
+  outage doesn't count; the next frame does.
+- **N.I.N.A. comes back with the sequence running.** This closes only an alert
+  raised because N.I.N.A. was unreachable, once it has been back for about a
+  minute. The persistent notification is dismissed and the message is titled
+  "back in reach". It doesn't mean frames have resumed: if none arrive, the
+  quiet case raises its own alert under its usual conditions.
+- **N.I.N.A. comes back with no sequence running.** The persistent notification
+  is replaced by one titled "back, no sequence running". If N.I.N.A. restarted
+  mid-sequence, the sequence's shutdown steps may not have run, so the message
+  says to check the mount, roof and cooler.
+- **The sequencer stops.** The persistent notification is replaced by one
+  titled "sequencer stopped". The alert doesn't tell a sequence that finished
+  from one stopped by hand, aborted by a failed instruction or cut off by a
+  quick restart of N.I.N.A., so the message doesn't claim the night completed.
+
+A notification that replaced the alert stays until you dismiss it or the next
+stall alert replaces it.
 
 Limitations:
 
 - If Home Assistant restarts while an alert is open, the notification and the
-  follow-up "cleared" message are both lost.
+  closing message are both lost.
+- While an alert is open, no new stall alert is raised. If the mount parks or
+  N.I.N.A. becomes unreachable during a quiet alert, you get only that alert's
+  remaining reminders until it closes. A park missed this way is not reported
+  later as a park; the quiet case can still report the missing frames.
 - Only the End area counts as shutting down. A sequence that parks and warms
   the camera at the end of its Targets area sends the parked alert, and the
   quiet alert too if the warm-up runs past the quiet period; move those
