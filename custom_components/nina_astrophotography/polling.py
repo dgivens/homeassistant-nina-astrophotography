@@ -846,6 +846,37 @@ class RestartDetector:
         self.last_count = count
 
 
+@dataclass(frozen=True, slots=True)
+class RestartCut:
+    """A running sequence area that a N.I.N.A. restart cut short."""
+
+    seen_at: datetime
+    """When N.I.N.A. was first seen back, on Home Assistant's clock."""
+    area: SequenceArea
+    unsafe: bool | None
+    """The safety monitor's last reading before the restart. The new process
+    may not have connected the monitor yet, so its own cannot say."""
+
+
+def restart_cut(
+    held: RestartCut | None,
+    *,
+    published: str | None,
+    generation: str | None,
+    area: SequenceArea | None,
+    unsafe: bool | None,
+    now: datetime,
+) -> RestartCut | None:
+    """What the last restart cut short, or None if nothing was running.
+
+    `published` is the generation last published, None before the first or
+    while its start was unreadable, and `area` and `unsafe` went out with it.
+    """
+    if published is None or published == generation:
+        return held
+    return None if area is None else RestartCut(now, area, unsafe)
+
+
 class ReseedGuard:
     """Refetch `?all=true` when the fold's size differs from `?count=true`.
 

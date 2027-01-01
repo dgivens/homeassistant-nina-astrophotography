@@ -145,7 +145,7 @@ the readings your source actually provides.
 | Safety Monitor | unsafe, connected (`binary_sensor`) |
 | Dome | shutter status; azimuth (`number`); following (`switch`); at park, at home, slewing, synchronized (`binary_sensor`); open, close, park, home (`button`) |
 | Switch | one entity per channel the driver reports: a read-only channel is a `sensor`, an on/off channel a `switch`, a range a `number` |
-| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; integration time for statistics; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at; sequence start/stop (`button`); livestack (`switch`) |
+| Hub | weather source, site latitude and longitude; session image count, integration time, average/best/worst HFR, average stars, session start; integration time for statistics; last image HFR, star count, mean ADU, exposure, RMS, target, filter; sequence target and progress; flats state and iterations; last frame and livestack (`image`); errors (`event`); reachable, sequencer running, imaging, sequence waiting, frames degraded (`binary_sensor`); wait ends at, last frame at, application started; sequence start/stop (`button`); livestack (`switch`) |
 
 The switch device's channels are named by its driver, so their entity ids are
 `<domain>.<instance>_switch_<channel name>`: a channel called `OTA` is
@@ -524,9 +524,10 @@ N.I.N.A. has saved. With neither, it uses your rollover hour in Home Assistant's
 time zone.
 
 `sensor.<instance>_session_start` (disabled by default) shows the boundary the
-statistics are counting from. It is not when N.I.N.A. started, and it doesn't
-move when N.I.N.A. or the PC restarts. If it shows an hour other than your
-rollover hour, the rig's clock offset isn't being picked up.
+statistics are counting from. It doesn't move when N.I.N.A. or the PC restarts;
+`sensor.<instance>_application_started` shows when N.I.N.A. started. If
+`session_start` shows an hour other than your rollover hour, the rig's clock
+offset isn't being picked up.
 
 ### Hours per month
 
@@ -597,6 +598,19 @@ disagree for hours:
   Target Scheduler planner error. It is `false` before that and after a skip or
   a stop by hand, and none for a sequence without that condition. A loop that
   the Target Scheduler Background Condition interrupted may also read `false`.
+
+  When N.I.N.A. restarts while one of the areas is running, three more
+  attributes say what the restart cut short:
+
+  | Attribute | Holds |
+  |---|---|
+  | `restart_seen_at` | when Home Assistant first saw N.I.N.A. back, not when it went down |
+  | `restart_cut_area` | the area that was running when the sequence was last read before the restart: `start`, `targets` or `end` |
+  | `restart_cut_unsafe` | whether the safety monitor's last reading before the restart was unsafe; none if it had no reading. Closing N.I.N.A. can disconnect the monitor first, which may change or clear that reading. |
+
+  All three are none until such a restart, after a restart with no area
+  running, and after Home Assistant restarts or the entry is reloaded. So a
+  later restart with nothing running resets them.
 - **`binary_sensor.<instance>_imaging`**: frames are being taken. It is `on`
   when the image count is rising, the camera is exposing or was in the last
   two minutes, or a frame was saved in the last five minutes. The two minutes
@@ -1232,6 +1246,10 @@ controllers report `error` once their radio sleeps after a close.
   check too.
 - A device N.I.N.A. has disconnected reads `unavailable` and isn't checked,
   though a mount disconnected while tracking keeps tracking.
+- After a N.I.N.A. restart, Rig Not Put to Bed can miss a mount left tracking.
+  It skips any device N.I.N.A. has not reconnected. After an outage longer than
+  about 30 seconds it doesn't see the sequence stop either, which leaves only
+  the dawn check.
 - A lit flat panel is left to [Flat Panel Left
   Lit](#the-flat-panel-left-lit-blueprint), which tells a flat run, from the
   sequence or by hand, from a panel left on.
@@ -1240,9 +1258,13 @@ controllers report `error` once their radio sleeps after a close.
 
 **Night Ended Early** (`night_ended_early_alert.yaml`) notifies when the
 sequence ends in the dark with dawn still a long way off, however tidy the
-shutdown. An ending is `binary_sensor.<instance>_sequencer_running` showing
-its `area` attribute turn to `end`, or going from `on` to `off` outside the End
-area.
+shutdown. An ending is one of these on
+`binary_sensor.<instance>_sequencer_running`:
+
+- its `area` attribute turns to `end`
+- it goes from `on` to `off` outside the End area
+- its `restart_seen_at` attribute changes, with `restart_cut_area` `start` or
+  `targets`: a N.I.N.A. restart cut the sequence short
 
 It notifies when all of these hold:
 
@@ -1255,13 +1277,15 @@ It notifies when all of these hold:
   `scheduler_finished` is `true`, an ending between solar noon and dark counts
   too: Target Scheduler with nothing to image can end the night before it
   starts.
-- The sequence doesn't go back to work within *Wait for a restart*
-  (`hold_minutes`, default 5, 0 to 60).
+- The sequence doesn't start again within *Wait for the sequence to start
+  again* (`hold_minutes`, default 5, 0 to 60).
 - Conditions don't read unsafe when the ending is seen, and didn't turn safe
   in the five minutes before. This needs
   `safety_unsafe`, the rig's *Unsafe* sensor; without it, a night that weather
   ended is reported. An unsafe verdict doesn't mute the alert while
   `weather_frozen`, the weather source's *Readings frozen* sensor, is `on`.
+  A N.I.N.A. restart is reported whatever the conditions, since it can cut a
+  safety shutdown short.
 
 Wire `site_latitude` and `site_longitude` to the rig's *Site latitude* and
 *Site longitude* sensors to place the sun at the rig; otherwise, and while
@@ -1271,19 +1295,30 @@ The message says how long was left until dawn. With `session_image_count`
 picked, it adds how many lights the session holds, which starts
 over when N.I.N.A. restarts. When `scheduler_finished` is `true`, it adds that Target
 Scheduler found nothing more to image or its planner failed, and with no lights
-taken, to check its projects and targets.
+taken, to check its projects and targets. After a N.I.N.A. restart it
+leaves out the light count and says what to check, since the sequence's shutdown
+steps have probably not run, and whether the safety monitor last read unsafe.
+
+Before starting the sequence again, reconnect the equipment, load the sequence
+if N.I.N.A. did not open with it, and check where the mount is pointing. After a
+power cut, home the mount or plate solve first. The sequence starts from its
+beginning.
 
 - It doesn't claim a fault. A sequence stopped by hand, or one that used up its
-  targets, ends the same way and is reported too.
+  targets, ends the same way and is reported too. So is a N.I.N.A. closed and
+  reopened on purpose, which looks the same as a crash.
 - The End area and the stop after it are one ending, reported once.
 - The End area can be seen up to five minutes late, since the sequence is read
   every 5 minutes while no frames arrive. If the shutdown has disconnected the
   safety monitor by then, a night that weather ended is reported; if it has
   closed a roof that turns the monitor unsafe, an early ending isn't.
-- An ending while N.I.N.A. is unreachable isn't reported, which covers most
-  crashes and Windows restarts. After a quick restart the stop may still be
-  seen, and reported. A Home Assistant restart during *Wait for a restart* loses
-  that report too.
+- A N.I.N.A. restart is reported once N.I.N.A. answers again, with the time left
+  until dawn counted from then. One that never comes back is left to the
+  [imaging stall alert](#the-imaging-stall-alert-blueprint).
+- A sequence that ends during a network outage, with N.I.N.A. still running,
+  isn't reported if the outage outlasts the *Outage Grace Period*. Neither is a
+  N.I.N.A. restart while Home Assistant is down, and a Home Assistant restart
+  during *Wait for the sequence to start again* loses the report.
 
 ## Degraded frames
 

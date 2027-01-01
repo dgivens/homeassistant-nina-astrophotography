@@ -468,7 +468,8 @@ _RESTARTED: State = {
     "/image-history": load_envelope("restart_image_history_empty_index_error.json"),
     "/event-history": load_envelope("restart_event_history_truncated.json"),
     # Captured at a start, which is what a restart is: until a sequence loads,
-    # /sequence/json answers "Sequence is not initialized" with a 409.
+    # /sequence/json answers "Sequence is not initialized" with a 409, which the
+    # client reads as no sequence rather than an error.
     "/sequence/json": load_envelope("startup_sequence_not_initialized.json"),
     # An idle flat wizard is idle whatever else the rig is doing.
     "/flats/status": load_envelope("dawn_flats_status_idle.json"),

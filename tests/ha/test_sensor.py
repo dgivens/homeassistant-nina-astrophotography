@@ -31,6 +31,7 @@ FOCUSER_POSITION = "sensor.n_i_n_a_focuser_position"
 SEQUENCE_PROGRESS = "sensor.n_i_n_a_sequence_progress"
 WAIT_ENDS_AT = "sensor.n_i_n_a_wait_ends_at"
 LAST_FRAME_AT = "sensor.n_i_n_a_last_frame_at"
+APPLICATION_STARTED = "sensor.n_i_n_a_application_started"
 EXPOSURE_END = "sensor.n_i_n_a_camera_exposure_end"
 COVER_STATE = "sensor.n_i_n_a_flat_panel_cover_state"
 GUIDER_STATUS = "sensor.n_i_n_a_guider_status"
@@ -700,3 +701,15 @@ async def test_the_cover_state_keeps_an_unresolved_fault_through_a_disconnect(
     await hass.async_block_till_done()
 
     assert state_of(hass, COVER_STATE).state == shown
+
+
+async def test_application_started_moves_when_nina_restarts(
+    hass: HomeAssistant, config_entry, rig, set_up_at, advance_to
+) -> None:
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    before = state_of(hass, APPLICATION_STARTED).state
+    await advance_to("nina_restarted")
+    assert (before, state_of(hass, APPLICATION_STARTED).state) == (
+        "2026-09-04T22:27:55+00:00",
+        "2026-09-04T15:58:59+00:00",
+    )

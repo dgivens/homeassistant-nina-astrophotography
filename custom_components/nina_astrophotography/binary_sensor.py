@@ -15,6 +15,7 @@ keeps its last value for the grace period and then goes unavailable.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -53,14 +54,6 @@ class NinaBinarySensorDescription(NinaEntityDescription, BinarySensorEntityDescr
     survives_outage: bool = False
 
 
-def _unsafe(data: NinaData) -> bool | None:
-    """`on` means unsafe."""
-    monitor = data.snapshot.safety_monitor
-    if monitor is None or monitor.is_safe is None:
-        return None
-    return not monitor.is_safe
-
-
 def _autofocus_failed(data: NinaData) -> bool | None:
     """`on` for any way an autofocus fails; `reason` says which."""
     return data.session.autofocus.failure is not None
@@ -82,6 +75,16 @@ def _autofocus_verdict(data: NinaData) -> Mapping[str, Any]:
         else report.r_squared,
         "r_squared_threshold": data.profile.r_squared_threshold,
         "refocus_temperature_delta": refocus_temperature(data.sequence),
+    }
+
+
+def _restart_cut(data: NinaData) -> Mapping[str, datetime | str | bool | None]:
+    """The sequence the last N.I.N.A. restart cut short, if it did."""
+    cut = data.restart_cut
+    return {
+        "restart_seen_at": None if cut is None else cut.seen_at,
+        "restart_cut_area": None if cut is None else cut.area,
+        "restart_cut_unsafe": None if cut is None else cut.unsafe,
     }
 
 
@@ -168,7 +171,8 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         unique_id_suffix="safetymonitor_is_safe",
         device_class=BinarySensorDeviceClass.SAFETY,
         kind="safety_monitor",
-        value=_unsafe,
+        # `on` means unsafe.
+        value=lambda data: data.unsafe,
     ),
     NinaBinarySensorDescription(
         key="safety_monitor_connected",
@@ -259,11 +263,13 @@ DESCRIPTIONS: tuple[NinaBinarySensorDescription, ...] = (
         value=lambda data: data.running,
         # `end` through the shutdown a sequence's End area runs, where a park
         # and a camera warming up are the plan rather than a stall, for as
-        # long as `area_since` says is reasonable.
+        # long as `area_since` says is reasonable. The restart is here so
+        # that one state change carries both the stop and its cause.
         attributes=lambda data: {
             "area": data.area,
             "area_since": data.area_since,
             "scheduler_finished": scheduler_finished(data.sequence),
+            **_restart_cut(data),
         },
     ),
     NinaBinarySensorDescription(

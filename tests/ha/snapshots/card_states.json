@@ -317,6 +317,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -818,6 +824,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": true
     },
     "state": "off"
@@ -3062,6 +3071,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "integration_time_for_statistics"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_last_frame_at": {
     "device_id": "hub",
     "entity_id": "sensor.n_i_n_a_last_frame_at",
@@ -3235,6 +3250,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -3279,6 +3297,13 @@
      "unit_of_measurement": "h"
     },
     "state": "0.0"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-04T15:58:59+00:00"
    },
    "sensor.n_i_n_a_last_frame_at": {
     "attributes": {
@@ -3737,6 +3762,12 @@
     "entity_id": "select.n_i_n_a_mount_tracking_rate",
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
@@ -4253,6 +4284,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -4416,6 +4450,13 @@
      "tracking": true
     },
     "state": "Sidereal"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-04T22:27:55+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -5648,6 +5689,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -6299,6 +6346,13 @@
       "Solar",
       "Stopped"
      ]
+    },
+    "state": "unavailable"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
     },
     "state": "unavailable"
    },
@@ -7078,6 +7132,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -7593,6 +7653,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -7745,6 +7808,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-16T00:10:53+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -8738,6 +8808,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -9359,6 +9435,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "on"
@@ -9572,6 +9651,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-11-24T07:53:38+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -10563,6 +10649,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -11184,6 +11276,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -11397,6 +11492,13 @@
      "tracking": true
     },
     "state": "Sidereal"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-10-23T14:55:32+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -12388,6 +12490,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -13009,6 +13117,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -13222,6 +13333,13 @@
      "tracking": true
     },
     "state": "Sidereal"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-10-23T14:55:32+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -14213,6 +14331,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -15022,6 +15146,13 @@
       "Custom",
       "Stopped"
      ]
+    },
+    "state": "unavailable"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
     },
     "state": "unavailable"
    },
@@ -15987,6 +16118,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -16608,6 +16745,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -16821,6 +16961,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-10-23T14:55:32+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -17812,6 +17959,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -18433,6 +18586,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": null
     },
     "state": "off"
@@ -18646,6 +18802,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-10-23T14:55:32+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -19555,6 +19718,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -20070,6 +20239,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -20233,6 +20405,13 @@
      "tracking": true
     },
     "state": "Sidereal"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-04T22:27:55+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -21465,6 +21644,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -21980,6 +22165,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -22143,6 +22331,13 @@
      "tracking": true
     },
     "state": "Sidereal"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-04T22:27:55+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -23398,6 +23593,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -23950,6 +24151,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -24124,6 +24328,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-11-11T16:05:01+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {
@@ -25067,6 +25278,12 @@
     "platform": "nina_astrophotography",
     "translation_key": "mount_tracking_rate"
    },
+   "sensor.n_i_n_a_application_started": {
+    "device_id": "hub",
+    "entity_id": "sensor.n_i_n_a_application_started",
+    "platform": "nina_astrophotography",
+    "translation_key": "application_started"
+   },
    "sensor.n_i_n_a_camera_cooler_power": {
     "device_id": "camera",
     "display_precision": 0,
@@ -25589,6 +25806,9 @@
      "area_since": "<per run>",
      "device_class": "running",
      "friendly_name": "N.I.N.A. Sequencer running",
+     "restart_cut_area": null,
+     "restart_cut_unsafe": null,
+     "restart_seen_at": null,
      "scheduler_finished": false
     },
     "state": "on"
@@ -25763,6 +25983,13 @@
      "tracking": false
     },
     "state": "Stopped"
+   },
+   "sensor.n_i_n_a_application_started": {
+    "attributes": {
+     "device_class": "timestamp",
+     "friendly_name": "N.I.N.A. Application started"
+    },
+    "state": "2026-09-19T01:42:44+00:00"
    },
    "sensor.n_i_n_a_camera_cooler_power": {
     "attributes": {

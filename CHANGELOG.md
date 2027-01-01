@@ -24,6 +24,18 @@ All notable changes to the N.I.N.A. Astrophotography Home Assistant integration 
   as `sensor.<instance>_session_integration_time` and goes back to 0 with it,
   but Home Assistant's long-term statistics add up its hours across sessions
   and N.I.N.A. restarts. The reference has an example statistics graph card.
+- **The Night Ended Early blueprint reports a N.I.N.A. restart that cut the
+  sequence short** (#461). It notifies once N.I.N.A. answers again, however long
+  the outage, if the sequence has not started again within 5 minutes and dawn is
+  still far enough off. The message says what to check, since the shutdown steps
+  have probably not run. It stays quiet when no sequence was running or its End
+  area was. It can't tell a crash from N.I.N.A. closed and reopened on purpose.
+- **`sensor.<instance>_application_started`** (#461) is when N.I.N.A. started.
+- **`binary_sensor.<instance>_sequencer_running` has `restart_seen_at`,
+  `restart_cut_area` and `restart_cut_unsafe` attributes** (#461): when Home
+  Assistant first saw N.I.N.A. back after a restart that cut a sequence short,
+  the area that was running, and whether the safety monitor last read unsafe
+  before it, or none without a reading.
 
 ### Changed
 

@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -20,6 +21,8 @@ SAN_DIEGO = (32.87336, -117.22743)
 HOSTED = (37.5, 30.0)
 
 SEQUENCER = "binary_sensor.rig_sequencer_running"
+# The same sensor of the fake rig's own entry.
+NINA_SEQUENCER = "binary_sensor.n_i_n_a_sequencer_running"
 COUNT = "sensor.rig_session_image_count"
 UNSAFE = "binary_sensor.rig_safety_monitor_unsafe"
 FROZEN = "binary_sensor.rig_weather_readings_frozen"
@@ -33,6 +36,15 @@ INPUTS = {
     "weather_frozen": [FROZEN],
     "notify_target": ["notify.phone"],
 }
+
+
+class Cut(NamedTuple):
+    """What the sequencer says a N.I.N.A. restart cut short."""
+
+    seen_at: datetime = T0
+    area: str = "targets"
+    unsafe: bool | None = False
+
 
 LEFT = "The sequence ended with 4 h 11 min left until dawn."
 LOOP_ENDED = (
@@ -69,9 +81,19 @@ def sequencer(hass: HomeAssistant):
     """Publish the sequencer's state and area."""
 
     async def _publish(
-        state: str, area: str | None = None, *, finished: bool | None = None
+        state: str,
+        area: str | None = None,
+        *,
+        finished: bool | None = None,
+        cut: Cut | None = None,
     ) -> None:
         attributes = {"area": area, "scheduler_finished": finished}
+        if cut is not None:
+            attributes |= {
+                "restart_seen_at": cut.seen_at,
+                "restart_cut_area": cut.area,
+                "restart_cut_unsafe": cut.unsafe,
+            }
         hass.states.async_set(
             SEQUENCER, state, {} if state == "unavailable" else attributes
         )
@@ -401,3 +423,162 @@ async def test_the_message_says_what_is_known(
     await later(6)
 
     assert notified[0].data["message"] == expected
+
+
+@pytest.mark.parametrize("dropped", [False, True], ids=["at once", "after outage"])
+@pytest.mark.parametrize("hold", [0, 5], ids=["no hold", "held"])
+async def test_a_nina_restart_is_reported_once(
+    imaging, notified, later, sequencer, dropped: bool, hold: int
+) -> None:
+    await imaging(hold_minutes=hold)
+    if dropped:
+        await sequencer("unavailable")
+    await sequencer("off", cut=Cut())
+
+    await later(6)
+
+    assert [call.data["title"] for call in notified] == [
+        "🌙 N.I.N.A. restarted before dawn"
+    ]
+
+
+@pytest.mark.parametrize(
+    "cut", [Cut(area="end"), None], ids=["in its end area", "nothing running"]
+)
+async def test_a_restart_that_cut_no_night_short_is_not_reported(
+    imaging, notified, later, sequencer, cut: Cut | None
+) -> None:
+    await imaging()
+    await sequencer("unavailable")
+    await sequencer("off", cut=cut)
+
+    await later(6)
+
+    assert not notified
+
+
+async def test_a_sequence_started_again_after_a_nina_restart_is_not_reported(
+    imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    await sequencer("off", cut=Cut())
+    await later(2)
+    await sequencer("on", cut=Cut())
+
+    await later(6)
+
+    assert not notified
+
+
+async def test_a_later_outage_does_not_report_the_nina_restart_again(
+    imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    await sequencer("off", cut=Cut())
+    await later(6)
+    await sequencer("unavailable")
+    await later(2)
+    await sequencer("off", cut=Cut())
+
+    await later(6)
+
+    assert len(notified) == 1
+
+
+async def test_a_stop_after_an_earlier_nina_restart_is_an_ordinary_ending(
+    imaging, notified, later, sequencer
+) -> None:
+    await imaging()
+    earlier = Cut(seen_at=T0 - timedelta(minutes=30))
+    await sequencer("on", "targets", cut=earlier)
+    await sequencer("off", cut=earlier)
+
+    await later(6)
+
+    assert [call.data["title"] for call in notified] == [
+        "🌙 Sequence ended before dawn"
+    ]
+
+
+async def test_a_nina_restart_near_dawn_is_not_reported(
+    imaging, notified, later, sequencer
+) -> None:
+    ended = datetime.fromisoformat("2026-09-17T11:25:00+00:00")
+    await imaging(ended)
+    await sequencer("off", cut=Cut(seen_at=ended))
+
+    await later(6)
+
+    assert not notified
+
+
+async def test_a_nina_restart_while_unsafe_is_reported(
+    hass: HomeAssistant, imaging, notified, later, sequencer
+) -> None:
+    """An unsafe hold keeps the sequence running, so nothing has shut the rig
+    down.
+    """
+    await imaging()
+    hass.states.async_set(UNSAFE, "on")
+    await sequencer("off", cut=Cut(unsafe=True))
+
+    await later(6)
+
+    assert notified
+
+
+@pytest.mark.parametrize(
+    ("unsafe", "reading"),
+    [(True, " The safety monitor last read unsafe."), (False, ""), (None, "")],
+    ids=["unsafe", "safe", "no reading"],
+)
+async def test_the_message_after_a_nina_restart_says_what_to_check(
+    imaging, notified, later, sequencer, unsafe: bool | None, reading: str
+) -> None:
+    await imaging()
+    await sequencer("off", cut=Cut(unsafe=unsafe))
+
+    await later(6)
+
+    assert notified[0].data["message"] == (
+        f"N.I.N.A. restarted mid-sequence with 4 h 11 min left until dawn.{reading}"
+        " The sequence has not started again, and its shutdown steps have probably"
+        " not run. The mount may still be tracking and a roof may be open. Check"
+        " them and the camera cooler before starting the sequence again."
+    )
+
+
+@pytest.mark.parametrize("long_outage", [False, True], ids=["at once", "after outage"])
+async def test_the_rigs_own_restart_is_reported_once(
+    hass: HomeAssistant,
+    freezer,
+    config_entry,
+    rig,
+    set_up_at,
+    advance_to,
+    outage,
+    installed,
+    notified,
+    long_outage: bool,
+) -> None:
+    """With no hold, so an ordinary ending could not hide behind this run."""
+    freezer.move_to("2026-09-05T07:00:00+00:00")
+    hass.config.latitude, hass.config.longitude = SAN_DIEGO
+    assert await async_setup_component(hass, "zone", {})
+    await set_up_at(hass, config_entry, rig, "imaging_guiding")
+    await installed(
+        BLUEPRINT,
+        {
+            "sequencer_running": NINA_SEQUENCER,
+            "notify_target": ["notify.phone"],
+            "hold_minutes": 0,
+        },
+    )
+    if long_outage:
+        await outage()
+
+    await advance_to("nina_restarted")
+
+    assert [call.data["title"] for call in notified] == [
+        "🌙 N.I.N.A. restarted before dawn"
+    ]

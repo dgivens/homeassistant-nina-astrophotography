@@ -148,17 +148,26 @@ def rig(monkeypatch) -> FakeRig:
 
 
 @pytest.fixture
-def advance(hass, loaded_entry, rig):
-    """Move the fake rig to a named state and let Home Assistant settle."""
+def advance_to(hass, config_entry, rig):
+    """Move the fake rig to a named state and let Home Assistant settle.
+
+    The runtime is read per call, so a test may set the entry up itself.
+    """
 
     async def _advance(name: str) -> None:
         if name in AWAITING_CAPTURE:
             pytest.skip(f"awaiting capture: {name}")
         rig.goto(name)
-        await loaded_entry.runtime_data.coordinator.async_refresh()
+        await config_entry.runtime_data.coordinator.async_refresh()
         await hass.async_block_till_done()
 
     return _advance
+
+
+@pytest.fixture
+def advance(loaded_entry, advance_to):
+    """`advance_to`, over an entry already loaded in the `imaging` state."""
+    return advance_to
 
 
 @pytest.fixture

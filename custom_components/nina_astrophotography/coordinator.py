@@ -62,6 +62,7 @@ from .polling import (
     GuideRun,
     OutageGrace,
     ReseedGuard,
+    RestartCut,
     RestartDetector,
     StaleLostLockLatch,
     StarLosses,
@@ -70,6 +71,7 @@ from .polling import (
     WaitLedger,
     WeatherFreeze,
     imaging,
+    restart_cut,
 )
 from .render_cache import RenderCache
 from .sequence import SequenceArea, current_wait, running, running_area, target_name
@@ -228,6 +230,17 @@ class NinaData:
     """When a read first showed `area`; see `AreaClock`."""
     meridian_flip_ended: datetime | None = None
     """When the newest flip ended; see `session.flip_ended`."""
+    restart_cut: RestartCut | None = None
+    """What the last N.I.N.A. restart cut short; `None` when no sequence area
+    was running, or none has been seen since the entry was set up."""
+
+    @property
+    def unsafe(self) -> bool | None:
+        """Whether the safety monitor reads unsafe; None without a reading."""
+        monitor = self.snapshot.safety_monitor
+        if monitor is None or monitor.is_safe is None:
+            return None
+        return not monitor.is_safe
 
     @property
     def newest_frame(self) -> Frame | None:
@@ -820,10 +833,15 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
         """Set the process tag the fold filters on.
 
         A change unseeds the frame set: every frame held carries the old tag,
-        so the session would read zero until the reseed guard caught up.
+        so the session would read zero until the reseed guard caught up. The old
+        process's sequence tree goes too: its re-read can be delayed or fail,
+        and one change then publishes both the stop and the restart.
         """
         if generation != self.generation:
             self._seeded = False
+            if self.generation is not None:
+                self._sequence = None
+                self._schedule.add_pending("/sequence/json")
         self.generation = generation
 
     def _generation_frames(self) -> int:
@@ -937,6 +955,23 @@ class NinaCoordinator(DataUpdateCoordinator[NinaData]):
             area=self._area.area,
             area_since=self._area.since,
             meridian_flip_ended=flip_ended(self.events, self.generation),
+            restart_cut=self._restart_cut(moment),
+        )
+
+    def _restart_cut(self, moment: datetime) -> RestartCut | None:
+        """Judged against the last published data, which an outage of any
+        length keeps.
+        """
+        last: NinaData | None = self.data
+        if last is None:
+            return None
+        return restart_cut(
+            last.restart_cut,
+            published=last.generation,
+            generation=self.generation,
+            area=last.area,
+            unsafe=last.unsafe,
+            now=moment,
         )
 
     def _guider_stopped(self) -> bool:

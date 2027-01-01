@@ -20,7 +20,6 @@ model or session-fold work, and **L** adds a card plus new requests.
 | Idea | Kind | Effort | Value |
 |---|---|---|---|
 | [Verify the meridian flip](#verify-the-meridian-flip) | blueprint | S | High |
-| [Alert when N.I.N.A. restarts mid-night](#alert-when-nina-restarts-mid-night) | blueprint, entity | S–M | High |
 | [Morning report](#morning-report) | blueprint, attribute | S | High |
 | [Surface sequence-authored messages and the log](#surface-sequence-authored-messages-and-the-log) | event, action | M | Medium-high |
 | [Rich phone notifications](#rich-phone-notifications) | blueprint | M | Medium-high |
@@ -65,26 +64,6 @@ model or session-fold work, and **L** adds a card plus new requests.
   - An unsafe flip is N.I.N.A.'s safety handling to deal with.
   - *Verify* on the simulator that a cancelled flip raises AFTER-FLIP; this is
     read from N.I.N.A.'s source, not seen on a rig.
-
-### Alert when N.I.N.A. restarts mid-night
-
-- **Problem:** a N.I.N.A. crash or a Windows reboot ends the night hours before
-  dawn. The Night Ended Early blueprint sees only a sequence that ends while
-  N.I.N.A. stays up, and a quick restart beats the stall alert's unreachable
-  check.
-- **Proposal:**
-  - A timestamp sensor for when N.I.N.A. started, from `/application-start`,
-    which is already polled every tick. A change in its value means N.I.N.A.
-    restarted; `polling.RestartDetector` already detects this.
-  - A trigger on it in the Night Ended Early blueprint, behind the same dawn,
-    restart and safety checks.
-- **Watch out for:**
-  - Through an outage longer than the 30-second grace period,
-    `sequencer_running` goes on → unavailable → off, so a `from: "on"` /
-    `to: "off"` trigger misses it.
-  - A N.I.N.A. closed and reopened on purpose looks the same, so the wording
-    must not claim a crash.
-  - *Verify* on the simulator what a crash and a reboot look like to the poll.
 
 ### Dew-margin alert
 
